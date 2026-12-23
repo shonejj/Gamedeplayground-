@@ -32,7 +32,9 @@ func _ready() -> void:
 	Game.camera_rig.zone_changed.connect(_show_area)
 	%Resume.pressed.connect(_set_paused.bind(false))
 	%StartOver.pressed.connect(_start_over)
-	_touch.visible = DisplayServer.is_touchscreen_available()
+	# "godot --path game -- --touch" shows the touch controls on a computer.
+	var forced := "--touch" in OS.get_cmdline_user_args()
+	_touch.visible = forced or DisplayServer.is_touchscreen_available()
 	_set_bar(player.health, player.max_health, _health)
 	_show_items()
 	if Game.camera_rig.zone:

@@ -7,12 +7,14 @@
 [ext_resource type="Texture2D" path="res://assets/textures/button_pause.png" id="5"]
 
 [node name="TouchControls" type="Control"]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="Stick" type="VirtualJoystick" parent="."]
+layout_mode = 1
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 40.0
@@ -27,6 +29,7 @@ action_up = &"move_up"
 action_down = &"move_down"
 
 [node name="Right" type="Control" parent="."]
+layout_mode = 1
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_top = 1.0

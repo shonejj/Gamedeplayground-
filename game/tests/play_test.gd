@@ -3,6 +3,7 @@ extends Node
 ## Run with tools/check.sh. Pass a name after "--" to run only matching tests.
 
 const FPS := 60
+const SLIME_HOME := Vector3(6, 0, -10.5)
 
 var _failed := 0
 var _checks := 0
@@ -44,6 +45,11 @@ func test_turning_the_camera() -> void:
 	await _hold(["move_right"], 0.4)
 	var moved := (Game.player.global_position - start).normalized()
 	_check(moved.dot(Vector3.FORWARD) > 0.95, "controls follow the turned camera")
+
+
+func test_camp_is_safe() -> void:
+	await _wait(6.0)
+	_check(Game.player.health == Game.player.max_health, "nothing attacks at the camp")
 
 
 func test_sprite_rows() -> void:
@@ -123,8 +129,8 @@ func test_dodge() -> void:
 
 
 func test_fighting_a_slime() -> void:
-	var slime := _enemy_near(Vector3(6, 0, 3))
-	_check(slime != null, "a slime lives in the camp")
+	var slime := _enemy_near(SLIME_HOME)
+	_check(slime != null, "a slime lives in the field")
 	await _place(slime.global_position + Vector3(-1.4, 0, 0))
 	await _wait(0.2)
 	var health := Game.player.health
@@ -143,7 +149,7 @@ func test_fighting_a_slime() -> void:
 
 
 func test_resting() -> void:
-	var slime := _enemy_near(Vector3(6, 0, 3))
+	var slime := _enemy_near(SLIME_HOME)
 	slime.take_hit(99, Vector3.ZERO)
 	Game.player.health = 1.0
 	Game.player.hunger = 10.0
@@ -154,7 +160,7 @@ func test_resting() -> void:
 	await _wait(0.3)
 	_check(Game.player.health == Game.player.max_health, "resting heals")
 	_check(Game.player.hunger > 50.0, "resting eats berries when hungry")
-	_check(_enemy_near(Vector3(6, 0, 3)) != null, "enemies return after resting")
+	_check(_enemy_near(SLIME_HOME) != null, "enemies return after resting")
 	_check(FileAccess.file_exists(Game.save_path), "resting saves")
 
 
