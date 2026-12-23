@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://world/defence/shot.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/orb.png" id="2"]
+
+[node name="Shot" type="Sprite3D"]
+script = ExtResource("1")
+texture = ExtResource("2")
+pixel_size = 0.03125
+texture_filter = 0
+billboard = 1
+cast_shadow = 0
+no_depth_test = true
+modulate = Color(1.6, 0.7, 0.5, 1)

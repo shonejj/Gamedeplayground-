@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://world/defence/tower_pad.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/pad.png" id="2"]
+[ext_resource type="Script" path="res://characters/directional_sprite.gd" id="3"]
+
+[node name="TowerPad" type="Node3D"]
+script = ExtResource("1")
+reach = 1.6
+
+[node name="Mark" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+axis = 1
+pixel_size = 0.04
+texture_filter = 0
+cast_shadow = 0
+texture = ExtResource("2")
+
+[node name="Tower" type="Sprite3D" parent="."]
+script = ExtResource("3")
+sheet = "tower"

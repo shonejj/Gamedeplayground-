@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://world/props/bush.gd" id="1"]
+[ext_resource type="Script" path="res://characters/directional_sprite.gd" id="2"]
+
+[node name="Bush" type="Node3D"]
+script = ExtResource("1")
+reach = 1.5
+
+[node name="Sprite" type="Sprite3D" parent="."]
+script = ExtResource("2")
+sheet = "bush"
+depth_bias = 0.7
