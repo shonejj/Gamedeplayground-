@@ -3,9 +3,9 @@ extends Node
 
 const SPOTS := {
 	"camp": Vector3(1.6, 0.1, 2.6),
-	"field": Vector3(0, 0.1, -18.5),
-	"ramparts": Vector3(16.7, 0.9, 0),
-	"throne": Vector3(38.5, 5.7, 1),
+	"field": Vector3(0.6, 0.1, -23.5),
+	"ramparts": Vector3(17.4, 0.9, 0),
+	"throne": Vector3(39.0, 5.7, 1.4),
 }
 
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 		Game.player.velocity = Vector3.ZERO
 		if spot == "field":
 			_build_defence()
-		await get_tree().create_timer(5.0 if spot == "field" else 0.75).timeout
+		await get_tree().create_timer(6.6 if spot == "field" else 0.75).timeout
 		if spot != "camp":
 			_press("attack")
 		await get_tree().create_timer(0.12).timeout
