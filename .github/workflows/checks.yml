@@ -1,0 +1,43 @@
+# Runs on every push: code style, play tests, a web build and a real-browser test of it.
+name: Checks
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+      - run: pipx install "$(grep gdtoolkit tools/requirements.txt)"
+      - run: tools/check.sh
+
+  browser-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with: { templates: "true" }
+      - run: tools/export.sh web
+      - run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+          mkdir -p build/shots
+          node tools/web_test.cjs build/web build/shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: browser-screenshots, path: build/shots, retention-days: 14 }
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install "$(grep zensical tools/requirements.txt)"
+      - run: tools/build_docs.sh

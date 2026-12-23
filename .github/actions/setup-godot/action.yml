@@ -1,0 +1,17 @@
+name: Set up Godot
+description: Install the pinned Godot version (and export templates) from tools/versions.env.
+inputs:
+  templates:
+    description: Also install the export templates
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v6
+      with:
+        path: |
+          .tools
+          ~/.local/share/godot/export_templates
+        key: godot-${{ inputs.templates }}-${{ hashFiles('tools/versions.env', 'tools/install_godot.sh') }}
+    - shell: bash
+      run: tools/install_godot.sh .tools ${{ inputs.templates == 'true' && '--templates' || '' }}

@@ -1,0 +1,41 @@
+# Turns commit messages into CHANGELOG.md and release notes. Start commits with one of:
+#   feat: something new     fix: a bug fixed     docs: documentation     perf: faster
+#   refactor / test / build / ci / chore: work behind the scenes
+[changelog]
+header = """
+# Changelog
+
+All notable changes to this game. Versions follow [Semantic Versioning](https://semver.org).
+This file is written by `tools/release.sh` from the commit messages.
+"""
+body = """
+{% if version %}
+## [{{ version | trim_start_matches(pat="v") }}](https://github.com/shonejj/Gamedeplayground-/releases/tag/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}
+## Unreleased
+{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | split(pat="\\n") | first | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/shonejj/Gamedeplayground-/commit/{{ commit.id }}))
+{%- endfor %}
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^Merge", skip = true },
+  { message = "^Initial commit", skip = true },
+  { message = "^feat", group = "<!-- 0 -->New" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = "^perf", group = "<!-- 2 -->Faster" },
+  { message = "^docs", group = "<!-- 3 -->Documentation" },
+  { message = "^(refactor|test|build|ci|chore|style)", group = "<!-- 4 -->Behind the scenes" },
+  { message = ".*", group = "<!-- 3 -->Documentation" },
+]

@@ -23,3 +23,5 @@ Thumbs.db
 .vscode/
 *.blend1
 .claude/settings.local.json
+/dist/
+/docs/changelog.md

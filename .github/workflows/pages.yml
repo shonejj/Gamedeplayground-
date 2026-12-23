@@ -1,0 +1,54 @@
+# Publishes the docs and a playable copy of the game at https://<owner>.github.io/<repo>/
+name: Website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - id: enabled
+        name: Is GitHub Pages turned on?
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::GitHub Pages is off. Turn it on once: Settings > Pages > Source: GitHub Actions. Then run this workflow again."
+          fi
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with: { templates: "true" }
+      - run: tools/export.sh web
+      - run: |
+          pipx install "$(grep zensical tools/requirements.txt)"
+          tools/build_docs.sh
+          mkdir -p site/play
+          cp -r build/web/. site/play/
+      - name: Add the last five releases, so each one stays playable
+        run: |
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 5 --json tagName --jq '.[].tagName'); do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*-web.zip' --output old.zip || continue
+            unzip -q old.zip -d "site/play/$tag"
+            rm old.zip
+          done
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - id: deploy
+        if: steps.enabled.outputs.yes == 'true'
+        uses: actions/deploy-pages@v5
