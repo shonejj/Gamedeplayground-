@@ -18,15 +18,15 @@ Researched 23 December 2026. Versions, prices and licences change, so re-check a
 
 **Use Godot 4.8 (standard build, not .NET), with GDScript and the Compatibility renderer.**
 
-- One project exports to Android, Windows, Linux, macOS, iOS and WebAssembly. [T for all but Android, see section 2]
-- MIT licence, no royalties or revenue cap. [3]
+- One project exports to Android, Windows, Linux, macOS, iOS and WebAssembly. [T, details in section 2]
+- MIT licence. The licence does not cover the games you make, so there are no royalties. You only include Godot's copyright notice. [R]
 - Current stable is 4.8, released 10 December 2026. [R]
 - Its files are plain text and it runs from the command line, so an AI agent can write, build and test the game without a screen. [T]
 
 Two choices to lock in now, because they are expensive to change later:
 
-1. **GDScript, not C#.** Godot 4 C# projects cannot be exported to the web. [S] Choosing C# loses the browser version.
-2. **Compatibility renderer.** It is the only one that works on the web (WebGL 2.0). [S] Forward+ looks better but would give the browser a different look from everything else.
+1. **GDScript, not C#.** Godot 4 C# projects cannot be exported to the web, and the 4.8 docs still say so. [R] Choosing C# loses the browser version.
+2. **Compatibility renderer.** It is the only one that works on the web (WebGL 2.0, no WebGPU yet). [R] Forward+ looks better but would give the browser a different look from everything else.
 
 ---
 
@@ -41,14 +41,26 @@ One small project (keyboard, mouse and touch) was exported from a Linux machine 
 | Windows | single `.exe`, 104 MB | **Built**, not run | run on Windows; code signing to avoid SmartScreen warnings |
 | macOS | `.app` in a `.zip`, Intel + Apple Silicon, 59 MB | **Built**, not run | Apple account to notarise |
 | iOS | Xcode project | **Project generated**, no `.ipa` | a Mac or macOS cloud runner, plus Apple account |
-| Android | `.apk` / `.aab` | **Not tested yet**: Android SDK download was blocked here | Android SDK + JDK 17 |
+| Android `.apk` | signed APK, 51 MB (64-bit ARM + x86) | **Built**, signature verified, not run | test on a real phone; your own signing key |
+| Android `.aab` | Google Play upload file, 26 MB (64-bit ARM only) | **Built and signed**, not uploaded | Google Play account |
 
 Notes:
 
 - **"ISO for Mac":** Mac apps ship as `.app`, `.zip` or `.dmg`, not ISO. Linux can make the `.zip`; a `.dmg` can only be made on macOS. [S]
 - **iOS cannot be finished without macOS.** Godot itself says: "`.ipa` can only be built on macOS". [T] This is Apple's rule and applies to most engines. You do not need to own a Mac: GitHub's macOS runners do the job. [S]
 - **Web build uses the single-threaded mode**, so it needs no special server headers. [T]
-- Android libraries in Godot 4.8 are already 16 KB aligned and target API 36, which matches Google's current rules. [T]
+- The APK targets API 36 and passes the 16 KB alignment check, matching Google's current rules. It installs on Android 7.0 and later. [T]
+- Godot 4.8 can download the Android and Java SDKs for you from inside the editor. [R]
+- Oldest systems supported with this setup: Windows 10, macOS 11 (Intel) or 13 (Apple Silicon), Android 7.0, iOS 15. [R]
+
+### Browser limits to design around [R]
+
+- Online play in the browser works only over **HTTP, WebSocket or WebRTC**. If multiplayer is planned, use one of these from day one.
+- Default web audio has **no audio effects or reverb**, and no procedural sound.
+- The game **pauses when the player switches tabs**.
+- Full screen and mouse capture only work in response to a click or key press.
+- Saves need cookies allowed, and do not survive private browsing.
+- Safari has more WebGL 2.0 bugs than other browsers, so test there early.
 
 ---
 
@@ -145,7 +157,7 @@ Not needed at first. The command line already covers build, run and test. Add on
 
 ## 6. Godot add-ons
 
-Add one only when a feature needs it. Native (GDExtension) add-ons can break web or mobile exports, so test every target after adding one.
+Add one only when a feature needs it. Native (GDExtension) add-ons must be compiled for the web separately, and turning them on makes the web build need special server headers. [R] Prefer GDScript add-ons.
 
 | Need | Add-on | Licence | Godot | Type |
 |---|---|---|---|---|
@@ -207,6 +219,8 @@ godot --headless --path . --export-release "Linux"   build/linux/game.x86_64
 godot --headless --path . --export-release "macOS"   build/macos/game.zip
 godot --headless --path . --export-release "iOS"     build/ios/game.zip    # Xcode project off macOS
 godot --headless --path . --export-release "Android" build/android/game.apk
+# First Google Play .aab build only: add --install-android-build-template,
+# and turn on "Use Gradle Build" + AAB format in the Android preset
 ```
 
 The output folder must exist first, and the names in quotes must match `export_presets.cfg`.
