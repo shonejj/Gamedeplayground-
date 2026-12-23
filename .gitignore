@@ -1,0 +1,25 @@
+# Godot
+.godot/
+/build/
+*.keystore
+*.jks
+
+# Tools
+/.venv
+/.tools
+node_modules/
+__pycache__/
+
+# Docs site output
+/site/
+
+# Local AI models and output
+/tools/docker/comfyui-data/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.blend1
+.claude/settings.local.json

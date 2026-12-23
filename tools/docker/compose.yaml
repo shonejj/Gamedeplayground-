@@ -1,0 +1,31 @@
+# Run from the repo root.
+#   docker compose -f tools/docker/compose.yaml run --rm toolbox
+#   docker compose -f tools/docker/compose.yaml --profile ai up comfyui
+services:
+  toolbox:
+    build:
+      context: ../..
+      dockerfile: tools/docker/Dockerfile
+    image: game-toolbox
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes: ["../..:/work"]
+    working_dir: /work
+
+  # AI image generation on your own machine. Needs an NVIDIA card, its driver and the
+  # NVIDIA Container Toolkit. Community image: ComfyUI does not publish an official one.
+  # Opens at http://localhost:8188. Models go in tools/docker/comfyui-data/models.
+  comfyui:
+    profiles: [ai]
+    image: yanwk/comfyui-boot:cu130-slim-v2
+    ports: ["127.0.0.1:8188:8188"]
+    volumes:
+      - ./comfyui-data/models:/root/ComfyUI/models
+      - ./comfyui-data/input:/root/ComfyUI/input
+      - ./comfyui-data/output:/root/ComfyUI/output
+      - ./comfyui-data/custom_nodes:/root/ComfyUI/custom_nodes
+      - ./comfyui-data/user:/root/ComfyUI/user
+      - ./comfyui-data/hf-hub:/root/.cache/huggingface/hub
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]

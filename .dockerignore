@@ -1,0 +1,4 @@
+*
+!tools/versions.env
+!tools/install_godot.sh
+!tools/requirements.txt
