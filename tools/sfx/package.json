@@ -1,0 +1,7 @@
+{
+  "name": "game-sfx-tools",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node make_sfx.mjs ../../game/assets/sfx" },
+  "dependencies": { "jsfxr": "1.4.1" }
+}

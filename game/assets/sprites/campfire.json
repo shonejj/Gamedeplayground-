@@ -1,0 +1,18 @@
+{
+  "frame_size": 64,
+  "columns": 6,
+  "directions": 8,
+  "pixels_per_unit": 32,
+  "origin": [
+    32,
+    56
+  ],
+  "animations": {
+    "idle": {
+      "start": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": true
+    }
+  }
+}

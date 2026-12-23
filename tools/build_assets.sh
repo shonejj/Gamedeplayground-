@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Rebuild every generated asset (models, sprites, textures, sounds). Run after changing a recipe.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY="${PYTHON:-.venv/bin/python}"
+[ -x "$PY" ] || PY="$(command -v python3)"
+MODELS=tools/sprites/models
+
+sheet() { # model output [options]
+  local model=$1 out=$2
+  shift 2
+  "$PY" tools/sprites/render_sprites.py "art/models/$model.glb" "game/assets/sprites/$out" "$@" | tail -1
+}
+
+"$PY" $MODELS/hero.py art/models/hero.glb > /dev/null
+"$PY" $MODELS/slime.py art/models > /dev/null
+"$PY" $MODELS/props.py art/models > /dev/null
+
+SLIME=(--anim idle:4 --anim walk:6 --anim windup:2:once --anim attack:3:once)
+sheet hero hero --anim idle:4 --anim walk:8 --anim jump:2:once --anim attack:4:once
+sheet slime slime --size 48 "${SLIME[@]}"
+sheet slime_king slime_king --size 96 --scale 2.1 "${SLIME[@]}"
+sheet elder elder --anim idle:4
+sheet tree tree --size 112 --anim idle:1
+sheet bush bush --size 48 --anim idle:1
+sheet campfire campfire --size 64 --anim idle:6
+sheet beacon beacon --size 80 --anim idle:6
+sheet tower tower --size 80 --anim idle:4 --anim attack:3:once
+
+"$PY" tools/textures/make_tiles.py game/assets/textures
+(cd tools/sfx && { [ -d node_modules ] || npm ci --silent; } && npm run -s build)

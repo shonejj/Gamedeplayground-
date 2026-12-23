@@ -1,0 +1,36 @@
+{
+  "frame_size": 96,
+  "columns": 15,
+  "directions": 8,
+  "pixels_per_unit": 32,
+  "origin": [
+    48,
+    88
+  ],
+  "animations": {
+    "idle": {
+      "start": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": true
+    },
+    "walk": {
+      "start": 4,
+      "frames": 6,
+      "fps": 10,
+      "loop": true
+    },
+    "windup": {
+      "start": 10,
+      "frames": 2,
+      "fps": 10,
+      "loop": false
+    },
+    "attack": {
+      "start": 12,
+      "frames": 3,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}
