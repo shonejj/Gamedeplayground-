@@ -27,5 +27,10 @@ sheet campfire campfire --size 64 --anim idle:6
 sheet beacon beacon --size 80 --anim idle:6
 sheet tower tower --size 80 --anim idle:4 --anim attack:3:once
 
+if command -v fluidsynth > /dev/null; then
+  "$PY" tools/music/make_music.py game/assets/music
+else
+  echo "skipped music: install fluidsynth and fluid-soundfont-gm, or use the Docker toolbox"
+fi
 "$PY" tools/textures/make_tiles.py game/assets/textures
 (cd tools/sfx && { [ -d node_modules ] || npm ci --silent; } && npm run -s build)

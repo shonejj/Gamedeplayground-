@@ -1,5 +1,6 @@
 [gd_scene load_steps=18 format=3]
 
+[ext_resource type="AudioStream" path="res://assets/music/camp.ogg" id="music"]
 [ext_resource type="Script" path="res://levels/level.gd" id="1"]
 [ext_resource type="Script" path="res://world/block.gd" id="2"]
 [ext_resource type="Script" path="res://camera/camera_zone.gd" id="3"]
@@ -40,6 +41,11 @@ shadow_opacity = 0.75
 directional_shadow_mode = 0
 directional_shadow_max_distance = 100.0
 shadow_blur = 0.0
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("music")
+volume_db = -14.0
+autoplay = true
 
 [node name="Blocks" type="Node3D" parent="."]
 
