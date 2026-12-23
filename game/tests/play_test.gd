@@ -148,6 +148,34 @@ func test_fighting_a_slime() -> void:
 	_check(Game.count("scrap") > scrap, "slimes drop scrap")
 
 
+func test_boss_can_be_beaten_and_stays_beaten() -> void:
+	await _place(Vector3(38, 5.65, 0))
+	await _wait(0.5)
+	var king := _enemy_near(Vector3(42.5, 5.7, 0))
+	_check(king != null and king.max_health > 10.0, "the king waits in the throne room")
+	var player := Game.player
+	for i in 90 * FPS / 4:
+		if not is_instance_valid(king) or not player.is_alive():
+			break
+		# Play like a careful person: dodge the lunge sideways, hit while the king recovers.
+		var gap := king.global_position - player.global_position
+		gap.y = 0.0
+		player.facing = gap.normalized()
+		if king.state == Enemy.State.LUNGE and player.state == Player.State.MOVE:
+			player.facing = gap.normalized().rotated(Vector3.UP, PI / 2)
+			await _tap("dodge")
+		elif king.state != Enemy.State.LUNGE and gap.length() < 2.2 and player.stamina > 45.0:
+			await _tap("attack")
+		else:
+			await _wait(4.0 / FPS)
+	_check(not is_instance_valid(king), "careful play beats the king")
+	_check(player.is_alive(), "and survives")
+	_check(Game.has_flag("slime_king"), "the win is remembered")
+	Game.rested.emit()
+	await _wait(0.3)
+	_check(_enemy_near(Vector3(42.5, 5.7, 0)) == null, "resting does not bring the king back")
+
+
 func test_resting() -> void:
 	var slime := _enemy_near(SLIME_HOME)
 	slime.take_hit(99, Vector3.ZERO)

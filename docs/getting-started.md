@@ -35,7 +35,7 @@ docker compose -f tools/docker/compose.yaml run --rm toolbox tools/build_assets.
 
 | Command | What it does |
 |---|---|
-| `tools/check.sh` | Code style, clean import and 65 play tests. Run it before each commit |
+| `tools/check.sh` | Code style, clean import and 70 play-test checks. Run it before each commit |
 | `tools/check.sh dodge` | Only the tests with "dodge" in the name |
 | `tools/build_assets.sh` | Rebuild all sprites, textures, sounds and music |
 | `tools/export.sh web` | Build one platform (or several: `web linux android`) |
