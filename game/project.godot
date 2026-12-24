@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Powderwing"
 config/description="A cosy open mountain to ski, climb and glide across."
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://mountain/mountain.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.72, 0.83, 0.94, 1)
