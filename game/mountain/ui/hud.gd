@@ -149,15 +149,14 @@ func _choose_hint(delta: float) -> void:
 				text = (
 					"%s     %s" % [Keys.label("jump", "Fold the wing"), Keys.label("tuck", "Dive")]
 				)
-				if _hint_time > 6.0:
+				if _hint_id == "fold" and _hint_time > 6.0:
 					Journey.learn("fold")
 		Rider.State.RIDE:
-			want = "ride"
-			text = "%s     %s" % [Keys.label("jump", "Hop off"), Keys.label("tuck", "Faster")]
-			if _hint_time > 5.0 and "ride" in Journey.learned:
-				want = ""
-			elif _hint_time > 12.0:
-				Journey.learn("ride")
+			if "ride" not in Journey.learned:
+				want = "ride"
+				text = "%s     %s" % [Keys.label("jump", "Hop off"), Keys.label("tuck", "Faster")]
+				if _hint_id == "ride" and _hint_time > 8.0:
+					Journey.learn("ride")
 	if want != _hint_id:
 		_hint_id = want
 		_hint_time = 0.0

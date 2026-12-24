@@ -311,6 +311,21 @@ func test_lift_hop_off_and_fly() -> void:
 	_check(_rider.state == Rider.State.GLIDE, "and open the wing")
 
 
+func test_lift_hint_is_shown_once() -> void:
+	var hint: Control = _game.hud._hint
+	Journey.learned.erase("ride")
+	await _ride(_game.lifts[0], 0, true)
+	await _wait(3.0)
+	_check(hint.modulate.a > 0.9, "the first ride explains the buttons")
+	await _wait(8.0)
+	var seen := 0.0
+	for i in 80:
+		await _wait(0.1)
+		seen = maxf(seen, hint.modulate.a)
+	_check(seen == 0.0, "then the text leaves and stays away (%.2f)" % seen)
+	_check(_rider.state == Rider.State.RIDE, "all during the same ride")
+
+
 func test_lift_chair_carries_to_the_top() -> void:
 	var lift := _game.lifts[1]
 	await _ride(lift, 0, true)
