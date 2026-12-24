@@ -24,14 +24,18 @@ float lumps(vec2 p, float size) {
 void fragment() {
 	if (ink.a < 0.01) {
 		COLOR = vec4(0.0, 0.0, 0.0, 1.0);
+	} else if (ink.b > 0.5 && ink.b < 0.9) {
+		// A boot: an oval dimple, deepest in the middle, with a little snow pushed up around it.
+		float r = length(UV - 0.5) * 2.0 + (lumps(FRAGCOORD.xy, 2.0) - 0.5) * 0.16;
+		float dimple = 1.0 - smoothstep(0.15, 0.78, r);
+		float rim = smoothstep(0.55, 0.80, r) * (1.0 - smoothstep(0.80, 1.0, r));
+		COLOR = vec4(ink.r * dimple, ink.g * rim * 0.7, 0.0, 1.0 - smoothstep(0.80, 1.0, r));
 	} else {
 		vec2 from_side = min(UV, 1.0 - UV);
 		float edge = from_side.x;
 		if (ink.b > 0.5) {
-			// Boot prints have round ends, dents from landing are round all over.
-			float straight = ink.b > 0.9 ? 0.0 : 0.22;
-			vec2 q = max(vec2(0.5) - from_side - straight, 0.0) / (0.5 - straight);
-			edge = clamp(1.0 - length(q), 0.0, 1.0) * (ink.b > 0.9 ? 0.5 : ink.a * 2.2);
+			// Dents from landing are round.
+			edge = clamp(1.0 - length(vec2(0.5) - from_side) * 2.0, 0.0, 1.0) * 0.5;
 		}
 		float ridge = max((ink.a - 0.02) / 0.96, 0.001);
 		float t = edge / ridge; // 0 outside, 1 where the groove begins

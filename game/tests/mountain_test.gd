@@ -672,6 +672,25 @@ func test_physics_snow_remembers_skis() -> void:
 	_check(marks._last[0].is_empty(), "no line while in the air")
 
 
+func test_physics_no_mark_is_lost_on_slow_devices() -> void:
+	var marks: SnowMarks = _game.get_node("SnowMarks")
+	marks.set_physics_process(false)
+	var at := marks.middle
+	var piece := PackedVector2Array([at, at + Vector2.RIGHT, at + Vector2.ONE, at + Vector2.DOWN])
+	marks._wipe.clear()
+	marks._quads.clear()
+	marks._inks.clear()
+	marks._add(piece, 0.5, 0.5, 0.0)
+	marks._painted = Vector3i(0, 1, 7)
+	marks._add(piece, 0.5, 0.5, 0.0)
+	marks._forget_painted(7)
+	_check(marks._quads.size() == 2, "a mark stays on the list until it has been drawn")
+	marks._forget_painted(8)
+	_check(marks._quads.size() == 1, "then only the newer one is left")
+	_check(marks._inks.size() == 1, "and its ink")
+	marks.set_physics_process(true)
+
+
 func test_people_ski_the_runs() -> void:
 	var crowd: Crowd = _game.get_node("Crowd")
 	_check(crowd._skiers.size() > 30, "there are plenty of people (%d)" % crowd._skiers.size())

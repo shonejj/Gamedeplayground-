@@ -407,6 +407,7 @@ def main():
     shade = gaussian_filter(np.asarray(shade) / 255.0, 0.8)
     rough = fbm(*(v / 14 for v in np.meshgrid(*[np.arange(fine) * 1.0] * 2)), 401, 3)
     rock = 1 - smoothstep(0.60, 0.76, centres(gaussian_filter(n[..., 1], 0.7), fine) + 0.10 * rough)
+    rock *= 1 - smoothstep(0.2, 0.7, centres(w["piste"], fine))  # runs are snow all over, also behind a jump
     save_rgba("cover.png", rock, centres(w["piste"], fine), centres(gaussian_filter(w["ice"], 0.6), fine), shade)
 
     far = w["far"]

@@ -136,14 +136,16 @@ void fragment() {
 	float pressed = 0.0;
 	if (covered > 0.0) {
 		vec2 tuv = world.xz / (2.0 * trail_area.z);
-		vec2 px = 1.0 / vec2(textureSize(trail_map, 0));
-		vec4 here = textureLod(trail_map, tuv, 0.0);
+		// Four looks at the corners of a small square: this rounds off the dots of the picture.
+		vec2 px = 0.8 / vec2(textureSize(trail_map, 0));
+		vec2 a = textureLod(trail_map, tuv + px, 0.0).rg;
+		vec2 b = textureLod(trail_map, tuv + px * vec2(-1.0, 1.0), 0.0).rg;
+		vec2 c = textureLod(trail_map, tuv - px, 0.0).rg;
+		vec2 d = textureLod(trail_map, tuv + px * vec2(1.0, -1.0), 0.0).rg;
+		vec2 here = (a + b + c + d) * 0.25;
 		float e = here.g - here.r;
-		vec4 rx = textureLod(trail_map, tuv + vec2(px.x, 0.0), 0.0);
-		vec4 rz = textureLod(trail_map, tuv + vec2(0.0, px.y), 0.0);
-		vec4 lx = textureLod(trail_map, tuv - vec2(px.x, 0.0), 0.0);
-		vec4 lz = textureLod(trail_map, tuv - vec2(0.0, px.y), 0.0);
-		vec2 grade = vec2((rx.g - rx.r) - (lx.g - lx.r), (rz.g - rz.r) - (lz.g - lz.r)) * 0.42 / (2.0 * trail_area.w);
+		vec4 high = vec4(a.g - a.r, b.g - b.r, c.g - c.r, d.g - d.r);
+		vec2 grade = vec2(high.x + high.w - high.y - high.z, high.x + high.y - high.z - high.w) * 0.42 / (3.2 * trail_area.w);
 		pressed = clamp(here.r * 3.0, 0.0, 1.0) * covered;
 		bump = mix(bump, bump * 0.25, pressed) - grade * covered;
 		dent = mix(dent, clamp(0.5 + e * 0.9, 0.0, 1.0), clamp(here.r + here.g, 0.0, 1.0) * covered);

@@ -20,6 +20,7 @@ var _wipe: Array[Rect2] = []
 var _quads: Array[PackedVector2Array] = []
 var _inks: Array[Color] = []
 var _last: Array[PackedVector2Array] = []  # left and right end of the newest mark in every lane
+var _painted := Vector3i(0, 0, -1)  # strips and marks handed to the brush, and in which frame
 var _is_fresh := true
 var _steps := [Vector3.INF, Vector3.INF]
 var _stepping_in := 0.0  # seconds until both boots are in their bindings
@@ -46,6 +47,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_forget_painted(Engine.get_frames_drawn())
 	_follow(Vector2(rider.position.x, rider.position.z))
 	_stepping_in = 0.3 if rider.state == Rider.State.WALK else maxf(0.0, _stepping_in - delta)
 	_mark_skis()
@@ -146,6 +148,17 @@ func _add(corners: PackedVector2Array, depth: float, pushed: float, is_print: fl
 		_inks.append(Color(depth, pushed, is_print))
 
 
+## On a slow device the brush is asked several times before the picture is drawn once, and only its
+## last answer counts. So everything stays on the list until it has really been drawn.
+func _forget_painted(drawn: int) -> void:
+	if _painted.z < 0 or drawn <= _painted.z:
+		return
+	_wipe = _wipe.slice(_painted.x)
+	_quads = _quads.slice(_painted.y)
+	_inks = _inks.slice(_painted.y)
+	_painted.z = -1
+
+
 ## Wipes what comes into reach: it still holds the marks from the other side.
 func _follow(at: Vector2) -> void:
 	at = at.snapped(Vector2.ONE * 2.0)
@@ -153,8 +166,11 @@ func _follow(at: Vector2) -> void:
 		return
 	var moved := at - middle
 	var half := AREA / 2.0
+	if _wipe.size() > 60:  # nothing has been drawn for long: start over
+		_is_fresh = true
 	if _is_fresh or maxf(absf(moved.x), absf(moved.y)) >= AREA:
 		_wipe.assign([Rect2(at - Vector2.ONE * half, Vector2.ONE * AREA)])
+		_painted.x = 0  # this one has not been handed over yet
 		for i in LANES:
 			lift(i)
 	else:
@@ -177,7 +193,6 @@ func _paint() -> void:
 			for y: float in [0.0, -AREA]:
 				var there := Rect2((from + Vector2(x, y)) * scale, area.size * scale)
 				_brush.draw_rect(there, Color(0.0, 0.0, 0.0, 0.0))
-	_wipe.clear()
 	var spread := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	for i in _quads.size():
 		var quad := _quads[i]
@@ -203,5 +218,4 @@ func _paint() -> void:
 				if Rect2(-4.0, -4.0, AREA + 8.0, AREA + 8.0).has_point(first):
 					var there := Transform2D(0.0, Vector2.ONE * scale, 0.0, off * scale) * shape
 					_brush.draw_primitive(there, inks, spread)
-	_quads.clear()
-	_inks.clear()
+	_painted = Vector3i(_wipe.size(), _quads.size(), Engine.get_frames_drawn())
