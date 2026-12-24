@@ -42,6 +42,66 @@ func _board_from_anywhere(lift: Lift) -> void:
 	print("  %s: aboard after %.0f s at most" % [lift.plan.name, longest])
 
 
+# --- Ways out -------------------------------------------------------------------------------------
+
+
+func test_ways_out_when_stuck() -> void:
+	var lost := Vector2(-690, 60)
+	_put(lost, lost + Vector2(0, 10))
+	await _wait(0.5)
+	_check(not _game.hud._back.is_visible_in_tree(), "no way out is offered to somebody at ease")
+	# Pushing against something for a while, here by being held in place.
+	for i in 80:
+		_game.rider.place(Vector3(lost.x, _land.height_at(lost.x, lost.y), lost.y), 0.0)
+		Input.action_press("move_up")
+		await _wait(0.1)
+	_check(_game.hud._back.is_visible_in_tree(), "after a while the game offers a way out")
+	_let_go()
+	_game.hud.press(_game.hud._back)
+	await _wait(2.0)
+	_check(_near_flag("highdeck"), "it leads back to the last flag")
+	_check(not _game.hud._back.is_visible_in_tree(), "and is gone")
+	_check(_game._veil._white.modulate.a < 0.01, "the picture is clear again")
+
+
+func test_ways_out_by_map() -> void:
+	Journey.reach("highdeck")
+	Journey.reach("lake")
+	for state: String in ["walk", "ride", "glide"]:
+		_put(Vector2(-60, 770), Vector2(-60, 700))
+		if state == "ride":
+			await _ride(_game.lifts[1], 0, true)
+		elif state == "glide":
+			_put(Vector2(0, -300), Vector2(100, -100), 12.0, 60.0)
+			await _wait(0.3)
+			await _tap("jump")
+			await _wait(1.0)
+		_game._open_map()
+		_check(get_tree().paused, "the map stops the game")
+		_game.map._pick("owl")
+		_check(not _game.map._travel.visible, "no way to a flag nobody has been to")
+		_game.map._pick("lake")
+		_check(_game.map._travel.visible, "but to one that flies already")
+		_game.map._on_travel()
+		await get_tree().create_timer(2.0).timeout
+		_check(not get_tree().paused, "the game goes on")
+		_check(_near_flag("lake"), "from %s: at the lake (%s)" % [state, _rider.position])
+		_check(_rider.state in [Rider.State.WALK, Rider.State.SKI], "on the ground")
+	_put(Vector2(-300, 700), Vector2(-300, 600))
+	Journey.last_flag = "owl"
+	_game.menu.open()
+	_game.menu._on_back()
+	await get_tree().create_timer(2.0).timeout
+	_check(_near_flag("owl"), "and the menu leads back to the last flag")
+
+
+func _near_flag(id: String) -> bool:
+	for flag: Dictionary in Land.places.flags:
+		if flag.id == id:
+			return _rider.position.distance_to(Land.vec(flag.p)) < 8.0
+	return false
+
+
 # --- Fingers -------------------------------------------------------------------------------------
 
 

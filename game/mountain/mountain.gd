@@ -93,10 +93,25 @@ func put_at_flag(id: String) -> void:
 		if flag.id == id:
 			var at := Land.vec(flag.p)
 			var beside := at + Vector3(2.0, 0.0, 2.0)
-			var ground := land.normal_at(at.x, at.z, 14.0)
-			rider.place(beside, atan2(-ground.x, -ground.z))
+			var way := _way_down(at)
+			rider.place(beside, atan2(-way.x, -way.z))
 	camera.snap()
 	land.refresh(camera.position)
+
+
+## Towards the closest run, so it is the first thing to see; without one, down the slope.
+func _way_down(at: Vector3) -> Vector3:
+	const REACH := 45.0
+	const AHEAD := 9  # points further along the run, about 100 m
+	var best := REACH
+	var way := land.normal_at(at.x, at.z, 14.0)
+	for run: Array in Land.places.runs.values():
+		for i in range(0, run.size() - AHEAD, 2):
+			var away := Vector2(run[i][0] - at.x, run[i][2] - at.z).length()
+			if away < best:
+				best = away
+				way = Land.vec(run[i + AHEAD]) - at
+	return way
 
 
 func apply_settings() -> void:

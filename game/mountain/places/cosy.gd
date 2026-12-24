@@ -6,7 +6,7 @@ extends Node3D
 const PARASOLS: Array[Color] = [Color("d8503c"), Color("e9b44c"), Color("3f7f95"), Color("f0ead9")]
 const STRING := 12.0  # length of a string of lights as it is modelled
 const PUFFS := 9  # for each chimney; the shader counts on it
-const WARM := Color(1.0, 0.74, 0.40)
+const WARM := Color(1.0, 0.70, 0.32)
 ## Top of the chimney of each kind of house, and of the lodge on a big station.
 const CHIMNEYS: Array[Vector3] = [
 	Vector3(-1.9, 7.4, -1.0), Vector3(2.3, 6.6, -1.0), Vector3(1.6, 8.6, -1.0)
@@ -149,14 +149,14 @@ func _on_ground(at: Vector3) -> Vector3:
 
 
 func _add_smoke() -> void:
-	var look := Soft.look(Soft.SMOKE, Color(1, 1, 1, 0.40))
+	var look := Soft.look(Soft.SMOKE, Color(0.60, 0.64, 0.72, 0.95))
 	look.set_shader_parameter("close", Vector2(1.0, 6.0))
 	look.set_shader_parameter("softness", 0.3)
-	look.set_shader_parameter("dim", Color(0.70, 0.76, 0.86))
-	look.set_shader_parameter("puff", load("res://mountain/world/puff.png"))
+	look.set_shader_parameter("dim", Color(0.60, 0.67, 0.79))
+	look.set_shader_parameter("puff", Weather.PUFF)
 	Soft.many(self, _smoke, look, 480.0)
 
 
 ## A soft shine around lamps, because browsers have no glow of their own.
 func _add_glows() -> void:
-	Soft.many(self, _glows, Soft.look(Soft.GLOW, Color(WARM, 0.42)), 320.0)
+	Soft.many(self, _glows, Soft.look(Soft.GLOW, Color(WARM, 0.8)), 320.0)

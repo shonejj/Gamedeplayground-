@@ -9,6 +9,7 @@ const NEAR_BY := 23.0  # distance on foot
 const SKIING := 27.0
 const GLIDING := 33.0
 const RIDING := 38.0
+const SMALL_SCREEN := 0.82  # closer on phones, where everything is smaller
 const VIEW := 52.0
 const LOOK := 0.0052  # radians for each point a finger or the mouse moves
 const PAD_LOOK := 2.2  # radians per second with a stick
@@ -203,7 +204,8 @@ func _place(delta: float) -> void:
 	if state != Rider.State.RIDE:
 		away += clampf(speed - 12.0, 0.0, 20.0) * 0.30
 	_distance.step(away, 1.1, delta)
-	_near_zoom.step(zoom, 0.18, delta)
+	var small := SMALL_SCREEN if Keys.device == Keys.Device.TOUCH else 1.0
+	_near_zoom.step(zoom * small, 0.18, delta)
 	# The rider keeps the same place in the picture, which only drifts a little with the speed.
 	var lead := Vector2(rider.velocity.x, rider.velocity.z).limit_length(26.0)
 	lead *= 0.18 if state == Rider.State.RIDE else 0.36

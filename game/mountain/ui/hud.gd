@@ -138,6 +138,11 @@ func _choose_hint(delta: float) -> void:
 					text = "Move with the left stick"
 				if rider.speed() > 2.0 and _hint_time > 3.0:
 					Journey.learn("walk")
+			elif touch and "look" not in Journey.learned:
+				want = "look"
+				text = "Drag on the right to look around, two fingers zoom"
+				if _hint_time > 7.0:
+					Journey.learn("look")
 			elif "ski" not in Journey.learned:
 				want = "downhill"
 				text = "Walk downhill and your skis start to run"
@@ -153,6 +158,11 @@ func _choose_hint(delta: float) -> void:
 				text = Keys.label("trick", "Hold to drift, or for tricks in the air")
 				if rider.drifting and _hint_time > 1.5:
 					Journey.learn("trick")
+			elif touch and "jump" not in Journey.learned:
+				want = "jump"
+				text = "Flick up to jump, and again in the air to fly"
+				if _hint_time > 6.0:
+					Journey.learn("jump")
 		Rider.State.AIR:
 			if "wing" not in Journey.learned and rider.can_open_wing():
 				want = "wing"

@@ -431,7 +431,16 @@ func test_screens_starting_over_asks_first() -> void:
 	_game.menu._on_again()
 	await _wait(0.2)
 	_check(not Journey.flags.has("village"), "the second press clears the flags")
-	_check(_flat().distance_to(Vector2(14, -309)) < 12.0, "and puts you back on Highdeck")
+	var start := Vector3.ZERO
+	for flag: Dictionary in Land.places.flags:
+		if flag.id == _game.START_FLAG:
+			start = Land.vec(flag.p)
+	_check(_flat().distance_to(Vector2(start.x, start.z)) < 6.0, "and puts you back on Highdeck")
+	var run: Array = Land.places.runs["Long Ribbon"]
+	var ahead := Vector2(run[8][0], run[8][2]) - _flat()
+	var facing := Vector2(-sin(_rider.heading), -cos(_rider.heading))
+	_check(ahead.length() < 120.0, "the first run begins close by")
+	_check(facing.dot(ahead.normalized()) > 0.9, "and the player looks down it")
 
 
 func test_screens_slow_picture_keeps_sound_sane() -> void:

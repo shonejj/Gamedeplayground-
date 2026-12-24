@@ -30,7 +30,7 @@ LIFTS = [
 ]
 # id: (name, x, z)
 FLAGS = {
-    "highdeck": ("Highdeck", 14, -309),
+    "highdeck": ("Highdeck", -52, -324),
     "midway": ("Halfway Hut", -52, 122),
     "base": ("Hollow Station", -122, 600),
     "crown": ("Crown Summit", -170, -640),

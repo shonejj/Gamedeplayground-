@@ -171,15 +171,6 @@ def clouds():
     y, x = (np.mgrid[0:64, 0:64] - 31.5) / 32
     dot = np.clip(1 - np.hypot(x, y), 0, 1) ** 1.3
     save("flake.png", *[np.ones_like(dot)] * 3, dot)
-    # Four different puffs of thrown snow, side by side.
-    out = []
-    for k in range(4):
-        y, x = (np.mgrid[0:128, 0:128] - 63.5) / 64
-        n = layers((4, 4), 90 + k * 7, 5, (128, 128), 0.62)
-        a = np.clip((1 - np.hypot(x, y)) * 1.5 + n * 1.2 - 0.25, 0, 1) * np.clip((1 - np.hypot(x, y)) * 3, 0, 1)
-        lit = 0.80 + 0.20 * np.clip(0.5 + (np.roll(gaussian_filter(a, 3), 6, 0) - np.roll(gaussian_filter(a, 3), -6, 0)) * -1.2, 0, 1)
-        out.append(np.stack([lit, lit, lit, a], -1))
-    save("puff.png", *np.moveaxis(np.concatenate(out, 1), -1, 0))
 
 
 def main():

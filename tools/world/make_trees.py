@@ -133,9 +133,12 @@ def plan(height, radius, rings, each, snow, seed):
             m = Matrix.Translation((0, 0, y + rng.uniform(-0.1, 0.1))) @ Matrix.Rotation(a, 4, "Z")
             m = m @ Matrix.Rotation(pitch, 4, "Y") @ Matrix.Rotation(rng.uniform(-0.2, 0.2), 4, "X")
             out.append((m @ Matrix.Diagonal((size, wide, size, 1)), rng.integers(0, KINDS)))
-    top = Matrix.Translation((0, 0, height - 0.75)) @ Matrix.Rotation(-np.pi / 2, 4, "Y")
-    for k in range(3):
-        out.append((top @ Matrix.Rotation(k * np.pi / 3, 4, "X") @ Matrix.Diagonal((0.85, 0.55, 0.3, 1)), k))
+    # The crown: upright, or it would thin out to nothing below the tip when seen from the side.
+    for long, wide in ((1.05, 0.55), (0.26 * height, 0.12 * height)):
+        top = Matrix.Translation((0, 0, height + 0.1 - long)) @ Matrix.Rotation(-np.pi / 2, 4, "Y")
+        for k in range(3):
+            turn = Matrix.Rotation(k * np.pi / 3 + long, 4, "X")
+            out.append((top @ turn @ Matrix.Diagonal((long, wide, 0.3, 1)), k))
     return out
 
 

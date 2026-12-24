@@ -70,6 +70,11 @@ func _ready() -> void:
 	add_child(_idlers)
 	_idlers.setup(random)
 	_idlers.knocked.connect(knocked.emit)
+	var strollers := Strollers.new()
+	strollers.land = land
+	strollers.rider = rider
+	add_child(strollers)
+	strollers.setup(random)
 
 
 ## Up to where people are drawn with the good model.

@@ -68,7 +68,7 @@ func _ready() -> void:
 func _quick_start() -> void:
 	if _game.menu.on_title:
 		_game.menu._on_go()
-	for hint: String in ["walk", "ski", "tuck", "trick", "wing", "fold", "ride"]:
+	for hint: String in ["walk", "look", "ski", "tuck", "trick", "jump", "wing", "fold", "ride"]:
 		Journey.learned[hint] = true
 	_game.camera.closeness = 1.0
 
