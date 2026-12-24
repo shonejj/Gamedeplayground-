@@ -318,6 +318,9 @@ def build():
     # Meet the scenery exactly at the border.
     rim = np.maximum(np.abs(x), np.abs(z))
     h = h + (border - h) * smoothstep(880, 1016, rim)
+    # A sharp brink cut slantwise by the grid turns into a row of teeth, so it is rounded a little.
+    round_ = gaussian_filter(h, 1.2)
+    h = h + (round_ - h) * smoothstep(0.3, 1.5, np.abs(round_ - h)) * (1 - piste)
     h = np.round(h * 64) / 64
     for name, run in runs.items():
         run[:, 1] = at(h, run[:, 0], run[:, 2])

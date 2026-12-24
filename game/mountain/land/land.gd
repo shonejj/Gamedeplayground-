@@ -56,7 +56,7 @@ class Deck:
 	## The same point, kept between the railings.
 	func between_rails(at: Vector3) -> Vector3:
 		var p := (at - centre).rotated(Vector3.UP, -yaw)
-		p.x = clampf(p.x, -half.x + 0.5, half.x - 0.5)
+		p.x = clampf(p.x, 0.9 - half.x, half.x - 0.9)  # an arm away from the ropes
 		return centre + p.rotated(Vector3.UP, yaw)
 
 

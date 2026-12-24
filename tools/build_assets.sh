@@ -12,7 +12,7 @@ sheet() { # model output [options]
   "$PY" tools/sprites/render_sprites.py "art/models/$model.glb" "game/assets/sprites/$out" "$@" | tail -1
 }
 
-# The mountain: land, surfaces, rocks, buildings, trees, people, sounds, touch buttons. About two minutes.
+# The mountain: land, surfaces, rocks, buildings, trees, people, sounds, touch buttons. About five minutes.
 make() { "$PY" "tools/world/make_$1.py" "${@:2}" > /dev/null; }
 PEOPLE="${MPFB:-$HOME/makehumancommunity/mpfb2}"
 make world & jobs=($!)
