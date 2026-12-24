@@ -2,6 +2,8 @@
 
 What works today and what could come next. "Later" items are ideas in a sensible order, not promises.
 
+More on movement, touch controls and mood: [How it feels](feel.md).
+
 ## On foot
 
 **Works now:** walk, jump, climb any rock face, walk on station decks and stairs. Rope bridges sag and sway under you. Boots leave prints. The skis are on your back.
@@ -10,7 +12,7 @@ What works today and what could come next. "Later" items are ideas in a sensible
 
 ## Skis
 
-**Works now:** steer by leaning, hold a tight turn to drift, tuck for speed. The snow matters: groomed runs are fast, deep snow is slow, ice is slippery. Skis cut real grooves that stay behind you, and their edges throw powder to the outside of the turn. Slalom gates bend and whip back. Trees and rocks stop you softly, and a brushed tree drops its snow. In a fall your body goes limp and tumbles.
+**Works now:** steer by leaning, hold a tight turn to drift, tuck for speed. The snow matters: groomed runs are fast, deep snow is slow, ice is slippery. Skis cut real grooves that stay behind you, and their edges throw powder to the outside of the turn. Slalom gates and the poles along the runs bend and whip back. Trees and rocks stop you softly, and a brushed tree drops its snow. In a fall your body goes limp and tumbles.
 
 **Measured:** the Long Ribbon is 1.8 km and takes about a minute and a half. Top speed on snow is 34 m/s (about 120 km/h).
 
@@ -22,7 +24,7 @@ What works today and what could come next. "Later" items are ideas in a sensible
 
 ## Cable cars
 
-**Works now:** a gondola with three stations and a chairlift with two. Cars really travel along the cable, so you wait for one, step in, and see the mountain pass by. Cabins swing when they start, stop and roll over a pylon. You can hop off anywhere and open the wing. Hold *faster* to shorten the ride (the full gondola takes about a minute).
+**Works now:** a gondola with three stations and a chairlift with two. Cars really travel along the cable, so press one button near a station: you go to the platform, step into the next one, and see the mountain pass by. Cabins swing when they start, stop and roll over a pylon. You can hop off anywhere and open the wing. Hold *faster* to shorten the ride (the full gondola takes about a minute).
 
 ## Tricks and combos
 
@@ -39,19 +41,19 @@ Every different move in a row raises the multiplier. The same move twice counts 
 
 ## Flags and rewards
 
-**Works now:** twelve flags, saved at once. Four flags unlock a second wing colour, eight a third. From the pause menu you can go back to the last flag.
+**Works now:** twelve flags, saved at once. Four flags unlock a second wing colour, eight a third. The pause menu takes you back to the last flag, and the map to any flag you have reached.
 
 **Later:** small finds between the flags (snowmen, lost mittens, lookouts), skis and jackets to choose, little requests from people you meet.
 
 ## People
 
-**Works now:** skiers who follow the runs, people standing at stations and in the village, skaters, eight paragliders: more than 400 in all. They have real bodies with joints, lean into their turns and greet you when you come close.
+**Works now:** skiers who follow the runs, people standing at stations and in the village, skaters, eight paragliders: more than 400 in all. They have real bodies with joints, lean into their turns, make way, and wave when you pass. Run into somebody and you both wobble or fall, and get up again. In the village people stroll around the square, pull sledges and sit at the tables.
 
-**Later:** people who wave back, races you can join, a ski school of tiny children in a line.
+**Later:** races you can join, a ski school of tiny children in a line.
 
 ## Sky and snow
 
-**Works now:** a low winter sun, long shadows, sunlight in the haze, mist drifting through the gorge, clouds, falling snow, glitter.
+**Works now:** a low, warm winter sun, long shadows, shafts of light, mist in the gorge, over the lake and between the trees, clouds and their wandering shadows, falling snow, glitter, lamps, string lights and chimney smoke.
 
 **Later:** evening with lit windows, night with a moon and torches, a snowstorm.
 

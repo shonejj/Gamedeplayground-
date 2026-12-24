@@ -41,6 +41,7 @@ nav:
   - Game design:
       - The game: design/overview.md
       - How it plays: design/systems.md
+      - How it feels: design/feel.md
       - Stages and roadmap: design/roadmap.md
   - Making assets:
       - Mountain, models, sound, music: asset-pipeline.md
