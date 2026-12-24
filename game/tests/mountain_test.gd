@@ -100,12 +100,12 @@ func test_bridge_carries_you() -> void:
 
 
 func test_trees_stop_you_gently() -> void:
-	var rows := Land.read_rows("trees.bin")
 	var tree := Vector2.ZERO
-	for i in range(0, rows.size(), 6):
-		var is_inside := maxf(absf(rows[i]), absf(rows[i + 2])) < 900.0
-		if is_inside and _land.normal_at(rows[i], rows[i + 2] + 5.0, 6.0).y > 0.985:
-			tree = Vector2(rows[i], rows[i + 2])
+	for i in range(0, _land.trees.size(), Land.TREE):
+		var at := Vector2(_land.trees[i + 3], _land.trees[i + 11])
+		var is_inside := maxf(absf(at.x), absf(at.y)) < 900.0
+		if is_inside and _land.normal_at(at.x, at.y + 5.0, 6.0).y > 0.985:
+			tree = at
 			break
 	_put(tree + Vector2(0, 2.0), tree, 9.0)
 	var hits := [0]
@@ -329,7 +329,8 @@ func test_trick_chain_grows_and_pays() -> void:
 
 
 func test_trick_spin_and_grab() -> void:
-	_put(Vector2(60, -300), Vector2(140, 100), 14.0, 26.0)
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1], 14.0, 14.0)
 	Input.action_press("trick")
 	Input.action_press("move_right")
 	await _wait(0.9)

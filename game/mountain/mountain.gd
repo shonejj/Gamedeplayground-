@@ -29,6 +29,7 @@ func _ready() -> void:
 		add_child(lift)
 		lifts.append(lift)
 	hud.ride_wanted.connect(_ride)
+	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
 	menu.started.connect(_start)
 	menu.restarted.connect(_restart)
 	menu.map_wanted.connect(_open_map)
@@ -46,8 +47,13 @@ func _ready() -> void:
 	_music.play()
 	# Drawing for the first time takes long. Do it behind the loading picture.
 	var has_screen := DisplayServer.get_name() != "headless"
-	for i in 3:
+	var everything := WarmUp.of(self, camera)
+	for i in 4:
+		# Once without shadows, for the day a slow device has to leave them out.
+		_quality.weather.set_shadows(0.0 if i == 1 else 1.0)
 		await (RenderingServer.frame_post_draw if has_screen else get_tree().process_frame)
+	everything.queue_free()
+	_quality.apply()
 	Page.show_game()
 	print("GAME_READY")
 

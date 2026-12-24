@@ -2,12 +2,12 @@ class_name Scenery
 extends Node3D
 ## Plants the forests and puts up everything that stands still.
 
-const TILE := 128.0
-## How far away cliffs are drawn in detail, and cliffs and loose rocks at all. The second number is
-## for slow devices: there, only the painted ground shows the stone beyond.
-const CLIFF_NEAR: Array[float] = [230.0, 90.0]
-const ROCK_FAR: Array[float] = [700.0, 350.0]
-const CLIFF_FAR: Array[float] = [1500.0, 500.0]
+const TILE := 256.0
+## How far away cliffs are drawn in detail, and cliffs and loose rocks at all, from fast devices to
+## slow ones. Beyond that only the painted ground shows the stone.
+const CLIFF_NEAR: Array[float] = [290.0, 210.0, 0.0, 0.0]
+const CLIFF_FAR: Array[float] = [1500.0, 900.0, 600.0, 400.0]
+const ROCK_FAR: Array[float] = [700.0, 400.0, 260.0, 160.0]
 const RED := Color("d9573f")
 const BLUE := Color("3b6fd1")
 
@@ -27,15 +27,15 @@ func _ready() -> void:
 	_add_bridges()
 	_add_runs()
 	_add_details()
-	set_rich(true)
+	set_level(0)
 
 
 ## Broken stone is the most work of all to draw. Slow devices get less of it.
-func set_rich(on: bool) -> void:
-	var i := 0 if on else 1
+func set_level(i: int) -> void:
 	for rock in _rocks:
 		rock.visibility_range_end = ROCK_FAR[i]
 	for cliff in _near_cliffs:
+		cliff.visible = CLIFF_NEAR[i] > 0.0
 		cliff.visibility_range_end = CLIFF_NEAR[i]
 	for cliff in _far_cliffs:
 		cliff.visibility_range_begin = CLIFF_NEAR[i]

@@ -9,7 +9,7 @@ uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform sampler2D far_tex : filter_linear_mipmap, repeat_disable; // normal x, normal z, sun, woods
 uniform sampler2D snow_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float half_size = 6144.0;
-uniform float cell = 12.0;
+uniform float cell = 24.0;
 uniform float hole = 1016.0;
 
 varying vec3 world;

@@ -72,6 +72,12 @@ func _ready() -> void:
 	_idlers.knocked.connect(knocked.emit)
 
 
+## Up to where people are drawn with the good model.
+func set_near(near: float) -> void:
+	Throng.near = near
+	_idlers.set_near(near)
+
+
 func count() -> int:
 	return _skiers.size() + _idlers.people.size() + SKATERS + _flyers.size()
 

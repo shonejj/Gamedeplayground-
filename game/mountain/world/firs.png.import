@@ -15,19 +15,19 @@ dest_files=["res://.godot/imported/firs.png-d51566c25923813e357560312a9f577c.cte
 
 [params]
 
-compress/mode=0
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
-compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/uastc_level=1
+compress/rdo_quality_loss=4.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
-mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=false
-mipmaps/alpha_test_threshold=0.5
+mipmaps/generate=true
+mipmaps/limit=5
+mipmaps/preserve_alpha_test_coverage=true
+mipmaps/alpha_test_threshold=0.38
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

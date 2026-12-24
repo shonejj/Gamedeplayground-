@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import json
 import pickle
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 
 import cliffs
 import land
+import pack
 from land import CELL, FAR_CELL, FAR_HALF, HALF, N, at, curve, normals
 from noise import fbm, smoothstep
 
@@ -120,7 +122,7 @@ def scatter_rocks(w, keep_clear, rng):
     return np.column_stack([x, at(h, x, z) - size * 0.25, z, size, rng.uniform(0, 6.28, x.size), rng.integers(0, 4, x.size)])
 
 
-def set_cliffs(w, keep_clear, rng):
+def set_cliffs(w, keep_clear, kinds, rng):
     """Put a piece of rock wall wherever the ground is too steep for snow, facing the way the slope faces."""
     h = w["h"]
     n = normals(gaussian_filter(h, 3.2), CELL)
@@ -164,7 +166,7 @@ def set_cliffs(w, keep_clear, rng):
         taken.setdefault(key, []).append((a, b, room, y))
         # Middle of the wall on the slope, its back buried.
         wall = cliffs.turned(t, l) @ np.array([0, 12.0, 1.6]) * s
-        kind = rng.integers(0, cliffs.GREAT) if s < 1.3 else rng.integers(cliffs.GREAT, len(cliffs.BLOCKS))
+        kind = rng.integers(0, kinds)
         out.append([a - wall[0], y - wall[1], b - wall[2], s, t, l, kind])
     return np.array(out)
 
@@ -372,15 +374,21 @@ def main():
     room = 1 - smoothstep(0.004, 0.05, gaussian_filter(w["piste"], 3.5))
     for bx, bz, r in blocks:
         room = np.where(np.hypot(x - bx, z - bz) < r + 4, 0, room)
-    walls = set_cliffs(w, room, rng)
-    pieces = [cliffs.wall(k) for k in range(len(cliffs.BLOCKS))]
+    # The two slow sums run beside everything else.
+    pool = ProcessPoolExecutor(4)
+    sun = pool.submit(sunlight, h, CELL, 1100)
+    far_sun = pool.submit(sunlight, w["far"], FAR_CELL, 5000)
+    pieces = cliffs.pieces()
+    walls = set_cliffs(w, room, len(pieces), rng)
     ways = [(q["a"], q["b"], 3.5, 2.0) for q in bridges]  # from, to, room to each side, room below
     ways += [(p["p"], q["p"], 6, 10) for lift in lifts for p, q in zip(lift["supports"], lift["supports"][1:])]
     walls = keep_open(walls, [v for v, _ in pieces], ways)
-    stand = cliffs.tops([v[n[:, 1] > 0.12] for v, n in pieces], walls, h, HALF, CELL)
+    lids = [v[n[:, 1] > 0.12] for v, n in pieces]
+    parts = [pool.submit(cliffs.tops, lids, walls[k::3], h, HALF, CELL) for k in range(3)]
+    stand = np.maximum.reduce([part.result() for part in parts])
 
     # Baked light and ground cover.
-    sun = sunlight(h, CELL, 1100)
+    sun = sun.result()
     dips = hollows(h, ((2, 0.9), (6, 0.8), (16, 0.7)))
     tilt = normals(gaussian_filter(h, 0.5), CELL)
     save_rgba("surface.png", *(centres(c, 1024) for c in (tilt[..., 0] * 0.5 + 0.5, tilt[..., 2] * 0.5 + 0.5, sun, dips)))
@@ -411,7 +419,9 @@ def main():
     rough = fbm(*(v / 14 for v in np.meshgrid(*[np.arange(fine) * 1.0] * 2)), 401, 3)
     rock = 1 - smoothstep(0.60, 0.76, centres(gaussian_filter(n[..., 1], 0.7), fine) + 0.10 * rough)
     rock *= 1 - smoothstep(0.2, 0.7, centres(w["piste"], fine))  # runs are snow all over, also behind a jump
-    save_rgba("cover.png", rock, centres(w["piste"], fine), centres(gaussian_filter(w["ice"], 0.6), fine), shade)
+    cover = [rock, centres(w["piste"], fine), centres(gaussian_filter(w["ice"], 0.6), fine)]
+    save_rgba("cover.png", *cover, shade)
+    pack.cover(OUT, *cover)
 
     far = w["far"]
     fn = normals(far, FAR_CELL)
@@ -427,14 +437,13 @@ def main():
     outer = np.column_stack([spots[grow, 0], here[1][grow] - 0.6, spots[grow, 1], rng.normal(1.35, 0.2, grow.sum()).clip(0.8, 2),
                              rng.uniform(0, 6.28, grow.sum()), rng.integers(0, 3, grow.sum())])
     trees = np.concatenate([trees, outer])
-    save_rgba("far.png", *(centres(c, 1024) for c in (fn[..., 0] * 0.5 + 0.5, fn[..., 2] * 0.5 + 0.5, sunlight(far, FAR_CELL, 5000), woods)))
+    save_rgba("far.png", *(centres(c, 1024) for c in (fn[..., 0] * 0.5 + 0.5, fn[..., 2] * 0.5 + 0.5, far_sun.result(), woods)))
 
-    save_floats("height.bin", h)
-    save_floats("far_height.bin", np.round(far * 4) / 4)
-    save_floats("trees.bin", trees)
+    pack.ground(OUT, h, stand)
+    save_floats("far_height.bin", np.round(far[::2, ::2] * 4) / 4)
+    pack.trees(OUT, trees)
     save_floats("rocks.bin", rocks)
     save_floats("cliffs.bin", walls)
-    save_floats("stand.bin", np.round((stand - h) * 16) / 16)  # how much higher rocks are than the ground
 
     # The map picture.
     lit = np.clip(tilt @ TO_SUN, 0, 1) * (0.35 + 0.65 * sun)

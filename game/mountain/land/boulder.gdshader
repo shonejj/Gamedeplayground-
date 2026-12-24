@@ -1,52 +1,58 @@
 shader_type spatial;
-// Loose rocks and cliffs: the same stone and snow as the ground, with shade in the cracks.
+// Cliffs and loose rocks. Cliffs have few triangles: a picture taken of the real cliff says which way
+// every bit of stone faces, how deep the cracks are and how light the stone is. See make_cliffs.py.
 
 #include "light.gdshaderinc"
 #include "rock.gdshaderinc"
 
 uniform sampler2D surface_tex : filter_linear, repeat_disable;
+uniform sampler2D cliffs_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+
+const vec3 EYE_UP = vec3(0.0, 0.81915, -0.57358); // how the camera stood that took the pictures
+const vec3 EYE_BACK = vec3(0.0, 0.57358, 0.81915);
 
 varying vec3 world;
 varying vec3 up;
+varying vec3 right_ws;
+varying vec3 up_ws;
+varying vec3 back_ws;
 varying float sun;
 varying float shade;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	up = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	mat3 turn = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
+	up = turn * NORMAL;
+	right_ws = turn[0];
+	up_ws = turn * EYE_UP;
+	back_ws = turn * EYE_BACK;
 	sun = textureLod(surface_tex, (world.xz + 1024.0) / 2048.0, 1.0).b;
 }
 
 void fragment() {
-	vec3 n = normalize(up);
-	float ledge = n.y;
-	// Which way the nearest edge of this face lies, from how the distance to it changes on screen.
-	float rim = COLOR.g * 4.0;
-	vec3 px = dFdx(world);
-	vec3 py = dFdy(world);
-	vec3 rx = cross(py, n);
-	vec3 ry = cross(n, px);
-	float det = dot(px, rx);
-	vec3 outward = -(rx * dFdx(rim) + ry * dFdy(rim)) * sign(det) / max(abs(det), 1e-7);
-	outward /= max(length(outward), 1.0);
-	// The size of a pixel here: edges thinner than that are left alone.
-	float pixel = length(px) + length(py);
-	float worn = texture(rock_tex, world.xz / 6.0 + world.y / 9.0).b - 0.5;
-	float round_stone = (1.0 - smoothstep(0.02, 0.30 + worn * 0.35, rim)) * (1.0 - smoothstep(0.2, 0.9, pixel));
-	n = normalize(n + outward * round_stone * 0.9);
-	float white;
-	vec3 rock = rock_color(world * 1.6, n, -0.06, white);
-	float open = COLOR.r;
-	// Snow lies deep on ledges, rounds off towards the rim and is blown away in places along it.
-	float lying = smoothstep(0.55, 0.78, ledge + worn * 0.25);
-	float pillow = lying * (1.0 - smoothstep(0.0, 0.95, rim));
-	vec3 snow_n = normalize(normalize(up) + outward * pillow * 0.75 + vec3(worn, 0.0, -worn) * 0.25);
-	white = clamp(white * smoothstep(0.15, 0.55, open + 0.2) + lying, 0.0, 1.0);
-	white *= smoothstep(-0.10, 0.06, rim - 0.16 - worn * 0.75 + (1.0 - lying) * 0.4);
-	n = normalize(mix(n, snow_n, white * lying));
-	ALBEDO = as_color(mix(rock * mix(0.45, 1.08, open), SNOW * mix(0.88, 1.0, open), white));
+	vec3 broad = normalize(up);
+	vec4 seen = texture(cliffs_tex, UV);
+	vec2 tilt = seen.xy * 2.0 - 1.0;
+	vec3 facing = right_ws * tilt.x + up_ws * tilt.y + back_ws * sqrt(max(0.0, 1.0 - dot(tilt, tilt)));
+	// The sides of a cliff were seen at too flat an angle: there only the grain of the stone counts.
+	float is_cliff = step(0.5, COLOR.g) * smoothstep(0.12, 0.38, dot(broad, normalize(back_ws)));
+	vec3 n = normalize(mix(broad, facing, is_cliff));
+	float open = mix(COLOR.r * mix(1.0, 0.8, COLOR.g), seen.b, is_cliff);
+	float tone = mix(0.5, seen.a, is_cliff);
+	vec3 bump;
+	vec4 grain = rock_sample(world, n, 9.0, bump);
+	vec3 rough = normalize(n + bump * mix(0.8, 0.45, is_cliff));
+	vec3 rock = mix(ROCK_DARK, ROCK_LIGHT, smoothstep(0.10, 0.90, tone * 0.62 + grain.b * 0.42));
+	rock *= mix(vec3(0.95, 0.98, 1.04), vec3(1.06, 1.0, 0.93), smoothstep(0.42, 0.60, grain.a));
+	// Snow lies on every ledge, thick on broad ones, and clings to cracks that open upwards.
+	float ledge = broad.y * 0.35 + rough.y * 0.65;
+	float white = smoothstep(0.50, 0.66, ledge + (grain.a - 0.5) * 0.35 + (0.5 - tone) * 0.15);
+	white *= smoothstep(0.10, 0.45, open);
+	vec3 soft = normalize(mix(broad, n, 0.45) + vec3(bump.x, 0.0, bump.z) * 0.10);
+	n = normalize(mix(rough, soft, white));
+	ALBEDO = as_color(mix(rock * mix(0.40, 1.10, open), SNOW * mix(0.85, 1.0, open), white));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	shade = mix(0.30, 1.0, open);
+	shade = mix(0.25, 1.0, open);
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = 0.86;

@@ -49,11 +49,12 @@ func node(color: Color, material: Material = null) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if material == null:
-		var plain := StandardMaterial3D.new()
-		plain.albedo_color = color
-		plain.roughness = 0.7
-		plain.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material = plain
+		var steel := ShaderMaterial.new()
+		steel.shader = preload("res://mountain/places/rope.gdshader")
+		var light := color.srgb_to_linear()
+		steel.set_shader_parameter("tint", Vector3(light.r, light.g, light.b))
+		steel.set_shader_parameter("shine", 0.3)
+		material = steel
 	var made := MeshInstance3D.new()
 	made.mesh = mesh
 	made.material_override = material

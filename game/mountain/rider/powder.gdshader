@@ -12,6 +12,7 @@ uniform vec3 bright : source_color = vec3(1.0, 0.985, 0.96);
 uniform vec3 dim : source_color = vec3(0.60, 0.71, 0.89);
 uniform float softness = 0.55; // metres over which it fades into other things
 uniform float stretch = 0.0; // drawn out along the wind
+uniform vec2 close = vec2(0.6, 3.0); // metres from the camera between which it fades in
 
 varying vec4 ink;
 varying float sun;
@@ -46,5 +47,5 @@ void fragment() {
 	vec4 back = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	fade = clamp((VERTEX.z - back.z / back.w) / softness, 0.0, 1.0);
 #endif
-	ALPHA = a * ink.a * fade * smoothstep(0.6, 3.0, -VERTEX.z);
+	ALPHA = a * ink.a * fade * smoothstep(close.x, close.y, -VERTEX.z);
 }

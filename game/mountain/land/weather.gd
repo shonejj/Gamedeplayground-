@@ -56,7 +56,7 @@ func _add_sun() -> void:
 	_sun.shadow_blur = 1.2
 	_sun.light_volumetric_fog_energy = 1.0
 	add_child(_sun)
-	set_shadows(true)
+	set_shadows(1.0)
 
 
 func _add_air() -> void:
@@ -121,9 +121,17 @@ func _add_air() -> void:
 	add_child(world)
 
 
-func set_shadows(on: bool) -> void:
+## much: 1 for shadows as far as this renderer can afford them, 0 for none.
+func set_shadows(much: float) -> void:
+	var on := much > 0.0
 	_sun.shadow_enabled = on
+	_sun.directional_shadow_max_distance = SHADOWS[renderer] * maxf(much, 0.1)
 	RenderingServer.global_shader_parameter_set("two_passes", 1.0 if on else 0.0)
+
+
+## How far from the camera things throw a shadow, in metres.
+func shadow_reach() -> float:
+	return _sun.directional_shadow_max_distance if _sun.shadow_enabled else 0.0
 
 
 ## Light you can see in the air, and shade in small corners. Costs the most of all effects.
@@ -230,17 +238,16 @@ func _add_snow() -> void:
 	move.scale_max = 1.2
 	var flake := QuadMesh.new()
 	flake.size = Vector2(0.10, 0.10)
-	var look := StandardMaterial3D.new()
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.albedo_color = Color(1, 1, 1, 0.75)
-	look.albedo_texture = load("res://mountain/world/flake.png")
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://mountain/rider/powder.gdshader")
+	look.set_shader_parameter("puff", load("res://mountain/world/flake.png"))
+	look.set_shader_parameter("surface_tex", load("res://mountain/world/surface.png"))
+	look.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())
+	look.set_shader_parameter("softness", 0.02)
 	# Flakes right in front of the camera would be big white discs.
-	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	look.distance_fade_min_distance = 4.0
-	look.distance_fade_max_distance = 14.0
+	look.set_shader_parameter("close", Vector2(4.0, 14.0))
 	flake.material = look
+	move.color = Color(1, 1, 1, 0.75)
 	_snow = GPUParticles3D.new()
 	_snow.amount = 420
 	_snow.lifetime = 9.0

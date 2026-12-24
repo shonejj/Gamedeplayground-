@@ -7,24 +7,34 @@ const HALF := 1024.0
 const CELL := 2.0
 const COUNT := 1025
 const FAR_HALF := 6144.0
-const FAR_CELL := 12.0
-const FAR_COUNT := 1025
+const FAR_CELL := 24.0
+const FAR_COUNT := 513
 const CHUNK := 128.0
 const DETAIL: Array[int] = [64, 32, 16, 8]  # squares along a chunk side, near to far
 const DETAIL_RANGE: Array[float] = [210.0, 420.0, 800.0]
+const COVER := 512  # squares along one side of what cover_at() knows
+const HOLE := 960.0  # so far from the middle, the ground close by covers the mountains around it
 const WORLD := "res://mountain/world/"
+## Trees come as ready pieces of a MultiMesh, 16 numbers each, sorted by where they stand. A table
+## says where the trees of each square begin. See tools/world/pack.py.
+const TREE := 16
+const TREE_CELL := 16.0
+const TREE_SIDE := 160
 
 static var places: Dictionary
 
 ## Floors that are not ground: station decks and bridges.
 var decks: Array[Deck] = []
 var ground: ShaderMaterial
+var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
+var trees: PackedFloat32Array
+var tree_table: PackedInt32Array
 ## Round things to bump into: Vector4(x, z, radius, top) by 8 m square.
 var _solids := {}
 var _heights: PackedFloat32Array  # including the tops of rocks
 var _ground: PackedFloat32Array
 var _ways: Image
-var _cover: Image
+var _cover: PackedByteArray
 var _chunks: Array[MeshInstance3D] = []
 var _meshes: Array[ArrayMesh] = []
 var _next := 0
@@ -90,6 +100,11 @@ static func load_places() -> void:
 		places = JSON.parse_string(FileAccess.get_file_as_string(WORLD + "places.json"))
 
 
+static func read_bytes(file: String) -> PackedByteArray:
+	var packed := FileAccess.get_file_as_bytes(WORLD + file)
+	return packed.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+
+
 static func read_floats(file: String, count: int) -> PackedFloat32Array:
 	var packed := FileAccess.get_file_as_bytes(WORLD + file)
 	return packed.decompress(count * 4, FileAccess.COMPRESSION_GZIP).to_float32_array()
@@ -97,8 +112,7 @@ static func read_floats(file: String, count: int) -> PackedFloat32Array:
 
 ## As above when the amount is not known in advance.
 static func read_rows(file: String) -> PackedFloat32Array:
-	var packed := FileAccess.get_file_as_bytes(WORLD + file)
-	return packed.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).to_float32_array()
+	return read_bytes(file).to_float32_array()
 
 
 static func vec(a: Array) -> Vector3:
@@ -110,13 +124,16 @@ func _enter_tree() -> void:
 	_ground = read_floats("height.bin", COUNT * COUNT)
 	# Rocks stick out of the ground. Feet and skis go over their tops.
 	_heights = _ground.duplicate()
-	var rocks := read_floats("stand.bin", COUNT * COUNT)
-	for i in rocks.size():
-		if rocks[i] > 0.0:
-			_heights[i] += rocks[i]
-	_cover = (load(WORLD + "cover.png") as Texture2D).get_image()
-	if _cover.is_compressed():
-		_cover.decompress()
+	var packed := read_bytes("stand.bin")
+	var steps := packed.slice(0, packed.size() / 2).to_int32_array()
+	var rocks := packed.slice(packed.size() / 2).to_float32_array()
+	var at := 0
+	for i in steps.size():
+		at += steps[i]
+		_heights[at] += rocks[i]
+	trees = read_rows("trees.bin")
+	tree_table = read_bytes("trees_at.bin").to_int32_array()
+	_cover = read_bytes("cover.bin")
 
 
 func _ready() -> void:
@@ -140,13 +157,16 @@ func _ready() -> void:
 	ground.set_shader_parameter("lines_tex", load(WORLD + "lines.png"))
 	ground.set_shader_parameter("rock_tex", rock)
 	var side := int(2.0 * HALF / CHUNK)
+	var spans := read_rows("spans.bin")
 	for row in side:
 		for col in side:
 			var chunk := MeshInstance3D.new()
 			chunk.position = Vector3((col + 0.5) * CHUNK - HALF, 0.0, (row + 0.5) * CHUNK - HALF)
 			chunk.material_override = ground
 			chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var span := _span(chunk.position)
+			var span := Vector2(
+				spans[_chunks.size() * 2] - 8.0, spans[_chunks.size() * 2 + 1] + 8.0
+			)
 			chunk.custom_aabb = AABB(
 				Vector3(-CHUNK / 2.0, span.x - 14.0, -CHUNK / 2.0),
 				Vector3(CHUNK, span.y - span.x + 14.0, CHUNK)
@@ -179,7 +199,7 @@ func _refine(chunk: MeshInstance3D, from: Vector3) -> void:
 	var middle := chunk.position + box.get_center()
 	var away := from.distance_to(middle) - CHUNK * 0.6
 	var level := 0
-	while level < DETAIL_RANGE.size() and away > DETAIL_RANGE[level]:
+	while level < DETAIL_RANGE.size() and away > DETAIL_RANGE[level] * reach:
 		level += 1
 	if chunk.mesh != _meshes[level]:
 		chunk.mesh = _meshes[level]
@@ -280,10 +300,10 @@ func deck_at(at: Vector3) -> Deck:
 
 ## r: rock, g: groomed run, b: ice.
 func cover_at(x: float, z: float) -> Color:
-	var size := _cover.get_width()
-	var u := clampi(int((x + HALF) / (2.0 * HALF) * size), 0, size - 1)
-	var v := clampi(int((z + HALF) / (2.0 * HALF) * size), 0, size - 1)
-	return _cover.get_pixel(u, v)
+	var u := clampi(int((x + HALF) / (2.0 * HALF) * COVER), 0, COVER - 1)
+	var v := clampi(int((z + HALF) / (2.0 * HALF) * COVER), 0, COVER - 1)
+	var i := (v * COVER + u) * 3
+	return Color8(_cover[i], _cover[i + 1], _cover[i + 2])
 
 
 func add_solid(at: Vector3, radius: float, top: float) -> void:
@@ -291,6 +311,16 @@ func add_solid(at: Vector3, radius: float, top: float) -> void:
 	if key not in _solids:
 		_solids[key] = PackedVector4Array()
 	_solids[key].append(Vector4(at.x, at.z, radius, top))
+
+
+## Where in the table the trees of a square are, or -1 outside. Four numbers from there: where
+## each of the three kinds begins, and the end.
+static func tree_square(x: float, z: float) -> int:
+	var i := floori(x / TREE_CELL) + TREE_SIDE / 2
+	var j := floori(z / TREE_CELL) + TREE_SIDE / 2
+	if i < 0 or j < 0 or i >= TREE_SIDE or j >= TREE_SIDE:
+		return -1
+	return (j * TREE_SIDE + i) * 4
 
 
 ## The nearest solid thing touching a circle, as (x, z, overlap, gap), or an empty vector.
@@ -305,6 +335,26 @@ func touching(at: Vector3, radius: float) -> Vector4:
 				var overlap := solid.z + radius - Vector2(at.x - solid.x, at.z - solid.y).length()
 				if overlap > best.z:
 					best = Vector4(solid.x, solid.y, overlap, 0.0)
+	return _touching_tree(at, radius, best)
+
+
+func _touching_tree(at: Vector3, radius: float, best: Vector4) -> Vector4:
+	var reach := radius + 0.9
+	var seen := -1
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var square := tree_square(at.x + corner.x * reach, at.z + corner.y * reach)
+		if square < 0 or square == seen:
+			continue
+		seen = square
+		for i in range(tree_table[square] * TREE, tree_table[square + 3] * TREE, TREE):
+			var x := trees[i + 3] - at.x
+			var z := trees[i + 11] - at.z
+			var size := trees[i + 5]
+			if absf(x) > 3.0 or absf(z) > 3.0 or at.y > trees[i + 7] + 7.0 * size:
+				continue
+			var overlap := 0.42 * size + radius - sqrt(x * x + z * z)
+			if overlap > best.z:
+				best = Vector4(trees[i + 3], trees[i + 11], overlap, 0.0)
 	return best
 
 
@@ -315,21 +365,9 @@ func _height_texture(heights: PackedFloat32Array, count: int) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
-func _span(middle: Vector3) -> Vector2:
-	var low := INF
-	var high := -INF
-	var c0 := int((middle.x - CHUNK / 2.0 + HALF) / CELL)
-	var r0 := int((middle.z - CHUNK / 2.0 + HALF) / CELL)
-	for row in range(r0, r0 + 65, 4):
-		for col in range(c0, c0 + 65, 4):
-			var h := _ground[row * COUNT + col]
-			low = minf(low, h)
-			high = maxf(high, h)
-	return Vector2(low - 8.0, high + 8.0)
-
-
 ## A flat square of triangles with a hanging edge that hides gaps between neighbours.
-func _grid(squares: int, size: float, skirt: float) -> ArrayMesh:
+## middle: where it will be used. Squares within HOLE of the world's middle are left out.
+func _grid(squares: int, size: float, skirt: float, middle := Vector2.INF) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var order := PackedInt32Array()
 	var side := squares + 1
@@ -340,6 +378,10 @@ func _grid(squares: int, size: float, skirt: float) -> ArrayMesh:
 	for row in squares:
 		for col in squares:
 			var k := row * side + col
+			var corner := Vector2(col, row) * step - Vector2.ONE * size / 2.0 + middle
+			var spot := Rect2(corner, Vector2.ONE * step)
+			if Rect2(-HOLE, -HOLE, HOLE * 2.0, HOLE * 2.0).encloses(spot):
+				continue
 			if (row + col) % 2 == 0:
 				order.append_array([k, k + 1, k + side + 1, k, k + side + 1, k + side])
 			else:
@@ -378,7 +420,8 @@ func _add_far(rock: Texture2D) -> void:
 	material.set_shader_parameter("rock_tex", rock)
 	material.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
 	var size := 1536.0
-	var grid := _grid(64, size, 0.0)
+	# Mountains near the horizon need fewer triangles.
+	var grid := _grid(32, size, 0.0)
 	for row in 8:
 		for col in 8:
 			var piece := MeshInstance3D.new()
@@ -386,6 +429,8 @@ func _add_far(rock: Texture2D) -> void:
 				(col + 0.5) * size - FAR_HALF, 0.0, (row + 0.5) * size - FAR_HALF
 			)
 			piece.mesh = grid
+			if maxi(absi(2 * row - 7), absi(2 * col - 7)) <= 3:
+				piece.mesh = _grid(64, size, 0.0, Vector2(piece.position.x, piece.position.z))
 			piece.material_override = material
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			piece.custom_aabb = AABB(

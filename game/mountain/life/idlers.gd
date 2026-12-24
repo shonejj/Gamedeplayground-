@@ -6,7 +6,6 @@ extends Node3D
 signal knocked(at: Vector3, push: Vector3)
 
 const SQUARE := 48.0  # people are drawn together in squares of this size
-const NEAR: Array[float] = [70.0, 42.0]  # the good model up to here; the second for slow devices
 const FAR := 700.0
 const REACH := 8.0  # size of the squares used to look who is close
 const BODY := 0.95
@@ -63,11 +62,11 @@ func setup(random: RandomNumberGenerator) -> void:
 		_remember(person)
 	for square: Vector2i in squares:
 		_draw(square, squares[square])
-	set_rich(true)
+	set_near(Throng.near)
 
 
-func set_rich(on: bool) -> void:
-	var near := NEAR[0 if on else 1]
+## The good model is used up to this distance.
+func set_near(near: float) -> void:
 	for pair: Array in _groups.values():
 		(pair[0] as MultiMeshInstance3D).visibility_range_end = near
 		(pair[1] as MultiMeshInstance3D).visibility_range_begin = near

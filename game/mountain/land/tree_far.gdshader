@@ -5,6 +5,7 @@ render_mode cull_disabled, depth_draw_opaque;
 #include "tree.gdshaderinc"
 
 uniform sampler2D tree_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D far_tex : filter_linear, repeat_disable; // blue: sun and shade beyond the border
 uniform sampler2D facing_tex : filter_linear_mipmap, repeat_disable;
 
 const vec2 FRAMES = vec2(8.0, 8.0); // turns across; two trees of four heights each down
@@ -13,7 +14,6 @@ const float TALL[2] = float[](8.6, 7.4);
 const float PITCH[4] = float[](0.105, 0.471, 0.838, 1.257);
 
 varying float sun;
-varying float fade;
 varying float tone;
 
 void vertex() {
@@ -21,8 +21,10 @@ void vertex() {
 	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	// Look from the camera, or from the sun when drawing shadows.
 	vec3 toward = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - base);
-	int which = int(INSTANCE_CUSTOM.x + 0.5);
-	float size = length(MODEL_MATRIX[1].xyz);
+	// The colour says which kind of tree this is. The small kind has no photographs of its own: the second
+	// one stands in for it.
+	int which = min(int(COLOR.g + 0.5), 1);
+	float size = length(MODEL_MATRIX[1].xyz) * (COLOR.g > 1.5 ? 0.81 : 1.0);
 	float pitch = asin(clamp(toward.y, 0.0, 1.0));
 	int row = pitch < 0.29 ? 0 : pitch < 0.655 ? 1 : pitch < 1.05 ? 2 : 3;
 	float own = atan(MODEL_MATRIX[0].z, MODEL_MATRIX[0].x);
@@ -45,22 +47,18 @@ void vertex() {
 	VERTEX = (inverse(MODELVIEW_MATRIX) * (VIEW_MATRIX * vec4(at, 1.0))).xyz;
 	UV = (vec2(col, float(row + which * 4)) + vec2(corner.x + 0.5, 0.5 - corner.y) * 0.985 + 0.0075) / FRAMES;
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	sun = textureLod(surface_tex, (base.xz + 1024.0) / 2048.0, 1.0).b;
-	tone = 0.86 + 0.28 * INSTANCE_CUSTOM.y;
-	fade = smoothstep(700.0, 2200.0, away);
+	bool is_outside = max(abs(base.x), abs(base.z)) > 1020.0;
+	sun = is_outside ? textureLod(far_tex, base.xz / 12288.0 + 0.5, 0.0).b : textureLod(surface_tex, base.xz / 2048.0 + 0.5, 1.0).b;
+	tone = 0.86 + 0.28 * COLOR.b;
 }
 
 void fragment() {
 	vec4 c = texture(tree_tex, UV);
-	c.rgb = to_light(c.rgb);
-	vec2 size = vec2(textureSize(tree_tex, 0));
-	vec2 dx = dFdx(UV) * size;
-	vec2 dy = dFdy(UV) * size;
-	float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-	ALPHA = c.a * (1.0 + mip * 0.25);
+	c.rgb = dress(to_light(c.rgb));
+	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.38;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
-	ALPHA_TEXTURE_COORDINATE = UV * size;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(tree_tex, 0));
 	ALBEDO = as_color(c.rgb * tone);
 	NORMAL = normalize(texture(facing_tex, UV).xyz * 2.0 - 1.0 + vec3(0.0, 0.0, 0.25));
 	ROUGHNESS = 0.9;

@@ -1,6 +1,8 @@
 extends Node
 ## Takes still pictures from fixed places, without playing, to judge how the mountain looks:
 ##   tests/look.tscn -- <folder> [view...]
+## PARTS=1 also says how many triangles and draws each part of the game takes. LEVEL=0..3 sets the
+## quality.
 
 ## name: x, z and height above the ground of the camera, then of the point it looks at.
 const VIEWS := {
@@ -26,7 +28,10 @@ func _ready() -> void:
 	_game = (load("res://mountain/mountain.tscn") as PackedScene).instantiate()
 	add_child(_game)
 	_game.get_node("Quality").set_process(false)
-	_game.get_node("Quality").blur.visible = false
+	var quality: Quality = _game.get_node("Quality")
+	quality.level = int(OS.get_environment("LEVEL"))
+	quality.apply()
+	quality.blur.visible = false
 	_game.camera.set_process(false)
 	_game.menu.visible = false
 	_game.get_node("MapLayer").visible = false
@@ -49,6 +54,8 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		var each := (Time.get_ticks_msec() - since) / 5
 		get_viewport().get_texture().get_image().save_png(args[0].path_join(id + ".png"))
+		if OS.has_environment("PARTS"):
+			await _count_parts()
 		get_viewport().disable_3d = true
 		print(
 			(
@@ -62,6 +69,36 @@ func _ready() -> void:
 			)
 		)
 	get_tree().quit()
+
+
+func _count_parts() -> void:
+	var whole := _drawn()
+	var line := "   "
+	for part in _game.get_children():
+		if part is Node3D and (part as Node3D).visible:
+			(part as Node3D).visible = false
+			await RenderingServer.frame_post_draw
+			var less := whole - _drawn()
+			(part as Node3D).visible = true
+			if less.y > 1:
+				line += "%s %dk/%d  " % [part.name, less.y, less.x]
+	var sun: DirectionalLight3D = _game.get_node("Weather")._sun
+	if sun.shadow_enabled:
+		sun.shadow_enabled = false
+		await RenderingServer.frame_post_draw
+		var less := whole - _drawn()
+		sun.shadow_enabled = true
+		line += "of these for shadows %dk/%d" % [less.y, less.x]
+	print(line)
+	await RenderingServer.frame_post_draw
+
+
+## Draw calls and thousands of triangles of the last picture.
+func _drawn() -> Vector2i:
+	return Vector2i(
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000)
+	)
 
 
 func _spot(x: float, z: float, above: float) -> Vector3:

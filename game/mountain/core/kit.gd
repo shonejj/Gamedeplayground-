@@ -27,6 +27,7 @@ static func material(kind: String) -> ShaderMaterial:
 	if kind == "boulder":
 		made.shader = load("res://mountain/land/boulder.gdshader")
 		made.set_shader_parameter("rock_tex", load(WORLD + "rock.png"))
+		made.set_shader_parameter("cliffs_tex", load(WORLD + "cliffs.png"))
 		return made
 	made.shader = load("res://mountain/core/%s.gdshader" % ("wing" if kind == "wing" else "built"))
 	made.set_shader_parameter("stuff_tex", load(WORLD + "materials.png"))

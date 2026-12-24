@@ -6,6 +6,8 @@ extends Node3D
 
 const FLAKE := preload("res://mountain/world/flake.png")
 const CLOUD := preload("res://mountain/world/cloud.png")
+const WISP := preload("res://mountain/rider/wisp.gdshader")
+const SHADE := Color(0.20, 0.32, 0.55)
 
 @export var rider: Rider
 @export var body: RiderBody
@@ -155,8 +157,9 @@ func _place_shade() -> void:
 	var up := rider.land.normal_at(at.x, at.z, 2.0)
 	var size := 1.0 + rider.height * 0.035
 	_shade.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)).scaled(Vector3.ONE * size), at)
-	var look: StandardMaterial3D = (_shade.mesh as QuadMesh).material
-	look.albedo_color.a = 0.5 * (1.0 - smoothstep(20.0, 60.0, rider.height))
+	var dark := 0.5 * (1.0 - smoothstep(20.0, 60.0, rider.height))
+	var look: ShaderMaterial = (_shade.mesh as QuadMesh).material
+	look.set_shader_parameter("tint", Color(SHADE, dark))
 
 
 func _add_shade() -> void:
@@ -164,11 +167,10 @@ func _add_shade() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 2.6
 	quad.orientation = PlaneMesh.FACE_Y
-	var look := StandardMaterial3D.new()
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.albedo_color = Color(0.20, 0.32, 0.55, 0.5)
-	look.albedo_texture = FLAKE
+	var look := ShaderMaterial.new()
+	look.shader = WISP
+	look.set_shader_parameter("puff", FLAKE)
+	look.set_shader_parameter("tint", Color(SHADE, 0.5))
 	quad.material = look
 	_shade.mesh = quad
 	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -177,7 +179,7 @@ func _add_shade() -> void:
 
 func _add_tips() -> void:
 	var look := ShaderMaterial.new()
-	look.shader = preload("res://mountain/rider/wisp.gdshader")
+	look.shader = WISP
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 0.42))
 	fade.set_color(1, Color(1, 1, 1, 0.0))

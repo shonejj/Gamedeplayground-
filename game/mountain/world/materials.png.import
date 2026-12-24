@@ -15,12 +15,12 @@ dest_files=["res://.godot/imported/materials.png-63a4a4dce40018c22d4b39ed9674f4e
 
 [params]
 
-compress/mode=1
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.9
-compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/uastc_level=1
+compress/rdo_quality_loss=4.0
 compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true

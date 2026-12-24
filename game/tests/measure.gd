@@ -19,6 +19,12 @@ func _ready() -> void:
 	var scene: PackedScene = load("res://mountain/mountain.tscn")
 	var loaded := Time.get_ticks_msec()
 	_game = scene.instantiate()
+	var parts := {}
+	if args[0] == "load":
+		for child in _game.get_children():
+			child.tree_entered.connect(func() -> void: parts["entered"] = Time.get_ticks_usec())
+			child.ready.connect(func() -> void: parts[String(child.name)] = Time.get_ticks_usec())
+	var began := Time.get_ticks_usec()
 	add_child(_game)
 	var ready_at := Time.get_ticks_msec()
 	_rider = _game.rider
@@ -32,6 +38,10 @@ func _ready() -> void:
 	_game.camera.closeness = 1.0
 	if args[0] == "load":
 		print("load scene %d ms, build it %d ms" % [loaded - start, ready_at - loaded])
+		for id: String in parts:
+			if parts[id] - began > 4000:
+				print("%6d ms  %s" % [(parts[id] - began) / 1000, id])
+			began = parts[id]
 	else:
 		await call("_" + args[0], args.slice(1))
 	DirAccess.remove_absolute(Journey.save_path)

@@ -7,12 +7,12 @@ render_mode cull_disabled, depth_draw_opaque;
 uniform sampler2D branch_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D facing_tex : filter_linear_mipmap, repeat_disable;
 uniform vec3 focus = vec3(0.0, -9999.0, 0.0);
+uniform vec4 shaken = vec4(0.0); // which tree (x and z), and how far its top is out just now
 uniform vec2 range = vec2(0.0, 105.0); // shown between these distances
 
 varying float sun;
 varying float height;
 varying vec3 up_vs;
-varying float quiver;
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -27,9 +27,10 @@ void vertex() {
 	VERTEX.x += sin(TIME * 1.1 + base.x * 0.3) * lift * gust;
 	VERTEX.z += cos(TIME * 0.9 + base.z * 0.3) * lift * gust;
 	VERTEX.y += sin(TIME * 2.6 + VERTEX.x * 3.0 + VERTEX.z * 2.0 + base.x) * 0.018 * COLOR.r * gust;
-	// Someone skied into it: INSTANCE_CUSTOM.w counts down, .xy says from where.
-	quiver = INSTANCE_CUSTOM.w;
-	VERTEX.xz += INSTANCE_CUSTOM.xy * sin(quiver * 22.0) * quiver * lift * 9.0;
+	// Someone ran into it: it shakes off its snow.
+	if (distance(base.xz, shaken.xy) < 0.3) {
+		VERTEX.xz += shaken.zw * lift * 9.0;
+	}
 	sun = textureLod(surface_tex, (base.xz + 1024.0) / 2048.0, 1.0).b;
 	up_vs = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
@@ -46,15 +47,11 @@ void fragment() {
 		discard;
 	}
 	vec4 c = texture(branch_tex, UV);
-	c.rgb = to_light(c.rgb);
-	vec2 size = vec2(textureSize(branch_tex, 0));
-	vec2 dx = dFdx(UV) * size;
-	vec2 dy = dFdy(UV) * size;
-	float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-	ALPHA = c.a * (1.0 + mip * 0.28); // keep far branches from thinning out
+	c.rgb = dress(to_light(c.rgb));
+	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
-	ALPHA_TEXTURE_COORDINATE = UV * size;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(branch_tex, 0));
 	float white = whiteness(c.rgb);
 	float deep = COLOR.r;
 	ALBEDO = as_color(c.rgb * mix(0.45, 1.0, deep));
