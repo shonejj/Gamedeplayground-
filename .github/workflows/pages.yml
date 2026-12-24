@@ -26,11 +26,16 @@ jobs:
       - id: enabled
         name: Is GitHub Pages turned on?
         run: |
-          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
-            echo "yes=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::GitHub Pages is off. Turn it on once: Settings > Pages > Source: GitHub Actions. Then run this workflow again."
-          fi
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || echo off)
+          echo "Pages source: $source"
+          fix="Set it once: Settings > Pages > Source: GitHub Actions. Then run this workflow again."
+          case "$source" in
+            workflow) echo "yes=true" >> "$GITHUB_OUTPUT" ;;
+            legacy)
+              echo "yes=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::GitHub Pages is set to 'Deploy from a branch', which can replace this website with the plain README. $fix" ;;
+            *) echo "::warning::GitHub Pages is off. $fix" ;;
+          esac
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-godot
         with: { templates: "true" }
