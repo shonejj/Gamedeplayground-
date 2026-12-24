@@ -1,153 +1,244 @@
 class_name RiderBody
 extends Node3D
-## The little figure you see. Poses are worked out from what the rider is doing, so the legs always
-## fit the slope and every move blends into the next.
+## The body you see: a real skeleton that reacts to what the rider does.
+##
+## Nothing is a recorded animation. Feet stand on the snow, hips ride on springs above them, the
+## back and arms follow a moment later, and legs and arms bend to fit. A hard crash lets go of all
+## that and the body tumbles, see Tumble.
 
-## Names of the numbers that make up a pose.
-enum { HIPS, LEAN, STANCE, STAGGER, ARM_OUT, ARM_FORWARD, ELBOW, POLES, FEET, HEAD }
+## Numbers that make up a pose, in metres and radians. Hands are measured from the shoulders.
+enum {
+	HEIGHT,
+	LEAN,
+	STANCE,
+	STAGGER,
+	HAND_X,
+	HAND_Y,
+	HAND_Z,
+	POLE_X,
+	POLE_Y,
+	POLE_Z,
+	FEET_Z,
+	FEET_PITCH,
+	LOOK
+}
 
-const SIZE := 1.4
-const LEG := 0.42
-const ANKLE := 0.10
-const WING_TIME := 0.5
+const SIZE := 1.25  # people are a little larger than life, or you would lose sight of them
+const WING_TIME := 0.7
+const LINES := 6.2  # metres from the shoulders up to the wing
 
-const STAND: Array[float] = [0.92, 0.04, 0.12, 0.0, 0.16, 0.05, 0.35, 0.0, 0.0, 0.0]
-const SKIING: Array[float] = [0.74, 0.50, 0.17, 0.05, 0.35, 0.55, 0.75, 0.9, 0.0, -0.35]
-const TUCKED: Array[float] = [0.60, 1.02, 0.16, 0.02, 0.10, 1.15, 1.25, 1.35, 0.0, -0.85]
-const DRIFTING: Array[float] = [0.66, 0.42, 0.24, 0.16, 0.95, 0.35, 0.45, 0.7, 0.0, -0.25]
-const FLYING: Array[float] = [0.76, 0.35, 0.18, 0.0, 1.15, 0.25, 0.35, 0.6, 0.15, -0.2]
-const GRABBING: Array[float] = [0.50, 0.95, 0.20, 0.0, 0.25, 0.25, 0.10, 0.4, 0.35, -0.5]
-const GLIDING: Array[float] = [0.80, -0.20, 0.13, 0.0, 0.42, 2.75, 0.35, 0.0, 0.75, 0.2]
-const DIVING: Array[float] = [0.84, 0.55, 0.12, 0.0, 0.35, 2.35, 0.55, 0.0, -0.25, -0.35]
-const SITTING: Array[float] = [0.52, 0.06, 0.13, 0.0, 0.20, 0.45, 0.8, 0.3, 1.25, 0.0]
-const CLIMBING: Array[float] = [0.80, 0.55, 0.16, 0.0, 0.25, 1.45, 0.75, 0.4, 0.0, -0.35]
+const STAND: Array[float] = [
+	0.915, 0.04, 0.11, 0.0, 0.27, -0.47, -0.13, 0.10, -1.0, 0.16, 0.0, 0.0, 0.02
+]
+const RUNNING: Array[float] = [
+	0.880, 0.22, 0.09, 0.0, 0.25, -0.38, -0.20, 0.05, -0.75, 0.65, 0.0, 0.0, 0.02
+]
+const CLIMBING: Array[float] = [
+	0.800, 0.45, 0.15, 0.0, 0.22, 0.05, -0.38, 0.0, -0.8, -0.5, 0.0, 0.0, 0.35
+]
+const SKIING: Array[float] = [
+	0.740, 0.52, 0.15, 0.05, 0.36, -0.30, -0.36, 0.14, -0.42, 0.90, 0.0, 0.0, 0.03
+]
+const TUCKED: Array[float] = [
+	0.560, 1.12, 0.14, 0.02, 0.11, -0.10, -0.46, 0.06, -0.06, 1.0, 0.0, 0.0, 0.05
+]
+const DRIFTING: Array[float] = [
+	0.660, 0.42, 0.21, 0.15, 0.52, -0.16, -0.26, 0.45, -0.55, 0.70, 0.0, 0.0, 0.0
+]
+const FLYING: Array[float] = [
+	0.720, 0.42, 0.16, 0.0, 0.54, -0.10, -0.22, 0.45, -0.60, 0.65, -0.06, 0.10, -0.12
+]
+const GRABBING: Array[float] = [
+	0.480, 0.90, 0.17, 0.0, 0.42, -0.12, -0.20, 0.35, -0.40, 0.80, -0.14, 0.30, -0.15
+]
+const GLIDING: Array[float] = [
+	0.580, -0.04, 0.11, 0.0, 0.30, 0.30, -0.10, 0.0, -1.0, 0.0, -0.46, 0.14, -0.10
+]
+const DIVING: Array[float] = [
+	0.740, 0.40, 0.10, 0.0, 0.24, 0.24, -0.16, 0.0, -1.0, 0.0, 0.05, -0.15, -0.30
+]
+const SITTING: Array[float] = [
+	0.420, 0.02, 0.11, 0.0, 0.20, -0.42, -0.26, 0.05, -0.90, -0.10, -0.40, 0.10, 0.0
+]
 
 @export var rider: Rider
 
+var figure := Figure.new()
 var wing: MeshInstance3D
 var wing_open := 0.0
+## 0 to 1: how much snow sticks to the clothes.
+var snowy := 0.0
 
+var _frame := Node3D.new()
+var _look: ShaderMaterial
 var _pose: Array[float] = STAND.duplicate()
-var _tumble := Node3D.new()  # turns for spins and flips, around the middle of the body
-var _hips := Node3D.new()
-var _torso := Node3D.new()
-var _head: MeshInstance3D
-var _thighs: Array[Node3D] = []
-var _shins: Array[Node3D] = []
-var _skis: Array[MeshInstance3D] = []
-var _arms: Array[Node3D] = []
-var _hands: Array[Node3D] = []
-var _poles: Array[MeshInstance3D] = []
-var _carried := Node3D.new()
-var _stride := 0.0
-var _skid := 0.0
+var _state := Rider.State.WALK
+var _time := 0.0
+var _speed_before := Vector3.ZERO
+var _shaken := Vector3.ZERO
+var _hips := Spring.new(13.0, 0.42)
+var _arms := Spring.new(10.0, 0.30)
+var _swing := Spring.new(1.7, 0.24)  # hanging under the wing
 var _roll := 0.0
+var _skid := 0.0
+var _turned := 0.0
+var _air := 0.0  # 0 standing on the feet, 1 hanging from the hips
+var _hang := 0.90  # height of the hips when they are not carried by the feet
+var _stride := 0.0
+var _planted: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _is_planted: Array[bool] = [false, false]
+var _old: Array[Transform3D] = []  # the pose before the last change, fading out
+var _fade := 0.0
+var _fade_time := 0.3
+var _tumble := Tumble.new()
 
 
 func _ready() -> void:
-	var frame := Node3D.new()
-	frame.scale = Vector3.ONE * SIZE
-	add_child(frame)
-	frame.add_child(_tumble)
-	_tumble.add_child(_hips)
-	Kit.put(_hips, "r_hips", "sky")
-	_torso.position.y = 0.12
-	_hips.add_child(_torso)
-	Kit.put(_torso, "r_torso", "sky")
-	_head = Kit.put(_torso, "r_head", "sky")
-	_head.position.y = 0.64
-	for side: float in [-1.0, 1.0]:
-		var thigh := Kit.put(_hips, "r_thigh", "sky")
-		var shin := Kit.put(thigh, "r_shin", "sky")
-		shin.position.y = -LEG
-		var ski := Kit.put(shin, "r_ski", "sky")
-		ski.position.y = -LEG - ANKLE
-		_thighs.append(thigh)
-		_shins.append(shin)
-		_skis.append(ski)
-		var arm := Kit.put(_torso, "r_upper", "sky")
-		arm.position = Vector3(side * 0.28, 0.52, 0.0)
-		var hand := Kit.put(arm, "r_lower", "sky")
-		hand.position.y = -0.3
-		var pole := Kit.put(hand, "r_pole", "sky")
-		pole.position.y = -0.3
-		_arms.append(arm)
-		_hands.append(hand)
-		_poles.append(pole)
-	# Skis are carried on the back while walking.
-	_torso.add_child(_carried)
-	_carried.position = Vector3(0.0, 0.42, 0.40)
-	for side: float in [-1.0, 1.0]:
-		var ski := Kit.put(_carried, "r_ski", "sky")
-		ski.position.x = side * 0.09
-		ski.rotation = Vector3(PI / 2.0, 0.0, side * 0.16)
+	_frame.scale = Vector3.ONE * SIZE
+	add_child(_frame)
+	var scene := (load("res://mountain/world/people.glb") as PackedScene).instantiate()
+	var skeleton: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	skeleton.owner = null
+	skeleton.get_parent().remove_child(skeleton)
+	_frame.add_child(skeleton)
+	scene.free()
+	figure.wear(skeleton)
+	figure.skis = Figure.Skis.CARRIED
+	_look = People.material(false)
+	for child in skeleton.get_children():
+		if child is MeshInstance3D:
+			child.material_override = _look
+			child.custom_aabb = AABB(Vector3(-3, -2, -3), Vector3(6, 6, 6))
 	wing = Kit.put(self, "wing", "wing")
-	wing.position.y = 1.2
 	wing.visible = false
+	rider.landed.connect(_on_landed)
+	rider.fell.connect(_on_fell)
 
 
 func set_wing(id: String) -> void:
 	wing.mesh = Kit.mesh(id)
 
 
-func _process(delta: float) -> void:
-	var state := rider.state
-	var speed := rider.speed()
-	position = rider.visible_position
-	var on_skis := (
-		state != Rider.State.WALK and state != Rider.State.WAIT and state != Rider.State.RIDE
-	)
+func _on_landed(hard: float) -> void:
+	_hips.speed.y -= clampf(hard, 0.0, 16.0) * 0.36
+	_arms.speed.y -= clampf(hard, 0.0, 16.0) * 0.30
 
-	# Which way up and which way round.
+
+func _on_fell(push: Vector3) -> void:
+	var over := push.cross(Vector3.UP).normalized() * -minf(push.length() * 0.32, 5.0)
+	_tumble.start(figure, _frame.global_transform, push + Vector3.UP * 2.0, over)
+	snowy = 0.7
+
+
+## Where the skis touch the snow, for tracks and spray. Empty while they do not.
+func skis_on_snow() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if _state == Rider.State.SKI and rider.land.deck_at(rider.position) == null:
+		for foot in figure.feet:
+			out.append(_frame.global_transform * foot)
+	return out
+
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	_time += delta
+	var state := rider.state
+	if state != _state:
+		_change(state)
+	_turn(delta)
+	_feel(delta)
+	var goal := _goal_pose()
+	var quick := 1.0 - exp(-9.0 * delta)
+	for i in goal.size():
+		_pose[i] = lerpf(_pose[i], goal[i], quick)
+	if state == Rider.State.FALL:
+		_tumble.step(delta, rider.land, Rider.GRAVITY, rider.visible_position)
+		_tumble.pose(figure, _frame.global_transform)
+		figure.solve()
+	else:
+		_take_pose(delta)
+	if _fade > 0.0:
+		_fade = maxf(_fade - delta / _fade_time, 0.0)
+		figure.blend(_old, smoothstep(0.0, 1.0, _fade))
+	figure.show()
+	snowy = maxf(snowy - delta * 0.10, 0.25 if rider.drifting else 0.0)
+	_look.set_shader_parameter("snowy", snowy)
+	_move_wing(delta)
+
+
+func _change(state: Rider.State) -> void:
+	_fade = 1.0
+	_fade_time = 0.55 if _state == Rider.State.FALL else 0.26
+	_old = figure.bones.duplicate()
+	_state = state
+	var on_foot := state == Rider.State.WALK or state == Rider.State.WAIT
+	_is_planted = [false, false]
+	var is_chair: bool = state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
+	if on_foot:
+		figure.skis = Figure.Skis.CARRIED
+	else:
+		var stands: bool = state == Rider.State.RIDE and not is_chair
+		figure.skis = Figure.Skis.CARRIED if stands else Figure.Skis.WORN
+	if state == Rider.State.GLIDE:
+		_swing.at = Vector3(0.6, 0.0, 0.0)
+		_swing.speed = Vector3.ZERO
+
+
+## Face where the rider is going, lie down into turns, spin and flip in the air.
+func _turn(delta: float) -> void:
+	position = rider.visible_position
 	var up := rider.up
 	var ahead := rider.forward()
 	ahead = (ahead - up * ahead.dot(up)).normalized()
-	var want := Basis.looking_at(ahead, up)
-	basis = basis.orthonormalized().slerp(want, 1.0 - exp(-16.0 * delta))
+	basis = basis.orthonormalized().slerp(Basis.looking_at(ahead, up), 1.0 - exp(-16.0 * delta))
+	var speed := rider.speed()
 	var slide := 0.0
-	if state == Rider.State.SKI and speed > 3.0:
-		slide = clampf(rider.velocity.normalized().dot(basis.x) * 1.6, -1.1, 1.1)
-		if rider.drifting:
-			slide = clampf(slide * 1.5 - rider.bank * 0.5, -1.3, 1.3)
-	_skid = lerpf(_skid, slide, 1.0 - exp(-9.0 * delta))
-	var roll := -rider.bank * (0.85 if state == Rider.State.GLIDE else 0.55)
-	_roll = lerpf(_roll, roll, 1.0 - exp(-8.0 * delta))
-	var turned := Basis(Vector3.UP, -rider.spin + _skid * 0.5) * Basis(Vector3.RIGHT, rider.flip)
-	var pivot := Vector3(0.0, 0.85, 0.0)
-	_tumble.transform = Transform3D(turned * Basis(Vector3.BACK, _roll), Vector3.ZERO)
-	_tumble.position = pivot - _tumble.basis * pivot if state == Rider.State.AIR else Vector3.ZERO
-
-	var goal := _goal_pose(state)
-	for i in goal.size():
-		_pose[i] = lerpf(_pose[i], goal[i], 1.0 - exp(-10.0 * delta))
-	_stride += speed * delta * (3.4 if rider.climbing else 1.55)
-	_apply(state, speed)
-
-	for i in 2:
-		_skis[i].visible = (
-			on_skis or (state == Rider.State.RIDE and rider.lift.plan.kind == "chair")
+	if _state == Rider.State.SKI and speed > 3.0:
+		slide = clampf(rider.velocity.normalized().dot(basis.x) * 1.3, -1.1, 1.1)
+	_turned = lerpf(_turned, slide, 1.0 - exp(-6.0 * delta))
+	# In a drift the skis point across the way you go.
+	var across := -rider.bank * 0.75 if rider.drifting else 0.0
+	_skid = lerpf(_skid, across, 1.0 - exp(-7.0 * delta))
+	_roll = lerpf(_roll, rider.bank * (0.85 if rider.drifting else 0.72), 1.0 - exp(-7.0 * delta))
+	var turned := Basis.IDENTITY
+	var middle := Vector3.ZERO
+	if _state == Rider.State.AIR:
+		turned = Basis(Vector3.UP, -rider.spin) * Basis(Vector3.RIGHT, rider.flip)
+		middle = Vector3(0.0, 0.95 * SIZE, 0.0)
+	elif _state == Rider.State.GLIDE:
+		turned = (
+			Basis(Vector3.BACK, -_roll * 0.75 + _swing.at.z) * Basis(Vector3.RIGHT, _swing.at.x)
 		)
-	_carried.visible = not _skis[0].visible
-
-	var is_open := state == Rider.State.GLIDE
-	wing_open = move_toward(
-		wing_open, 1.0 if is_open else 0.0, delta / (WING_TIME if is_open else 0.25)
+		middle = Vector3(0.0, 1.35 * SIZE, 0.0)
+	_frame.transform = Transform3D(
+		turned.scaled_local(Vector3.ONE * SIZE), middle - turned * middle
 	)
-	wing.visible = wing_open > 0.0
-	if wing.visible:
-		var t := wing_open
-		var pop := 1.0 + sin(t * PI) * 0.12
-		var spread := smoothstep(0.0, 1.0, t) * pop
-		wing.basis = (
-			(Basis(Vector3.BACK, _roll * 1.1) * Basis(Vector3.RIGHT, (1.0 - t) * 1.5))
-			. scaled_local(
-				Vector3(maxf(spread, 0.05), maxf(0.35 + 0.65 * spread, 0.05), maxf(spread, 0.05))
-			)
-		)
 
 
-func _goal_pose(state: Rider.State) -> Array[float]:
-	match state:
+## Speeding up, braking and bumps shake the hips, the arms and the ropes of the wing.
+func _feel(delta: float) -> void:
+	var push := (rider.velocity - _speed_before) / maxf(delta, 0.001)
+	_speed_before = rider.velocity
+	if _state == Rider.State.RIDE or _state == Rider.State.WAIT:
+		push = Vector3.ZERO
+	_shaken = _shaken.lerp(push.limit_length(40.0), 1.0 - exp(-14.0 * delta))
+	var felt := basis.transposed() * -_shaken
+	var bumps := Vector3.ZERO
+	if _state == Rider.State.SKI:
+		# Snow is never quite smooth.
+		var fast := clampf(rider.speed() / 24.0, 0.0, 1.0)
+		bumps.y = (sin(_time * 23.0) + sin(_time * 37.0 + 1.0)) * 2.6 * fast * fast
+	_hips.step(delta, felt * Vector3(0.25, 0.55, 0.25) + bumps)
+	_hips.at = _hips.at.clamp(Vector3(-0.16, -0.42, -0.16), Vector3(0.16, 0.14, 0.16))
+	_arms.step(delta, felt * 0.32 + bumps * 0.7)
+	_arms.at = _arms.at.limit_length(0.26)
+	# A pendulum: the wing slows down first, the body swings on.
+	_swing.step(delta, Vector3(-felt.z, 0.0, felt.x) / LINES * 1.4)
+	_swing.at = _swing.at.clamp(Vector3(-0.7, 0.0, -0.5), Vector3(1.0, 0.0, 0.5))
+
+
+func _goal_pose() -> Array[float]:
+	match _state:
 		Rider.State.SKI:
 			return DRIFTING if rider.drifting else (TUCKED if rider.tucked else SKIING)
 		Rider.State.AIR:
@@ -155,48 +246,231 @@ func _goal_pose(state: Rider.State) -> Array[float]:
 		Rider.State.GLIDE:
 			return DIVING if rider.tucked else GLIDING
 		Rider.State.RIDE:
-			return SITTING if rider.lift.plan.kind == "chair" else STAND
-	return CLIMBING if rider.climbing else STAND
+			return SITTING if figure.skis == Figure.Skis.WORN else STAND
+	if rider.climbing:
+		return CLIMBING
+	return RUNNING if rider.speed() > 2.0 else STAND
 
 
-func _apply(state: Rider.State, speed: float) -> void:
-	var time := Time.get_ticks_msec() * 0.001
-	var swing := 0.0
-	var bob := sin(time * 2.2) * 0.008
-	if state == Rider.State.WALK:
-		swing = clampf(speed / 3.0, 0.0, 1.0) if not rider.climbing else 1.0
-		bob += absf(sin(_stride)) * 0.05 * swing
-	_hips.position = Vector3(0.0, _pose[HIPS] + bob, _pose[LEAN] * 0.16)
-	_torso.rotation.x = -_pose[LEAN]
-	_head.rotation.x = -_pose[HEAD]
-	_head.rotation.y = sin(time * 0.7) * 0.25 if speed < 0.5 else 0.0
+func _take_pose(delta: float) -> void:
+	var sits := _state == Rider.State.RIDE and figure.skis == Figure.Skis.WORN
+	var floats := _state == Rider.State.AIR or _state == Rider.State.GLIDE or sits
+	_air = move_toward(_air, 1.0 if floats else 0.0, delta * 7.0)
+	_hang = 0.56 if sits else 0.90
+	figure.has_poles = not (_state == Rider.State.GLIDE or sits or rider.climbing)
+	figure.knees = [Vector3.ZERO, Vector3.ZERO]
+	figure.elbows = [Vector3.ZERO, Vector3.ZERO]
+	var walks := _state == Rider.State.WALK or _state == Rider.State.WAIT
+	var lift := 0.0
+	if walks:
+		lift = _walk(delta)
+	elif _air < 1.0:
+		for i in 2:
+			figure.feet[i] = _standing_foot(i)
+
+	# Hips above the feet, or feet below the hips.
+	var height := clampf(_pose[HEIGHT] + _hips.at.y + lift, 0.42, 0.93)
+	var middle := (figure.feet[0].origin + figure.feet[1].origin) * 0.5
+	if walks:
+		middle = Vector3(
+			middle.x * 0.3, minf(figure.feet[0].origin.y, figure.feet[1].origin.y), 0.0
+		)
+	var from_feet := middle + Vector3(sin(_roll) * height, cos(_roll) * height, 0.0)
+	var hung := Vector3(0.0, _hang + _hips.at.y * 0.3, 0.0)
+	var hips := from_feet.lerp(hung, _air)
+	hips += Vector3(_hips.at.x, 0.0, _hips.at.z + _pose[LEAN] * 0.15 * (1.0 - _air))
+	var twist := -_turned * 0.45 + _skid * -0.6
+	var lies := _roll * (1.0 - _air)
+	figure.hips = Transform3D(
+		(
+			Basis(Vector3.UP, twist * 0.35)
+			* Basis(Vector3.BACK, -lies * 0.55)
+			* Basis(Vector3.RIGHT, -_pose[LEAN] * 0.38)
+		),
+		hips
+	)
+	var sway := sin(_stride * PI) * 0.16 * clampf(rider.speed() / 4.0, 0.0, 1.0) if walks else 0.0
+	figure.bend = Vector3(
+		_pose[LEAN] * 0.66 - _hips.at.y * 0.9 + sin(_time * 1.7) * 0.012,
+		twist * 0.65 + sway,
+		lies * 0.40 - _arms.at.x * 0.8
+	)
+	_look_around(twist)
+	if _air > 0.0:
+		_dangle_feet(hips)
+	figure.solve_trunk()
+	_hold_hands()
+	figure.solve_limbs()
+
+
+func _look_around(twist: float) -> void:
+	var aside := clampf(rider.bank * -0.55, -0.6, 0.6) + twist * 0.3
+	if rider.speed() < 0.6:
+		aside = sin(_time * 0.53) * 0.35 + sin(_time * 0.31 + 1.0) * 0.35
+	figure.look = (
+		Basis(Vector3.UP, aside)
+		* Basis(Vector3.RIGHT, _pose[LOOK] - 0.08)
+		* Basis(Vector3.BACK, -_roll * 0.25 * (1.0 - _air))
+	)
+
+
+## A ski flat on the snow under one foot, tilted onto its edge.
+func _standing_foot(i: int) -> Transform3D:
+	var side := -1.0 if i == 0 else 1.0
+	var place := _frame.global_transform
+	var turn := Basis(Vector3.UP, _skid)
+	var local := turn * Vector3(side * _pose[STANCE], 0.0, side * _pose[STAGGER])
+	if figure.skis != Figure.Skis.WORN:
+		return Transform3D(Basis(Vector3.UP, -side * 0.18), local)
+	var at := place * local
+	var ahead := (place.basis * (turn * Vector3.FORWARD)).normalized()
+	var tip := _on_floor(at + ahead * 0.9)
+	var tail := _on_floor(at - ahead * 0.9)
+	at = _on_floor(at)
+	at.y = maxf(at.y, (tip.y + tail.y) * 0.5) - 0.02
+	var deck := rider.land.deck_at(rider.position)
+	var up := Vector3.UP if deck else rider.land.normal_at(at.x, at.z, 0.8)
+	var flat := Basis.looking_at(tip - tail, up) * Basis(Vector3.BACK, -_roll * 0.95)
+	return Transform3D(
+		place.basis.orthonormalized().transposed() * flat, place.affine_inverse() * at
+	)
+
+
+func _on_floor(at: Vector3) -> Vector3:
+	return Vector3(at.x, rider.land.floor_at(at + Vector3.UP * 0.8), at.z)
+
+
+## Feet that stay where they stepped until it is time for the next step. Returns how much the hips
+## go up and down.
+func _walk(delta: float) -> float:
+	var place := _frame.global_transform
+	var back := place.affine_inverse()
+	var flat := Vector3(rider.velocity.x, 0.0, rider.velocity.z)
+	var speed := flat.length()
+	var climbing := rider.climbing
+	var step := lerpf(0.75, 1.75, clampf(speed / Rider.RUN_SPEED, 0.0, 1.0))
+	if climbing:
+		step = 0.62
+		speed = rider.velocity.length()
+	_stride += maxf(speed, 0.0) * delta / step
+	# The share of time a foot stays on the ground: long when walking, short when running.
+	var stays := lerpf(0.64, 0.36, clampf(speed / 7.0, 0.0, 1.0))
+	var way := flat.normalized()
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		var phase := _stride + (0.0 if i == 0 else PI)
-		var step := sin(phase) * swing
-		var raise := maxf(cos(phase), 0.0) * swing
-		# Where the ankle should be, seen from the hip.
-		var reach := 0.24 if not rider.climbing else 0.12
-		var foot := Vector2(
-			-step * reach + side * _pose[STAGGER],
-			ANKLE + raise * (0.12 if not rider.climbing else 0.26)
+		var home := place * Vector3(side * _pose[STANCE], 0.0, 0.0)
+		var pitch := 0.0
+		var at: Vector3
+		if not _is_planted[i]:
+			_is_planted[i] = true
+			_planted[i] = _on_floor(home)
+		if speed < 0.25:
+			# Standing: shuffle back under the body.
+			var goal := _on_floor(home)
+			_planted[i] = _planted[i].lerp(goal, 1.0 - exp(-8.0 * delta))
+			at = _planted[i]
+		else:
+			var phase := fposmod(_stride * 0.5 + 0.5 * i, 1.0)
+			if phase < stays:
+				at = _planted[i]
+				pitch = -smoothstep(stays * 0.55, stays, phase) * 0.55
+			else:
+				var t := (phase - stays) / (1.0 - stays)
+				var rest_of := ((1.0 - t) * (1.0 - stays) + stays * 0.5) * 2.0 * step
+				var goal := _on_floor(home + way * rest_of)
+				at = _planted[i].lerp(goal, smoothstep(0.0, 1.0, t))
+				at.y = lerpf(_planted[i].y, goal.y, t)
+				at.y += sin(t * PI) * (0.34 if climbing else lerpf(0.10, 0.26, speed / 9.0))
+				pitch = lerpf(-0.75, 0.32, smoothstep(0.0, 0.8, t))
+				if t > 0.93:
+					_planted[i] = goal
+		var foot := back * at
+		# Never leave a foot behind that the leg cannot reach.
+		foot.z = clampf(foot.z, -0.75, 0.75)
+		foot.x = clampf(foot.x, -0.35, 0.35)
+		figure.feet[i] = Transform3D(
+			Basis(Vector3.UP, -side * 0.12) * Basis(Vector3.RIGHT, pitch), foot
 		)
-		foot.x -= _pose[LEAN] * 0.16
-		var down := _pose[HIPS] + bob - foot.y
-		var swung := Vector2(foot.x, down).rotated(_pose[FEET])
-		var length := clampf(swung.length(), 0.2, 2.0 * LEG - 0.005)
-		var bend := acos(length / (2.0 * LEG))
-		var base := atan2(-swung.x, swung.y)
-		_thighs[i].position = Vector3(side * 0.1, 0.0, 0.0)
-		_thighs[i].rotation = Vector3(base + bend, 0.0, side * (_pose[STANCE] - 0.1) * 1.2)
-		_shins[i].rotation.x = -2.0 * bend
-		_skis[i].rotation.x = -base + bend + _pose[FEET] * 0.35
-		_skis[i].rotation.y = _skid * 0.45 - (side * 0.12 if rider.grabbing else 0.0)
+	var fast := clampf(speed / 7.0, 0.0, 1.0)
+	return cos(_stride * TAU + 0.6) * lerpf(0.012, 0.045, fast) * minf(speed, 1.0)
 
-		var arm := -step * 0.55
-		if rider.climbing:
-			arm = sin(phase) * 0.5
-		_arms[i].rotation = Vector3(_pose[ARM_FORWARD] + arm, 0.0, side * _pose[ARM_OUT])
-		_hands[i].rotation.x = _pose[ELBOW]
-		_poles[i].visible = state != Rider.State.GLIDE and state != Rider.State.RIDE
-		_poles[i].rotation.x = -_pose[ARM_FORWARD] - arm - _pose[ELBOW] + _pose[LEAN] - _pose[POLES]
+
+## In the air and in the harness: legs hang from the hips.
+func _dangle_feet(hips: Vector3) -> void:
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var kick := sin(_time * 1.9 + i * 2.2) * 0.025
+		var local := (
+			hips
+			+ Vector3(
+				side * _pose[STANCE] - _arms.at.x * 0.3,
+				-_pose[HEIGHT] - _arms.at.y * 0.3,
+				_pose[FEET_Z] + kick + side * _pose[STAGGER] + _arms.at.z * 0.8
+			)
+		)
+		var turn := Basis(Vector3.UP, -side * 0.06) * Basis(Vector3.RIGHT, _pose[FEET_PITCH] + kick)
+		if rider.grabbing:
+			turn = Basis(Vector3.UP, 0.30 * side) * turn
+		var there := Transform3D(turn, local)
+		figure.feet[i] = figure.feet[i].interpolate_with(there, _air) if _air < 1.0 else there
+
+
+func _hold_hands() -> void:
+	var from := figure.shoulders()
+	var speed := rider.speed()
+	var walks := _state == Rider.State.WALK
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var hand := Vector3(side * _pose[HAND_X], _pose[HAND_Y], _pose[HAND_Z])
+		var pole := Vector3(side * _pose[POLE_X], _pose[POLE_Y], _pose[POLE_Z])
+		if walks and speed > 0.25:
+			var swing := cos((_stride + i) * PI + 0.5)
+			if rider.climbing:
+				hand += Vector3(0.0, swing * 0.20, -absf(swing) * 0.05)
+			else:
+				var wide := clampf(speed / 6.0, 0.3, 1.0)
+				hand += Vector3(0.0, absf(swing) * 0.07 * wide, swing * 0.26 * wide)
+				pole.z += swing * 0.2
+		elif _state == Rider.State.SKI and rider.is_pushing:
+			# Push off with both poles.
+			var t := fposmod(_time * 1.05, 1.0)
+			var reach := cos(t * TAU)
+			hand += Vector3(-side * 0.06, 0.10 + reach * 0.14, 0.12 - reach * 0.26)
+			pole = Vector3(side * 0.05, -1.0, 0.35 - reach * 0.35)
+		elif _state == Rider.State.SKI and not rider.tucked:
+			# The inside hand drops and reaches for the snow, the outside one lifts.
+			hand += Vector3(side * absf(_roll) * 0.08, -side * _roll * 0.20, 0.0)
+		elif _state == Rider.State.AIR and rider.grabbing and i == 1:
+			figure.hands[i] = figure.feet[i] * Vector3(0.06, 0.10, -0.12)
+			figure.poles[i] = Vector3(0.3, -0.2, 1.0)
+			continue
+		elif _state == Rider.State.GLIDE:
+			# Pull the brake line on the side you turn to.
+			var pull := clampf(rider.bank * side, 0.0, 1.0) * 0.42
+			if Input.is_action_pressed("trick"):
+				pull = 0.5
+			hand += Vector3(side * pull * 0.15, -pull, -pull * 0.12)
+		elif _state != Rider.State.SKI and speed < 0.3:
+			hand += Vector3(0.0, sin(_time * 1.7) * 0.008, 0.0)
+		hand += _arms.at * (1.0 if not walks else 0.4)
+		figure.hands[i] = from * hand
+		figure.poles[i] = from.basis * pole
+
+
+func _move_wing(delta: float) -> void:
+	var is_open := _state == Rider.State.GLIDE
+	wing_open = move_toward(
+		wing_open, 1.0 if is_open else 0.0, delta / (WING_TIME if is_open else 0.35)
+	)
+	wing.visible = wing_open > 0.0
+	if not wing.visible:
+		return
+	# It leaves the backpack as a bundle, climbs overhead and fills from the middle outwards.
+	var t := wing_open
+	var filled := smoothstep(0.15, 1.0, t) * (1.0 + sin(t * PI) * 0.10)
+	var back := (1.0 - smoothstep(0.0, 0.85, t)) * 1.5
+	var turn := Basis(Vector3.BACK, -_roll * 0.95) * Basis(Vector3.RIGHT, back + _swing.at.x * 0.35)
+	wing.position = Vector3(0.0, 1.35 * SIZE, 0.0)
+	wing.basis = turn.scaled_local(
+		Vector3(maxf(filled, 0.06), maxf(0.45 + 0.55 * filled, 0.05), maxf(filled, 0.10))
+	)

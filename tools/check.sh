@@ -16,6 +16,10 @@ BIN=""
 log="$("$GODOT" --headless --path game --import 2>&1)"
 if grep -E 'ERROR|WARNING' <<< "$log"; then exit 1; fi
 
+# A test that does not load would leave an empty scene running for ever.
+log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 res://tests/mountain_test.tscn -- none 2>&1 || true)"
+if grep -A3 'Parse Error' <<< "$log"; then exit 1; fi
+
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 
@@ -36,7 +40,7 @@ fi
 jobs=()
 play mountain_test world trees people screens flags save run_sister & jobs+=($!)
 play mountain_test climb bridge walk skis run_flag & jobs+=($!)
-play mountain_test run_long run_moonlight trick & jobs+=($!)
+play mountain_test run_long run_moonlight trick body & jobs+=($!)
 play mountain_test wing lift & jobs+=($!)
 play play_test & jobs+=($!)
 failed=0

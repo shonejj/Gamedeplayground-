@@ -5,7 +5,7 @@ extends "res://tests/tour.gd"
 
 func _ready() -> void:
 	Journey.save_path = "user://film_%d.json" % OS.get_process_id()
-	RenderingServer.render_loop_enabled = false
+	get_viewport().disable_3d = true
 	_game = (load("res://mountain/mountain.tscn") as PackedScene).instantiate()
 	add_child(_game)
 	_rider = _game.rider
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 ## Everything before this is cut away.
 func _action() -> void:
-	RenderingServer.render_loop_enabled = true
+	get_viewport().disable_3d = false
 	print("ACTION ", Engine.get_process_frames() + 2)
 
 

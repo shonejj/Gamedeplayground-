@@ -8,8 +8,10 @@ signal bumped
 signal landed(hard: float)
 signal wing_opened
 signal wing_closed
+## A crash hard enough to be thrown off the feet, with the speed the body is thrown at.
+signal fell(push: Vector3)
 
-enum State { WALK, SKI, AIR, GLIDE, WAIT, RIDE }
+enum State { WALK, SKI, AIR, GLIDE, WAIT, RIDE, FALL }
 
 const GRAVITY := 13.0
 const FOOT := 0.0
@@ -26,6 +28,9 @@ const GLIDE_SPEED := 14.5
 const GLIDE_SINK := 2.1
 const DIVE_SPEED := 25.0
 const DIVE_SINK := 9.0
+
+const HARD_HIT := 11.0  # metres per second into a tree or rock that knock you over
+const FALL_TIME := 1.15
 
 @export var land: Land
 
@@ -44,6 +49,7 @@ var bank := 0.0  # -1 leaning left, 1 leaning right
 var spin := 0.0  # turned so far in this trick
 var flip := 0.0
 var grabbing := false
+var is_pushing := false  # with the poles, on the flat
 var height := 0.0  # above the floor
 var updraft := 0.0
 var lift: Lift
@@ -60,6 +66,7 @@ var _jump_wish := 0.0
 var _wing_rest := 0.0
 var _downhill_time := 0.0
 var _bump_rest := 0.0
+var _down := 0.0  # seconds left lying in the snow
 var _steer := Vector3.ZERO
 var _passed := {}
 var _boarding := 1.0
@@ -123,6 +130,8 @@ func _physics_process(delta: float) -> void:
 			_walk_to_stop(delta)
 		State.RIDE:
 			_ride(delta)
+		State.FALL:
+			_slide_to_rest(delta)
 	if state != State.RIDE:
 		_turn_back_at_edge(delta)
 		_bump_into_things()
@@ -230,7 +239,10 @@ func _ski(delta: float) -> void:
 		fast, 0.0, (rub * GRAVITY + brake) * delta + drag * fast * absf(fast) * signf(fast) * delta
 	)
 	# On the flat, push with the poles.
-	if _steer.length() > 0.3 and absf(turn) < 1.2 and fast < 7.0 and pull.dot(ahead) > -2.4:
+	is_pushing = (
+		_steer.length() > 0.3 and absf(turn) < 1.2 and fast < 7.0 and pull.dot(ahead) > -2.4
+	)
+	if is_pushing:
 		fast += 6.5 * delta
 	# Standing still on a slope: edges hold you.
 	if _steer.length() < 0.15 and absf(fast) < 0.9 and absf(slip) < 0.9:
@@ -363,18 +375,18 @@ func _land() -> void:
 	var off := maxf(absf(wrapf(flip, -PI, PI)), 0.0)
 	if off > 1.3:
 		# Landed upside down. Snow is soft: you just stop.
-		combo.drop()
-		velocity *= 0.2
-		bumped.emit()
-	else:
-		if flips > 0:
-			combo.add("Backflip" if flips == 1 else "%d Backflips" % flips, 350 * flips)
-		if turns >= 360:
-			combo.add("%d Spin" % turns, turns)
-		if grabbing or (_trick_time > 0.45 and turns < 360 and flips == 0):
-			combo.add("Grab", 160)
-		if _air_time > 1.1:
-			combo.add("Big Air", int(_air_time * 130.0))
+		spin = 0.0
+		flip = 0.0
+		_fall_over(velocity * 0.7)
+		return
+	if flips > 0:
+		combo.add("Backflip" if flips == 1 else "%d Backflips" % flips, 350 * flips)
+	if turns >= 360:
+		combo.add("%d Spin" % turns, turns)
+	if grabbing or (_trick_time > 0.45 and turns < 360 and flips == 0):
+		combo.add("Grab", 160)
+	if _air_time > 1.1:
+		combo.add("Big Air", int(_air_time * 130.0))
 	spin = 0.0
 	flip = 0.0
 	grabbing = false
@@ -384,6 +396,32 @@ func _land() -> void:
 	state = State.WALK if deck != null or (is_slow and ground.y > 0.97) else State.SKI
 	if state == State.SKI and hit > 17.0:
 		velocity *= 0.65
+
+
+## Thrown off the feet. The body tumbles by itself for a moment, then you get up again.
+func _fall_over(push: Vector3) -> void:
+	state = State.FALL
+	_down = FALL_TIME
+	velocity = Vector3(push.x, 0.0, push.z).limit_length(12.0)
+	combo.drop()
+	bumped.emit()
+	fell.emit(push.limit_length(16.0))
+	Sfx.play("bump")
+
+
+func _slide_to_rest(delta: float) -> void:
+	_down -= delta
+	velocity = velocity.move_toward(Vector3.ZERO, 11.0 * delta)
+	position += velocity * delta
+	position.y = land.floor_at(position + Vector3.UP * 0.5)
+	_lean(Vector3.UP, 6.0 * delta)
+	bank = 0.0
+	drifting = false
+	if _down <= 0.0:
+		var flat := (
+			land.deck_at(position) != null or land.normal_at(position.x, position.z).y > 0.97
+		)
+		state = State.WALK if flat else State.SKI
 
 
 # --- Under the wing ------------------------------------------------------------------------------
@@ -546,7 +584,9 @@ func _bump_into_things() -> void:
 	if into <= 0.0:
 		return
 	velocity += out * into * 1.25
-	if into > 5.0 and _bump_rest <= 0.0:
+	if into > HARD_HIT and state != State.GLIDE and state != State.FALL:
+		_fall_over(velocity * 0.45 + out * into * 0.2 + Vector3.UP * 1.5)
+	elif into > 5.0 and _bump_rest <= 0.0:
 		_bump_rest = 0.5
 		velocity *= 0.55
 		combo.drop()

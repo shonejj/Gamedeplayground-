@@ -1,10 +1,12 @@
 extends Node
 ## Plays short scenes of the real game and takes a picture of each:
 ##   tests/tour.tscn -- <folder> [scene...]
+## Add @ and a distance to a scene to see the rider from close by, as in ski@6.
 
 var _game: Mountain
 var _rider: Rider
 var _folder := ""
+var _near := 0.0
 
 
 func _ready() -> void:
@@ -17,7 +19,7 @@ func _ready() -> void:
 	_rider = _game.rider
 	_game.get_node("Quality").set_process(false)
 	seed(5)
-	RenderingServer.render_loop_enabled = false
+	get_viewport().disable_3d = true
 	var scenes := args.slice(1)
 	if scenes.is_empty():
 		scenes = [
@@ -36,9 +38,11 @@ func _ready() -> void:
 			"pause"
 		]
 	for scene in scenes:
+		var since := Time.get_ticks_msec()
 		if scene != "title":
 			_quick_start()
-		await call("_" + scene)
+		_near = scene.get_slice("@", 1).to_float() if "@" in scene else 0.0
+		await call("_" + scene.get_slice("@", 0))
 		print(
 			(
 				"%s: %d draws, %dk triangles, %s at %s"
@@ -51,6 +55,7 @@ func _ready() -> void:
 				]
 			)
 		)
+		print("  %.1f s" % ((Time.get_ticks_msec() - since) / 1000.0))
 		_release()
 	get_tree().quit()
 
@@ -83,11 +88,22 @@ func _release() -> void:
 
 ## Nothing is drawn while a scene plays, only the last moments before the picture.
 func _snap(shot: String) -> void:
-	RenderingServer.render_loop_enabled = true
-	for i in 5:
+	get_viewport().disable_3d = false
+	_game.camera.set_process(_near == 0.0)
+	if _near > 0.0:
+		var middle := _rider.visible_position + Vector3.UP * 1.1
+		var from := Basis(Vector3.UP, _rider.heading + 2.5) * Vector3(0.0, 0.32, -1.0)
+		_game.camera.position = middle + from * _near
+		_game.camera.look_at(middle)
+		get_tree().paused = true
+	for i in 4:
 		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(_folder.path_join(shot + ".png"))
-	RenderingServer.render_loop_enabled = false
+	get_viewport().get_texture().get_image().save_png(
+		_folder.path_join(shot + ("_near" if _near > 0.0 else "") + ".png")
+	)
+	get_viewport().disable_3d = true
+	get_tree().paused = false
+	_game.camera.set_process(true)
 
 
 func _put(at: Vector2, toward: Vector2, speed := 0.0, height := 0.0) -> void:
@@ -179,6 +195,47 @@ func _chair() -> void:
 		if _rider.position.y > 250.0:
 			break
 	await _snap("chair")
+
+
+func _walk() -> void:
+	_put(Vector2(-40, 800), Vector2(-60, 900))
+	Input.action_press("move_up")
+	await _wait(1.3)
+	await _snap("walk")
+
+
+func _stand() -> void:
+	_put(Vector2(-60, 780), Vector2(-60, 900))
+	await _wait(1.0)
+	await _snap("stand")
+
+
+func _tuck() -> void:
+	var spot := _on_run("Long Ribbon", 0.30)
+	_put(spot[0], spot[1], 15.0)
+	Input.action_press("move_up")
+	Input.action_press("tuck")
+	await _wait(1.5)
+	await _snap("tuck")
+
+
+func _cruise() -> void:
+	var spot := _on_run("Long Ribbon", 0.30)
+	_put(spot[0], spot[1], 15.0)
+	Input.action_press("move_up")
+	await _wait(1.5)
+	Input.action_press("move_left")
+	await _wait(0.35)
+	await _snap("cruise")
+
+
+func _fall() -> void:
+	var spot := _on_run("Long Ribbon", 0.30)
+	_put(spot[0], spot[1], 15.0)
+	await _wait(0.5)
+	_rider._fall_over(_rider.velocity)
+	await _wait(0.55)
+	await _snap("fall")
 
 
 func _climb() -> void:

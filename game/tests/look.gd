@@ -30,7 +30,7 @@ func _ready() -> void:
 	_game.camera.set_process(false)
 	_game.menu.visible = false
 	_game.get_node("MapLayer").visible = false
-	RenderingServer.render_loop_enabled = false
+	get_viewport().disable_3d = true
 	for i in 4:
 		await get_tree().process_frame
 	var names := args.slice(1)
@@ -42,13 +42,13 @@ func _ready() -> void:
 		_game.camera.look_at(_spot(view[3], view[4], view[5]))
 		_game.camera.fov = 58.0
 		_game.land.refresh(_game.camera.position)
-		RenderingServer.render_loop_enabled = true
+		get_viewport().disable_3d = false
 		var since := Time.get_ticks_msec()
 		for i in 5:
 			await RenderingServer.frame_post_draw
 		var each := (Time.get_ticks_msec() - since) / 5
 		get_viewport().get_texture().get_image().save_png(args[0].path_join(id + ".png"))
-		RenderingServer.render_loop_enabled = false
+		get_viewport().disable_3d = true
 		print(
 			(
 				"%s: %d draws, %dk triangles, %d ms"

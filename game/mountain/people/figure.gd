@@ -1,0 +1,229 @@
+class_name Figure
+extends RefCounted
+## A human body with joints. Say where the hips, feet and hands are and where to look, and solve()
+## works out how every bone has to turn, like a real arm or leg would.
+##
+## Everything is in metres in the figure's own space: y up, facing -z, standing at the origin.
+## Bones point straight up at rest, so a bone's turn is simply how far it moved from rest.
+
+enum Skis { HIDDEN, WORN, CARRIED }
+enum { HIPS, SPINE, CHEST, NECK, HEAD, LEFT = 5, RIGHT = 14 }
+## Counted from LEFT or RIGHT.
+enum { COLLAR, ARM, FOREARM, HAND, THIGH, SHIN, FOOT, SKI, POLE }
+
+const COUNT := 23
+const PARTS: Array[String] = [
+	"collar", "arm", "forearm", "hand", "thigh", "shin", "foot", "ski", "pole"
+]
+const NOWHERE := Basis(Vector3.RIGHT * 0.0001, Vector3.UP * 0.0001, Vector3.BACK * 0.0001)
+
+static var rest: Array[Vector3] = []  # where each bone's joint is when standing still
+static var _parents: Array[int] = []
+static var _limbs: Array[Limb] = []  # left arm, left leg, right arm, right leg
+static var _fists: Array[Basis] = []
+
+var hips := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.93, 0.0))
+## How the back bends: x leaning forward, y turning left, z leaning left. In radians.
+var bend := Vector3.ZERO
+var look := Basis.IDENTITY
+## The middle of each boot's sole, left then right.
+var feet: Array[Transform3D] = [Transform3D(), Transform3D()]
+var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Which way the poles point down from each hand.
+var poles: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
+## Which way knees and elbows stick out. Zero lets the body decide.
+var knees: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var skis := Skis.WORN
+var has_poles := true
+## The answer: where every bone is now.
+var bones: Array[Transform3D] = []
+
+var _skeleton: Skeleton3D
+var _slots: PackedInt32Array = []
+
+
+class Limb:
+	var upper: float
+	var lower: float
+	var upper_rest: Basis
+	var lower_rest: Basis
+
+	func _init(a: Vector3, b: Vector3, c: Vector3) -> void:
+		upper = a.distance_to(b)
+		lower = b.distance_to(c)
+		var line := (c - a).normalized()
+		var out := (b - a) - line * (b - a).dot(line)
+		upper_rest = Figure.frame(b - a, out).transposed()
+		lower_rest = Figure.frame(c - b, out).transposed()
+
+
+func _init() -> void:
+	if rest.is_empty():
+		var scene := (load("res://mountain/world/people.glb") as PackedScene).instantiate()
+		_learn(scene.find_children("*", "Skeleton3D", true, false)[0])
+		scene.free()
+	bones.resize(COUNT)
+	bones.fill(Transform3D.IDENTITY)
+
+
+static func names() -> Array[String]:
+	var out: Array[String] = ["hips", "spine", "chest", "neck", "head"]
+	for side: String in ["l", "r"]:
+		for part in PARTS:
+			out.append("%s_%s" % [part, side])
+	return out
+
+
+static func _learn(skeleton: Skeleton3D) -> void:
+	var all := names()
+	for id in all:
+		var i := skeleton.find_bone(id)
+		rest.append(skeleton.get_bone_global_rest(i).origin)
+		var parent := skeleton.get_bone_parent(i)
+		_parents.append(-1 if parent < 0 else all.find(skeleton.get_bone_name(parent)))
+	for s: int in [LEFT, RIGHT]:
+		_limbs.append(Limb.new(rest[s + ARM], rest[s + FOREARM], rest[s + HAND]))
+		_limbs.append(Limb.new(rest[s + THIGH], rest[s + SHIN], rest[s + FOOT]))
+		_fists.append(frame(Vector3.DOWN, rest[s + HAND] - rest[s + FOREARM]).transposed())
+
+
+## Axes with y along a direction and z leaning towards a hint.
+static func frame(along: Vector3, hint: Vector3) -> Basis:
+	var y := along.normalized()
+	var x := y.cross(hint)
+	if x.length_squared() < 0.000001:
+		x = y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT)
+	x = x.normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## Drive this skeleton from now on.
+func wear(skeleton: Skeleton3D) -> void:
+	_skeleton = skeleton
+	for id in names():
+		_slots.append(skeleton.find_bone(id))
+
+
+func solve() -> void:
+	solve_trunk()
+	solve_limbs()
+
+
+## Hips to head. Afterwards bones[CHEST] tells where the shoulders are, for placing the hands.
+func solve_trunk() -> void:
+	var low := hips.basis * Basis.from_euler(Vector3(-bend.x, bend.y, bend.z) * 0.45)
+	var high := low * Basis.from_euler(Vector3(-bend.x, bend.y, bend.z) * 0.55)
+	bones[HIPS] = hips
+	bones[SPINE] = Transform3D(low, hips * (rest[SPINE] - rest[HIPS]))
+	bones[CHEST] = Transform3D(high, bones[SPINE] * (rest[CHEST] - rest[SPINE]))
+	var neck := high.slerp(look, 0.45)
+	bones[NECK] = Transform3D(neck, bones[CHEST] * (rest[NECK] - rest[CHEST]))
+	bones[HEAD] = Transform3D(look, bones[NECK] * (rest[HEAD] - rest[NECK]))
+
+
+func solve_limbs() -> void:
+	for i in 2:
+		_solve_leg(i, LEFT if i == 0 else RIGHT)
+		_solve_arm(i, LEFT if i == 0 else RIGHT)
+
+
+## The point between the shoulders, with axes halfway between hips and chest. Hands start here.
+func shoulders() -> Transform3D:
+	var middle := (rest[LEFT + ARM] + rest[RIGHT + ARM]) * 0.5
+	return Transform3D(
+		hips.basis.slerp(bones[CHEST].basis, 0.6), bones[CHEST] * (middle - rest[CHEST])
+	)
+
+
+func _solve_leg(i: int, s: int) -> void:
+	var joint := hips * (rest[s + THIGH] - rest[HIPS])
+	var foot := feet[i]
+	var sole := rest[s + FOOT] - rest[s + SKI]
+	var hint := knees[i]
+	if hint == Vector3.ZERO:
+		var side := -1.0 if i == 0 else 1.0
+		hint = -foot.basis.z - hips.basis.z * 0.6 + hips.basis.x * side * 0.12
+	var ankle := _reach(i * 2 + 1, s + THIGH, joint, foot * sole, hint)
+	bones[s + FOOT] = Transform3D(foot.basis, ankle)
+	var under := ankle - foot.basis * sole
+	match skis:
+		Skis.WORN:
+			bones[s + SKI] = Transform3D(foot.basis, under)
+		Skis.HIDDEN:
+			bones[s + SKI] = Transform3D(NOWHERE, under)
+		Skis.CARRIED:
+			# Upright on the backpack, crossed a little.
+			var side := -1.0 if i == 0 else 1.0
+			var turn := Basis(Vector3.BACK, side * 0.13) * Basis(Vector3.RIGHT, PI * 0.5)
+			bones[s + SKI] = (
+				bones[CHEST] * Transform3D(turn, Vector3(side * 0.075, 0.16, 0.315 + side * 0.012))
+			)
+
+
+func _solve_arm(i: int, s: int) -> void:
+	var side := -1.0 if i == 0 else 1.0
+	var chest := bones[CHEST]
+	# The shoulder goes along when the hand reaches up.
+	var shoulder := chest * (rest[s + ARM] - rest[CHEST])
+	var lifted := clampf((hands[i] - shoulder).dot(chest.basis.y) / 0.45, -0.3, 1.0)
+	var collar := chest.basis * Basis(Vector3.BACK, side * maxf(lifted, 0.0) * 0.42)
+	bones[s + COLLAR] = Transform3D(collar, chest * (rest[s + COLLAR] - rest[CHEST]))
+	var joint := bones[s + COLLAR] * (rest[s + ARM] - rest[s + COLLAR])
+	var hint := elbows[i]
+	if hint == Vector3.ZERO:
+		hint = chest.basis * Vector3(side * 0.55, -0.75, 0.55)
+	var wrist := _reach(i * 2, s + ARM, joint, hands[i], hint)
+	var along := wrist - bones[s + FOREARM].origin
+	var grip := frame(poles[i], along) * _fists[i]
+	bones[s + HAND] = Transform3D(grip, wrist)
+	var fist := wrist + grip * (rest[s + POLE] - rest[s + HAND])
+	bones[s + POLE] = Transform3D(grip if has_poles else NOWHERE, fist)
+
+
+## Turn an upper and a lower bone so that their end meets a goal. Returns where it got to.
+func _reach(which: int, bone: int, from: Vector3, goal: Vector3, hint: Vector3) -> Vector3:
+	var limb := _limbs[which]
+	var line := goal - from
+	var far := clampf(
+		line.length(), absf(limb.upper - limb.lower) + 0.03, (limb.upper + limb.lower) * 0.998
+	)
+	line = line.normalized()
+	var out := (hint - line * hint.dot(line)).normalized()
+	var along := (limb.upper * limb.upper + far * far - limb.lower * limb.lower) / (2.0 * far)
+	var aside := sqrt(maxf(limb.upper * limb.upper - along * along, 0.0))
+	var middle := from + line * along + out * aside
+	var end := from + line * far
+	bones[bone] = Transform3D(frame(middle - from, out) * limb.upper_rest, from)
+	bones[bone + 1] = Transform3D(frame(end - middle, out) * limb.lower_rest, middle)
+	return end
+
+
+## Mix in another pose, 0 to 1. Joints turn from one to the other, so no bone gets shorter.
+func blend(other: Array[Transform3D], much: float) -> void:
+	for i in COUNT:
+		if minf(bones[i].basis.x.length_squared(), other[i].basis.x.length_squared()) < 0.01:
+			continue
+		var mixed := bones[i].interpolate_with(other[i], much)
+		var parent := _parents[i]
+		var is_ski := i == LEFT + SKI or i == RIGHT + SKI
+		if parent >= 0 and not (is_ski and skis == Skis.CARRIED):
+			mixed.origin = bones[parent] * (rest[i] - rest[parent])
+		bones[i] = mixed
+
+
+## Hand the pose to the skeleton.
+func show() -> void:
+	for i in COUNT:
+		var parent := _parents[i]
+		var here := bones[i] if parent < 0 else bones[parent].affine_inverse() * bones[i]
+		_skeleton.set_bone_pose(_slots[i], here)
+
+
+## Rows of a texture for the crowd: three texels for each bone, how far it moved from rest.
+func write_row(data: PackedFloat32Array) -> void:
+	for i in COUNT:
+		var moved := bones[i] * Transform3D(Basis.IDENTITY, -rest[i])
+		for row in 3:
+			var b := moved.basis
+			data.append_array([b.x[row], b.y[row], b.z[row], moved.origin[row]])

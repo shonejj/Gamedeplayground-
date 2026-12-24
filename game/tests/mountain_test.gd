@@ -491,6 +491,92 @@ func test_screens_quality_steps() -> void:
 	quality.apply()
 
 
+# --- The body -----------------------------------------------------------------------------------
+
+
+## The longest and shortest a bone gets, compared with its real length.
+func _bone_stretch(figure: Figure) -> Vector2:
+	var out := Vector2(1.0, 1.0)
+	for s: int in [Figure.LEFT, Figure.RIGHT]:
+		for part: int in [Figure.ARM, Figure.FOREARM, Figure.THIGH, Figure.SHIN]:
+			var real := Figure.rest[s + part].distance_to(Figure.rest[s + part + 1])
+			var now := figure.bones[s + part].origin.distance_to(figure.bones[s + part + 1].origin)
+			out = Vector2(minf(out.x, now / real), maxf(out.y, now / real))
+	return out
+
+
+func test_body_bones_keep_their_length() -> void:
+	var body: RiderBody = _game.body
+	var worst := Vector2(1.0, 1.0)
+	_put(Vector2(-40, 800), Vector2(-60, 900))
+	Input.action_press("move_up")
+	for i in 60:
+		await _wait(1.0 / FPS)
+		var now := _bone_stretch(body.figure)
+		worst = Vector2(minf(worst.x, now.x), maxf(worst.y, now.y))
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1], 14.0)
+	await _tap("jump")
+	Input.action_press("trick")
+	for i in 90:
+		await _wait(1.0 / FPS)
+		var now := _bone_stretch(body.figure)
+		worst = Vector2(minf(worst.x, now.x), maxf(worst.y, now.y))
+	_check(worst.x > 0.99 and worst.y < 1.01, "arms and legs never stretch (%s)" % worst)
+
+
+func test_body_walks_without_sliding() -> void:
+	_put(Vector2(-40, 800), Vector2(-60, 900))
+	Input.action_press("move_up")
+	await _wait(0.8)
+	var before: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var still := 0
+	var frames := 90
+	for i in frames:
+		await _wait(1.0 / FPS)
+		var one_stands := false
+		for k in 2:
+			var foot: Vector3 = _game.body._planted[k]
+			one_stands = one_stands or foot.distance_to(before[k]) < 0.01
+			before[k] = foot
+		still += int(one_stands)
+	_check(_rider.speed() > 3.0, "the rider is walking")
+	_check(
+		still > frames * 0.9, "a foot on the snow stays where it is (%d of %d)" % [still, frames]
+	)
+
+
+func test_body_knees_give_on_landing() -> void:
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1], 12.0)
+	await _wait(0.8)
+	var before: float = _game.body.figure.hips.origin.y
+	_game.body._on_landed(9.0)
+	var lowest := before
+	for i in 30:
+		await _wait(1.0 / FPS)
+		lowest = minf(lowest, _game.body.figure.hips.origin.y)
+	_check(before - lowest > 0.08, "a landing goes into the knees (%.2f m)" % (before - lowest))
+
+
+func test_body_tumbles_and_gets_up() -> void:
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1], 16.0)
+	await _wait(0.3)
+	_rider._fall_over(_rider.velocity)
+	_check(_rider.state == Rider.State.FALL, "a hard crash throws you off your feet")
+	await _wait(0.8)
+	var body: RiderBody = _game.body
+	var head := body._frame.global_transform * body.figure.bones[Figure.HEAD].origin
+	var up := head.y - _land.height_at(head.x, head.z)
+	_check(up > -0.4 and up < 1.1, "the body lies in the snow (head %.2f m up)" % up)
+	_check(body._tumble.points[0].distance_to(_rider.position) < 3.0, "and stays close by")
+	await _wait(1.2)
+	_check(_rider.state == Rider.State.SKI, "then you are back on your skis")
+	var stretch := _bone_stretch(body.figure)
+	_check(stretch.x > 0.97 and stretch.y < 1.03, "in one piece")
+
+
 func test_people_ski_the_runs() -> void:
 	var crowd: Crowd = _game.get_node("Crowd")
 	_check(crowd._skiers.size() > 30, "there are plenty of people (%d)" % crowd._skiers.size())
