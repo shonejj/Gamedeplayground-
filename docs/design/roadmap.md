@@ -1,27 +1,24 @@
 # Stages and roadmap
 
-Each stage ends with a tagged release you can download and play. Small, finished steps are the best protection against the biggest risk in this project: **too many genres at once**.
+Each stage ends with a tagged release you can download and play.
 
 | Stage | Version | Goal | Done when |
 |---|---|---|---|
-| 0. Foundation | 0.1 | Look, camera, one small version of every system, builds for all platforms | This release |
-| 1. Feel | 0.2 | Moving and fighting are fun with no reward at all | Testers keep playing the first area by choice |
-| 2. Vertical slice | 0.3 | 15 to 20 minutes at final quality: hub, one region, one ability, one beacon, one boss, story start | A stranger can finish it without help |
-| 3. Survival and growth | 0.4 | Day and night, cooking, upgrades, charms, map | Choices at camp matter |
-| 4. Region two | 0.5 | New ability, enemies, towers and boss, made with the tools from stage 2 | It took less than half the time of region one |
-| 5. Content | 0.6 to 0.8 | Remaining regions and story | The story can be finished |
-| 6. Beta | 0.9 | Balance, options, languages, controller and phone testing | No known crash, all platforms tested on real devices |
-| 7. Release | 1.0 | Stores | Published |
+| 0. Tools | 0.1 | Builds for all systems, website, releases. Shown with an [earlier prototype](../prototype/overview.md) | Released |
+| 1. The mountain | 0.2 | The whole mountain, skis, wing, lifts, climbing, tricks, twelve flags | Built. Next: your feedback |
+| 2. Feel | 0.3 | Moving is fun with no goal at all. Tested on real phones and computers | People keep playing after the last flag |
+| 3. Things to find | 0.4 | Small finds, people with little requests, skis and jackets to choose | There is something to see in every direction |
+| 4. Day and weather | 0.5 | Evening, night, fog, storm | The same run feels different at another hour |
+| 5. Beta | 0.9 | Languages, button changes, balance, comfort options | No known crash, tested on real devices |
+| 6. Release | 1.0 | Stores | Published |
 
-**After stage 2, stop and decide.** Play it, show it to people, and cut the weakest system. Most games of this size that never ship skipped this step.
+## Next: stage 2
 
-## Next: stage 1
-
-- [ ] Three-hit combo and a second enemy that shoots
-- [ ] Block and parry
-- [ ] Camera turn on touch screens
-- [ ] Test on a real Android phone, an iPhone in Safari, a Windows PC and a Mac
-- [ ] Options menu: volume, screen shake off, button changes
+- [ ] Play on a real Android phone, an iPhone in Safari, a Windows PC and a Mac, and write down the speed
+- [ ] Tune ski turning, jump height and wing by hand, with you playing
+- [ ] Volume sliders and button changes
+- [ ] A best chain for every run
+- [ ] Decide: single-player, or friends online?
 
 ## Releases so far
 

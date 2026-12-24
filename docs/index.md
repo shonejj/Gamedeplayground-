@@ -1,15 +1,15 @@
-# Gamedeplayground
+# Powderwing
 
-A 2.75D pixel-art action RPG. The world is real 3D, drawn as crisp pixels, so the camera can change angle from place to place. It mixes platforming, survival, exploring for new abilities, light souls-like fights and tower defence.
+A cozy open-world game on one huge snowy mountain, seen from above like a tiny model. Ride the cable cars or climb, then come down on skis, or open your paraglider and fly.
 
 [Play in the browser](https://shonejj.github.io/Gamedeplayground-/play/){ .md-button .md-button--primary }
 [Download](download.md){ .md-button }
 
-| Exploring the camp | Defending the beacon |
+| A run down the Long Ribbon | Over the forest |
 |---|---|
-| ![Camp seen from a corner](images/camp.png) | ![Tower defence seen from above](images/field.png) |
-| **Climbing the ramparts** | **Facing the Slime King** |
-| ![Side-on platforming](images/ramparts.png) | ![Close boss fight](images/throne.png) |
+| ![Skiing past other skiers](images/ski.jpg) | ![Paraglider above the trees](images/glide.jpg) |
+| **Boarding at the station** | **Up by gondola** |
+| ![The gondola station](images/station.jpg) | ![Cable cars over the slope](images/gondola.jpg) |
 
 One project builds for Windows, Linux, macOS, web, Android and iOS.
 
@@ -17,16 +17,20 @@ One project builds for Windows, Linux, macOS, web, Android and iOS.
 
 | Action | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|
-| Move | WASD or arrows | Left stick or d-pad | Left stick on screen |
-| Jump | Space | A / Cross | Up-arrow button |
-| Attack | J or left click | X / Square | Sword button |
-| Dodge | Shift or K | B / Circle | Double-arrow button |
-| Talk, rest, build | E or Enter | Y / Triangle | ! button |
-| Turn the camera | Q and R | Shoulder buttons | Not available yet |
+| Walk, climb, steer | WASD or arrows | Left stick | Left stick on screen |
+| Jump | Space | A / Cross | Wing button |
+| Open or fold the wing | Space while in the air | A / Cross | Wing button |
+| Trick in the air, drift on snow | J or F | X / Square | Round-arrow button |
+| Go faster, dive | Shift or K | B / Circle, right trigger | Double-arrow button |
+| Ride a lift | E | Y / Triangle | The button that appears at a station |
+| Map | M or Tab | Back | Map button |
+| Turn the view | Q and R, or drag with the right mouse button | Shoulder buttons | Turns by itself |
 | Pause | Escape | Start | Pause button |
+
+You start walking. Put the stick downhill and the skis go on by themselves. Hold it uphill to climb.
 
 ## Where to go next
 
-- **Work on the game:** [set up your computer](getting-started.md)
-- **See the plan:** [the game](design/overview.md), [systems](design/systems.md), [roadmap](design/roadmap.md)
-- **Make art and sound:** [asset pipeline](asset-pipeline.md)
+- **See the plan:** [the game](design/overview.md), [how it plays](design/systems.md), [roadmap](design/roadmap.md)
+- **Work on it:** [set up your computer](getting-started.md), [how the project is organised](project-layout.md)
+- **Change the mountain, models and sound:** [asset pipeline](asset-pipeline.md)

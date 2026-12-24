@@ -1,6 +1,8 @@
 # Free add-ons and assets
 
-What is worth using for this mix of genres. **Read** means the project's own page was read in December 2026. **Listed** means it was found in search or a catalogue only: open the page and check the licence before using it.
+This list was collected for the [earlier role-playing prototype](prototype/overview.md), and its stage numbers mean that plan. Powderwing uses none of it so far. Useful next: **Dialogue Manager** when people on the mountain start to talk, and the CC0 model packs below.
+
+**Read** means the project's own page was read in December 2026. **Listed** means it was found in search or a catalogue only: open the page and check the licence before using it.
 
 ## Add-ons for Godot
 

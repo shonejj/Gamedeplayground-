@@ -1,6 +1,6 @@
 # Read by Zensical (and by Material for MkDocs, should you ever switch).
-site_name: Gamedeplayground
-site_description: A 2.75D pixel-art action RPG with platforming, survival and tower defence.
+site_name: Powderwing
+site_description: A cozy open-world game on one huge snowy mountain. Ski, climb, glide and ride the cable cars.
 site_url: https://shonejj.github.io/Gamedeplayground-/
 repo_url: https://github.com/shonejj/Gamedeplayground-
 repo_name: shonejj/Gamedeplayground-
@@ -40,10 +40,10 @@ nav:
       - How the project is organised: project-layout.md
   - Game design:
       - The game: design/overview.md
-      - Systems: design/systems.md
+      - How it plays: design/systems.md
       - Stages and roadmap: design/roadmap.md
   - Making assets:
-      - Sprites, tiles, sound, music: asset-pipeline.md
+      - Mountain, models, sound, music: asset-pipeline.md
       - Tools and AI: tools.md
       - Free add-ons and assets: free-library.md
   - Releases:
@@ -53,3 +53,7 @@ nav:
   - Reference:
       - Credits and licences: credits.md
       - Research report: GAME_DEV_RESEARCH.md
+  - Earlier prototype:
+      - The game: prototype/overview.md
+      - Systems: prototype/systems.md
+      - Roadmap: prototype/roadmap.md

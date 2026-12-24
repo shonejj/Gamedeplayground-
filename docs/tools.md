@@ -9,8 +9,8 @@ Checked in December 2026. **Tested** means it was run for this project. **Read**
 | Tool | Used for | Licence | Status |
 |---|---|---|---|
 | Godot 4.8 | Game engine | MIT | Tested |
-| Blender 5.3 (as a Python module) | Turning models into sprites | GPL; what you make is yours | Tested |
-| Pillow, NumPy | Pixel processing, textures | MIT-CMU, BSD | Tested |
+| Blender 5.3 (as a Python module) | Turning models into sprites (earlier prototype) | GPL; what you make is yours | Tested |
+| NumPy, SciPy, Pillow | The mountain, models and surfaces | BSD, BSD, MIT-CMU | Tested |
 | jsfxr 1.4 | Retro sound effects | Unlicense | Tested |
 | FluidSynth with FluidR3 | Music from notes | LGPL, MIT | Tested |
 | ffmpeg, sox | Audio and video conversion | LGPL/GPL | Tested |
@@ -55,7 +55,7 @@ You own what you draw with these, whatever the program's own licence is.
 | [Retro Diffusion](https://www.retrodiffusion.ai) | Pixel art without a subscription | **Listed** | Pay per use |
 | SpriteCook | Sprites from inside Claude (plugin) | **Listed** | Not checked |
 
-**Suggestion:** try PixelLab's free tier for portraits and item icons. Keep using our own 3D-to-sprite maker for characters, because AI still struggles to keep one character identical over 8 directions and many frames.
+**Suggestion:** Powderwing needs no pixel art, so there is nothing to buy now. For a pixel-art game, try PixelLab's free tier for portraits and item icons, and use our own 3D-to-sprite maker for characters, because AI still struggles to keep one character identical over 8 directions and many frames.
 
 To connect PixelLab, make a key on their site and run this on your computer. Never put the key in the repo.
 

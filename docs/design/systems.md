@@ -1,76 +1,67 @@
-# Systems
+# How it plays
 
-What works today, what comes next, and which free add-on could help. "Later" items are ideas in a sensible order, not promises.
+What works today and what could come next. "Later" items are ideas in a sensible order, not promises.
 
-## Movement and platforming
+## On foot
 
-**Works now:** run, jump with variable height, a short grace time after leaving a ledge (0.1 s), early jump presses remembered (0.12 s), double jump as an unlock, dodge, landing on a flat plane in side-on areas, return to safe ground after a fall.
+**Works now:** walk, jump, climb any rock face, cross rope bridges, walk on station decks and stairs. The skis are on your back.
 
-**Later:** ledge grab, wall jump, moving platforms, one-way platforms.
+**Later:** resting spots with a view, hand-holds that make some walls quicker.
 
-**Jump limits for level building** (heights are tested, gaps are calculated):
+## Skis
 
-| | Height | Gap on level ground |
+**Works now:** steer by leaning, hold a tight turn to drift, tuck for speed. The snow matters: groomed runs are fast, deep snow is slow, ice is slippery. Tracks stay behind you and powder flies. Trees and rocks stop you softly.
+
+**Measured:** the Long Ribbon is 1.8 km and takes about a minute and a half. Top speed on snow is 34 m/s (about 120 km/h).
+
+## The wing
+
+**Works now:** press jump in the air and it opens, press again and it folds. Dive for speed, brake to turn tightly. Warm air rising at seven sunny cliffs lifts you. Three lines of rings to follow.
+
+**Later:** landing targets, stronger wind near the summit, a second wing that is faster but sinks more.
+
+## Cable cars
+
+**Works now:** a gondola with three stations and a chairlift with two. Cars really travel along the cable, so you wait for one, step in, and see the mountain pass by. You can hop off anywhere and open the wing. Hold *faster* to shorten the ride (the full gondola takes about a minute).
+
+## Tricks and combos
+
+Every different move in a row raises the multiplier. The same move twice counts for less, so mixing pays. A chain ends after about three seconds without a move, or when you fall.
+
+| On snow | In the air | Under the wing |
 |---|---|---|
-| Single jump | 1.7 m | about 3.5 m |
-| Double jump | 3.2 m | about 6 m |
+| Powder Drift | Spin, 360 and up | Air Glide |
+| Tree Whisker: pass a tree closely | Backflip | Low Pass: skim the ground |
+| Flag Run: a slalom gate | Grab | Ring |
+| High Five: pass another skier closely | Big Air | Smooth Landing |
 
-Keep single-jump steps at 1.5 m or lower, and make "needs double jump" walls at least 2.5 m, so there is never doubt.
+**Later:** a best chain for every run, shown on the map. New moves found in the world.
 
-## Abilities and gates (metroidvania)
+## Flags and rewards
 
-**Works now:** `Game.unlock("double_jump")`, saved with the game. The high wall in the ramparts is the first gate.
+**Works now:** twelve flags, saved at once. Four flags unlock a second wing colour, eight a third. From the pause menu you can go back to the last flag.
 
-| Order | Ability | Opens | Also useful for |
-|---|---|---|---|
-| 1 | Double jump | High walls | Dodging ground attacks |
-| 2 | Air dash | Wide gaps, thin barriers | Closing in on archers |
-| 3 | Ember throw | Dark areas, wooden barriers | Lighting enemies and towers |
-| 4 | Grapple | Hooks across chasms | Pulling light enemies |
+**Later:** small finds between the flags (snowmen, lost mittens, lookouts), skis and jackets to choose, little requests from people you meet.
 
-Each ability must help in exploring **and** fighting. Show every kind of gate at least once before the player can open it, so they remember it.
+## People
 
-**Map:** needed from Stage 2. [MetSys](../free-library.md#add-ons-for-godot) is the best-known free map add-on, but it is built for 2D rooms on a grid. Our rooms are 3D, so the plan is our own simple map: one drawn rectangle per camera zone, revealed on entry.
+**Works now:** skiers who follow the runs, people standing at stations and in the village, skaters, eight paragliders.
 
-## Fighting
+**Later:** people who wave back, races you can join, a ski school of tiny children in a line.
 
-**Works now:** stamina, three-part enemy attacks (warn, lunge, recover), dodge that cannot be hit, hits that interrupt a warning, short freeze and shake on impact, knockback, a boss that stays beaten.
+## Sky and snow
 
-**Later:** a three-hit combo, a block with a perfect-timing parry, lock-on for bosses, two more weapons with different speed and reach, enemies that shoot, a boss with two phases.
+**Works now:** a low winter sun, long shadows, drifting clouds and their shadows, falling snow, wind you hear more the faster you go.
 
-**Enemy brains:** plain code while there are only a few types. If they grow complicated, use Beehave (written in Godot's own language, so it also works on the web).
+**Later:** evening with lit windows, night with a moon and torches, fog in the valley, a snowstorm.
 
-## Survival
+## Runs smoothly
 
-**Works now:** hunger over 8 minutes. An empty stomach slows stamina, but never kills. Bushes give berries, campfires let you eat and heal.
-
-**Later:** warmth at night, day and night, cooking for bonuses, repairing camp.
-
-Keep it light. Each need must create a choice ("push on or go back?"), not a chore. If testers only notice hunger when it annoys them, cut it.
-
-## Tower defence
-
-**Works now:** waves that follow a path, four building spots, towers with three levels, beacon health, win and lose, rewards.
-
-**Later:** towers that slow, burn or block; flying enemies; repairing in the middle of a wave; a choice of path. The hero fights too, which makes it different from normal tower defence.
-
-**Balance today:** a full defence is 19 enemies in 3 waves. Four fully upgraded towers hold it alone. No towers and no fighting loses. Both cases are tested on every change.
-
-## Progress (RPG)
-
-**Later:** spend scrap at camp on health, stamina, damage and tower upgrades. Charms that change how you play ("dodge leaves fire") are more fun than plus 5%, and cheaper to make than new weapons.
-
-## Story
-
-**Works now:** characters with a first and a later conversation, and story flags that are saved.
-
-**Later:** branching talks, quests, short camera scenes. When this starts, add **Dialogue Manager** (MIT). It keeps text in simple script files that are easy to write and translate.
+The game measures its own speed. If pictures take too long, it gives up a little beauty in three steps: softer edges first, then the blur, then moving shadows. Phones start one step down.
 
 ## Saving
 
-**Works now:** saves at campfires to one small file, written safely so a crash cannot destroy it. It has a version number for future changes. Damaged files are refused without crashing.
-
-**Later:** three save slots, and copying a save between devices.
+Everything is saved to one small file as soon as you reach a flag. Damaged files are refused without crashing.
 
 !!! warning "Browser saves can disappear"
     Web saves live in the browser's own storage. Private windows and "clear site data" delete them.

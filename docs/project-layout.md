@@ -1,38 +1,47 @@
 # How the project is organised
 
 ```text
-game/                 the Godot project
-  main/               start scene: draws the world as pixels
-  core/               Game (progress, saving), Sfx, Effects
-  camera/             camera rig and camera zones
-  characters/         player, enemies, 8-direction sprites
-  world/              blocks, pickups, campfire, elder, bushes
-  world/defence/      tower-defence arena, beacon, tower pads
-  levels/             one scene per area
-  ui/                 bars, messages, pause menu, touch controls
-  assets/             generated art and sound (do not edit by hand)
-  tests/              play tests and the screenshot maker
-art/models/           3D models that the sprites are made from
-tools/                asset makers, setup, checks, export, release
-docs/                 this website
-.github/workflows/    checks, builds, releases, website
+game/                   the Godot project
+  mountain/             Powderwing
+    mountain.tscn       the start scene: connects all parts
+    core/               saved progress, model loading, cable, quality steps
+    land/               ground, trees and rocks, sky, snow and clouds
+    rider/              movement, tricks, body, tracks, powder, camera
+    lifts/              gondola and chairlift
+    places/             flags and rings
+    life/               the other people
+    ui/                 title and pause, map, hints, touch buttons, font
+    sound/              wind and ski sounds
+    world/              the finished mountain (made by tools/world)
+  core/sfx.gd           plays short sounds
+  assets/               sounds and music, art of the earlier prototype
+  tests/                play tests, pictures, film
+  main, camera, characters, levels, ui, world
+                        the earlier role-playing prototype
+tools/world/            makes the mountain, models, surfaces, sounds
+tools/                  setup, checks, export, release, film
+docs/                   this website
+.github/workflows/      checks, builds, releases, website
 ```
 
-## Three ideas to know
+## Four ideas to know
 
-**Pixels.** `main/main.gd` draws the 3D world at low resolution and scales it by a whole number, so every game pixel is a perfect square on any screen. 32 pixels are 1 metre.
+**The mountain is made by a script.** `tools/world/land.py` holds the shape as numbers. `make_world.py` turns it into heights, runs, trees and lift lines in `game/mountain/world/`. Nothing there is edited by hand.
 
-**Camera zones.** A `CameraZone` is a box you place in a level. When the player walks in, the camera moves to that zone's angle, tilt and closeness. Tick **Side On** and the area plays like a 2D platformer.
+**No physics engine.** Snow, air and wing are a page of arithmetic each in `rider/rider.gd`. The ground answers one question, "how high is it here?", which is quick even on a phone.
 
-**Sprites that know the angle.** A `DirectionalSprite` picks one of 8 drawn directions by comparing where the character faces with where the camera is. Characters stay correct from every angle.
+**Drawn in big groups.** Nearly 13,000 trees are one kind of object drawn many times, and far ground uses fewer triangles. A typical picture takes 80 to 330 drawing steps, which is little.
+
+**Almost no text.** `ui/hud.gd` shows one hint at a time, and each hint only until you have done it once.
 
 ## Common changes
 
 | I want to... | Do this |
 |---|---|
-| Build a new area | Copy `levels/first_steps.tscn`, then add `Block`, `CameraZone` and `EnemySpawn` nodes |
-| Add an enemy type | Duplicate `characters/enemies/slime.tscn`, change the sheet name and the numbers |
-| Change how the hero moves | Select **Player** in the level and edit the values in the inspector |
-| Change the waves | Select **Defence** in the level and edit **Waves**. Move the markers under **Route** to change the path |
-| Change the story text | Select **Elder** in the level |
-| Add something to use | Extend `world/interactable.gd`: one function for the prompt, one for what happens |
+| Move or add a flag | Edit `FLAGS` in `tools/world/make_world.py`, then run it |
+| Change a ski run or a peak | Edit `tools/world/land.py`, then run `make_world.py` |
+| Change how skiing or flying feels | The constants at the top of `rider/rider.gd` |
+| Change the view | The constants at the top of `rider/rider_camera.gd` |
+| Change light, snowfall or clouds | `land/weather.gd` |
+| Change a model or its colours | `tools/world/make_kit.py`, then run it |
+| Add a trick | One `combo.add("Name", points)` line in `rider/rider.gd` |

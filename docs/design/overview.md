@@ -1,51 +1,49 @@
 # The game
 
-!!! note "What is decided and what is a placeholder"
-    The genre mix, the look and the changing camera are your decisions. The names (Hollow Camp, Beacon Field, Slime King), the elder's lines, the ability order and the single-player assumption are placeholders to react to.
-
 ## In one paragraph
 
-You wake at a cold camp. The beacons that kept the dark away have gone out. You explore outward, learn abilities that open old paths, fight careful one-on-one battles, gather what you need to last, and relight beacons by defending them through the night. Every lit beacon makes the world safer and moves the story on.
+You are one tiny person on one huge mountain. Twelve flags stand on peaks, ledges, bridges and lakes. Pick one, find your way up by cable car or on foot, and come down however you like: carving a marked run, cutting through the forest, or stepping off a cliff and opening your wing. Nobody hurries you, nothing hurts you, and the whole mountain is open from the first minute.
 
-## How the genres fit together
+![Skiing the Long Ribbon](../images/ski.jpg)
 
-The danger of mixing this many genres is that they feel like separate games. One loop ties them together:
+## What it should feel like
 
-1. **Explore** (metroidvania, platforming): find scrap, food, secrets and new abilities.
-2. **Fight** (light souls-like): win materials and clear the way to a beacon.
-3. **Rest** (survival): eat, heal, save and craft at a campfire. Enemies come back.
-4. **Defend** (tower defence): spend what you gathered to hold a beacon through waves.
-5. **Grow** (RPG, story): a lit beacon unlocks upgrades, a story scene and the next region.
-
-What you gather in 1 and 2 pays for 4, and 4 unlocks more of 1. If an idea does not feed this loop, leave it out.
-
-## Every area picks its own camera
-
-| Kind of area | View | Why |
-|---|---|---|
-| Hub, exploring | Corner view, 45°, can turn | Shows depth and secrets behind things |
-| Platforming | From the side, movement locked to a line | Jumps are easy to judge |
-| Tower defence | High, 50° tilt | See the whole path |
-| Boss | Closer and lower | See the wind-up, feel the size |
-| Story moment | Closest, slow turn | Mood |
-
-Rules that keep this comfortable: change the angle only when entering an area, never in the middle of a jump or fight, and keep "right on the stick" meaning "right on the screen".
-
-## Lighter than a souls-like
-
-| Kept | Softened |
+| Aim | How |
 |---|---|
-| Enemies show their attack before it comes | Long, clear warnings (0.5 to 0.8 s) |
-| Stamina limits attacks and dodges | It refills fast, and any amount left allows one more action |
-| Resting brings enemies back | Bosses stay beaten |
-| Dying drops what you carry | Only scrap, never abilities or story progress |
-| | Falling costs one health, not your life |
+| A tiny model world | High camera looking down, soft blur at the top and bottom of the picture, small people |
+| Really high, really big | 2 km by 2 km to explore, about 760 m from the lake to the summit, peaks beyond the edge, clouds below you |
+| Cozy | No health, no timer, no losing. A fall costs a second, never progress |
+| Alive | Other skiers on the runs, people waiting at stations, skaters on the lake, paragliders above |
+| Calm screen | No bars or panels. One small flag points to the next goal, and hints appear once |
 
-## Questions for you
+## One trip
 
-These change the plan, so they are worth settling early:
+1. **Choose** a flag, on the map or by looking around.
+2. **Go up:** gondola, chairlift, or climb the rock yourself.
+3. **Touch the flag.** It is saved, and it becomes a place you can return to.
+4. **Come down:** skis, wing, or both in one chain of tricks.
+5. **See something new** on the way, and go there next.
 
-- **Name** of the game, and of the hero.
-- **Tone:** cosy and strange, or dark and serious?
-- **Length:** a 2 to 3 hour game is realistic for a very small team. 10+ hours usually takes years.
-- **Single-player only?** Adding online play later means rebuilding most systems, so it is a decision for now.
+## The mountain
+
+| Place | What is there |
+|---|---|
+| Crown Summit | The highest point. Only on foot. Start of the Moonlight run |
+| Highdeck | Top gondola station and the start of the game |
+| Halfway Hut | Middle station: get off here or stay on |
+| Hollow Station and Hollow Village | The valley: cabins, lamps, people |
+| Little Sister | The second peak, with its own long run |
+| Pine Shoulder | Top of the chairlift and of the Flag Run, a slalom |
+| Echo Gorge | A deep canyon with rope bridges, and rings to fly through |
+| Mirror Lake | Clear ice you can skate and ski across |
+| Raven Ledge, Windy Saddle, Owl Wood | Quiet places away from the runs |
+
+![Map of the mountain](../images/map.jpg)
+
+## Decided, and still open
+
+Your decisions: snowy mountain, view from above, tiny people, skis, a wing that opens only when needed, cable cars with stations, flags to reach, tricks and combos, very little text.
+
+My choices, easy to change: the name **Powderwing**, the place names, twelve flags, wing colours as the reward for finding flags, and **single-player**. Playing with friends online is possible, but it affects almost everything, so decide it before stage 2.
+
+A quick web search found no other game called Powderwing. That is not a legal check: do a proper trademark search before selling it.
