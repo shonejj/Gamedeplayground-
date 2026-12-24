@@ -14,7 +14,7 @@ var best_combo := 0
 var points := 0
 ## Hints the player has already followed.
 var learned := {}
-var settings := {"sound": true, "music": true, "blur": true, "wing": 0}
+var settings := {"sound": true, "music": true, "blur": false, "wing": 0}
 ## The flag chosen on the map, or "" for the nearest one not reached yet.
 var goal := ""
 

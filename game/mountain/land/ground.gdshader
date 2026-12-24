@@ -2,95 +2,192 @@ shader_type spatial;
 render_mode cull_back;
 // The ground. Heights come from a texture, so a flat grid becomes the mountain on the graphics card.
 
+#include "light.gdshaderinc"
 #include "rock.gdshaderinc"
 
 uniform sampler2D height_tex : filter_nearest, repeat_disable;
+uniform sampler2D path_tex : filter_nearest, repeat_disable; // metres across and along a run, 16 bits each
+uniform sampler2D path_way_tex : filter_nearest, repeat_disable; // direction, kind (run or free line), strength
 uniform sampler2D surface_tex : filter_linear_mipmap, repeat_disable; // normal x, normal z, sun, hollows
 uniform sampler2D cover_tex : filter_linear_mipmap_anisotropic, repeat_disable; // rock, run, ice, tree shade
-uniform sampler2D snow_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_tex : filter_linear_mipmap_anisotropic, repeat_enable; // normal, hollows, spark
+uniform sampler2D spark_tex : filter_nearest_mipmap, repeat_enable;
+uniform sampler2D tracks_tex : filter_linear_mipmap_anisotropic, repeat_enable; // normal, hollows, loose snow
+uniform sampler2D lines_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float half_size = 1024.0;
 uniform float cell = 2.0;
-uniform float near_shadows = 170.0;
+uniform float near_shadows = 380.0;
+
+uniform sampler2D trail_map : filter_linear, repeat_enable; // depth, thrown-up snow
+uniform vec4 trail_area = vec4(0.0, 0.0, 0.001, 1.0); // middle x and z, half size, metres per pixel
 
 varying vec3 world;
+varying vec2 path; // metres across, metres along
+varying vec3 way; // direction x and z, strength
+varying float kind;
 varying float sun;
+varying float shade;
 varying float glint;
+varying vec3 flat_n;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
-	ivec2 spot = ivec2(round((world.xz + half_size) / cell));
-	world.y = texelFetch(height_tex, clamp(spot, ivec2(0), textureSize(height_tex, 0) - 1), 0).r + VERTEX.y;
+	ivec2 spot = clamp(ivec2(round((world.xz + half_size) / cell)), ivec2(0), textureSize(height_tex, 0) - 1);
+	world.y = texelFetch(height_tex, spot, 0).r + VERTEX.y;
 	VERTEX.y = world.y;
 	NORMAL = vec3(0.0, 1.0, 0.0);
+	vec4 p = round(texelFetch(path_tex, spot, 0) * 255.0);
+	vec4 w = texelFetch(path_way_tex, spot, 0);
+	path = vec2((p.r * 256.0 + p.g - 32768.0) * 0.01, (p.b * 256.0 + p.a) * 0.04);
+	float a = w.r * TAU;
+	kind = round(w.g * 2.55);
+	way = vec3(sin(a), cos(a), w.b);
+}
+
+// Smoother than plain blending between points 2 m apart, which shows as creases close by.
+vec4 smooth_surface(vec2 uv) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return texture(surface_tex, uv);
+#else
+	vec2 size = vec2(textureSize(surface_tex, 0));
+	vec2 p = uv * size - 0.5;
+	vec2 f = fract(p);
+	p -= f;
+	vec2 f2 = f * f;
+	vec2 w0 = f2 - 0.5 * (f2 * f + f);
+	vec2 w1 = 1.5 * f2 * f - 2.5 * f2 + 1.0;
+	vec2 w3 = 0.5 * (f2 * f - f2);
+	// B-spline weights
+	w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	w1 = (4.0 - 6.0 * f2 + 3.0 * f2 * f) / 6.0;
+	w3 = f2 * f / 6.0;
+	vec2 w2 = 1.0 - w0 - w1 - w3;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = w2 + w3;
+	vec2 a = (p + 0.5 - 1.0 + w1 / g0) / size;
+	vec2 b = (p + 0.5 + 1.0 + w3 / g1) / size;
+	return (textureLod(surface_tex, a, 0.0) * g0.x + textureLod(surface_tex, vec2(b.x, a.y), 0.0) * g1.x) * g0.y
+			+ (textureLod(surface_tex, vec2(a.x, b.y), 0.0) * g0.x + textureLod(surface_tex, b, 0.0) * g1.x) * g1.y;
+#endif
 }
 
 void fragment() {
 	vec2 uv = (world.xz + half_size) / (2.0 * half_size);
-	vec4 surface = texture(surface_tex, uv);
 	vec4 cover = texture(cover_tex, uv);
+	float away = length(VERTEX);
+	vec4 surface = away < 260.0 ? smooth_surface(uv) : texture(surface_tex, uv);
 	vec2 tilt = surface.xy * 2.0 - 1.0;
 	vec3 n = normalize(vec3(tilt.x, sqrt(max(0.02, 1.0 - dot(tilt, tilt))), tilt.y));
-	float away = length(VERTEX);
-	float near = 1.0 - smoothstep(120.0, 420.0, away);
+	flat_n = n;
+	float close = 1.0 - smoothstep(60.0, 300.0, away);
 
-	// Snow: wind ripples off the runs, groomed lines on them.
-	vec4 ripple = texture(snow_tex, world.xz / 23.0);
-	vec4 drift = texture(snow_tex, world.zx / 97.0 + 0.3);
-	float run = smoothstep(0.3, 0.8, cover.g);
-	vec3 sn = n;
-	sn.xz += ((ripple.xy * 2.0 - 1.0) * 0.20 * near + (drift.xy * 2.0 - 1.0) * 0.24) * (1.0 - run * 0.85);
-	float groom = sin(world.x * 4.4 + world.z * 1.3) * 0.5 + 0.5;
-	vec3 snow = vec3(0.80, 0.835, 0.88) * (0.95 + 0.08 * drift.b);
-	snow *= mix(1.0, 0.955 + 0.045 * groom, run * (1.0 - smoothstep(50.0, 130.0, away)));
-	snow = mix(snow, snow * vec3(0.93, 0.955, 0.985), run * 0.8);
-
-	// Ice: deep blue-green with long pale cracks and wind-blown snow.
-	vec3 ice = snow;
-	float icy = 0.0;
-	if (cover.b > 0.05) {
-		vec4 frost = texture(rock_tex, world.xz / 150.0);
-		vec4 frost2 = texture(rock_tex, world.zx / 61.0);
-		ice = mix(vec3(0.060, 0.190, 0.250), vec3(0.250, 0.430, 0.490), smoothstep(0.35, 0.9, frost.b * 0.6 + drift.b * 0.4));
-		ice = mix(ice, vec3(0.62, 0.74, 0.80), clamp((1.0 - smoothstep(0.28, 0.42, frost.b)) * 0.8 + (1.0 - smoothstep(0.26, 0.38, frost2.b)) * 0.45, 0.0, 0.85));
-		float dusted = smoothstep(0.50, 0.66, texture(snow_tex, world.xz / 260.0).b + 0.18 * (ripple.b - 0.5));
-		icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.9);
+	// --- Snow ---
+	float on_run = step(0.5, kind) * step(kind, 1.5) * way.z;
+	float on_line = step(1.5, kind) * way.z;
+	vec4 fine = texture(snow_tex, world.xz / 12.0);
+	vec4 wide = texture(snow_tex, world.zx / 61.0 + 0.37);
+	vec4 broad = texture(snow_tex, world.xz / 290.0 + 0.11);
+	float wild = 1.0 - on_run * 0.90;
+	vec2 bump = (fine.xy * 2.0 - 1.0) * 0.95 * wild * mix(0.35, 1.0, close);
+	bump += (wide.yx * 2.0 - 1.0) * 0.95 * wild + (broad.xy * 2.0 - 1.0) * 0.70 * (1.0 - on_run * 0.5);
+	float dent = mix(0.5, fine.b, wild) * 0.45 + wide.b * 0.35 + broad.b * 0.20;
+	float loose = 0.0;
+	if (way.z > 0.02) {
+		vec4 t = on_run > 0.0 ? texture(tracks_tex, vec2(path.x / 39.0 + 0.5, path.y / 80.0))
+				: texture(lines_tex, vec2(path.x / 18.0 + 0.5, path.y / 80.0));
+		vec2 slope = t.xy * 2.0 - 1.0;
+		vec2 along = normalize(way.xy + 1e-4);
+		vec2 across = vec2(-along.y, along.x);
+		bump += (across * slope.x + along * slope.y) * way.z * 1.15;
+		dent = mix(dent, t.b, 0.6 * way.z);
+		loose = t.a * way.z;
 	}
 
-	vec3 color = mix(snow, ice, icy);
+	// Fresh marks, pressed in by everyone skiing or walking close by.
+	vec2 off = abs(world.xz - trail_area.xy);
+	float covered = 1.0 - smoothstep(trail_area.z * 0.86, trail_area.z * 0.98, max(off.x, off.y));
+	float pressed = 0.0;
+	if (covered > 0.0) {
+		vec2 tuv = world.xz / (2.0 * trail_area.z);
+		vec2 px = 1.0 / vec2(textureSize(trail_map, 0));
+		vec4 here = textureLod(trail_map, tuv, 0.0);
+		float e = here.g - here.r;
+		vec4 rx = textureLod(trail_map, tuv + vec2(px.x, 0.0), 0.0);
+		vec4 rz = textureLod(trail_map, tuv + vec2(0.0, px.y), 0.0);
+		vec4 lx = textureLod(trail_map, tuv - vec2(px.x, 0.0), 0.0);
+		vec4 lz = textureLod(trail_map, tuv - vec2(0.0, px.y), 0.0);
+		vec2 grade = vec2((rx.g - rx.r) - (lx.g - lx.r), (rz.g - rz.r) - (lz.g - lz.r)) * 0.42 / (2.0 * trail_area.w);
+		pressed = clamp(here.r * 3.0, 0.0, 1.0) * covered;
+		bump = mix(bump, bump * 0.25, pressed) - grade * covered;
+		dent = mix(dent, clamp(0.5 + e * 0.9, 0.0, 1.0), clamp(here.r + here.g, 0.0, 1.0) * covered);
+		loose = max(loose, here.g * covered);
+	}
+	vec3 sn = normalize(n + vec3(bump.x, 0.0, bump.y));
+	vec3 snow = SNOW * (0.86 + 0.20 * dent);
+	snow *= mix(vec3(1.0), vec3(0.965, 0.98, 1.0), on_run * (1.0 - loose));
+
+	// --- Ice: deep blue-green with pale cracks and wind-blown snow ---
+	vec3 color = snow;
+	float icy = 0.0;
+	if (cover.b > 0.05) {
+		vec2 q = world.xz + (broad.xy - 0.5) * 30.0;
+		vec4 frost = texture(rock_tex, q / 170.0);
+		vec4 frost2 = texture(rock_tex, q.yx / 47.0);
+		float deep = smoothstep(0.34, 0.64, texture(snow_tex, world.xz / 560.0 + 0.2).b * 0.8 + broad.b * 0.2);
+		vec3 ice = mix(vec3(0.020, 0.105, 0.170), vec3(0.150, 0.385, 0.450), deep);
+		ice += vec3(0.16, 0.21, 0.22) * smoothstep(0.2, 0.7, frost2.b) * (0.3 + 0.7 * deep);
+		float lines = (1.0 - smoothstep(0.10, 0.20, frost.b)) + (1.0 - smoothstep(0.08, 0.17, frost2.b)) * 0.4;
+		ice = mix(ice, vec3(0.74, 0.85, 0.89), clamp(lines, 0.0, 0.85));
+		float patches = texture(snow_tex, world.zx / 640.0 + 0.6).b * 0.62 + texture(snow_tex, world.xz / 150.0).b * 0.38;
+		float dusted = smoothstep(0.53, 0.60, patches + 0.10 * (fine.b - 0.5) + 0.22 * (1.0 - smoothstep(0.5, 0.95, cover.b)));
+		icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.96);
+		color = mix(snow * vec3(0.97, 0.99, 1.0), ice, icy);
+	}
 	n = normalize(mix(sn, vec3(0.0, 1.0, 0.0), icy));
+
+	// --- Rock ---
 	float bared = 0.0;
 	if (cover.r > 0.02) {
 		vec3 rn = n;
 		float white;
 		vec3 rock = rock_color(world, rn, (0.5 - cover.r) * 0.9, white);
-		float bare = smoothstep(0.12, 0.45, cover.r) * (1.0 - white);
-		color = mix(color, rock, bare);
+		bared = smoothstep(0.12, 0.45, cover.r) * (1.0 - white);
+		color = mix(color, rock, bared);
 		n = normalize(mix(n, rn, smoothstep(0.05, 0.4, cover.r)));
-		icy *= 1.0 - bare;
-		bared = bare;
+		icy *= 1.0 - bared;
 	}
 	ALBEDO = color;
-	ROUGHNESS = mix(0.85, 0.42, icy);
-	SPECULAR = mix(0.25, 0.4, icy);
+	ROUGHNESS = mix(mix(0.72, 0.88, bared), 0.12, icy);
+	SPECULAR = mix(0.35, 0.5, icy);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// Shade from far trees is painted in; near trees cast real shadows.
 	float painted = smoothstep(near_shadows * 0.72, near_shadows * 0.95, away);
-	sun = surface.b * (1.0 - cover.a * 0.62 * painted);
-	EMISSION = color * vec3(0.16, 0.21, 0.30) * (1.0 - surface.b); // light thrown back from sunny snow
-	AO = 0.35 + 0.65 * surface.a;
-	AO_LIGHT_AFFECT = 0.12;
+	sun = surface.b * (1.0 - cover.a * 0.72 * painted);
+	shade = (0.42 + 0.58 * surface.a) * mix(1.0, 0.72 + 0.5 * dent, 0.8);
+	AO = min(shade, 1.0);
+	AO_LIGHT_AFFECT = 0.0;
+	EMISSION = color * vec3(0.10, 0.12, 0.15) * (1.0 - surface.b) * (1.0 - bared); // thrown back from sunny snow
 	glint = 0.0;
-	if (away < 110.0) {
-		glint = texture(snow_tex, world.xz / 5.5).a * (1.0 - smoothstep(40.0, 110.0, away)) * (1.0 - icy) * (1.0 - bared);
+	if (away < 150.0) {
+		// Every grain faces its own way, and flashes when that happens to be between you and the sun.
+		float a = textureLod(spark_tex, world.xz / 34.0, 0.0).a;
+		float b = textureLod(spark_tex, world.zx / 34.0 + 0.4, 0.0).a;
+		float flash = fract(a * 7.0 + b * 13.0 + dot(normalize(CAMERA_POSITION_WORLD - world), vec3(9.0, 5.0, 7.0)));
+		glint = step(0.985, b) * smoothstep(0.80, 1.0, flash) * (1.0 - smoothstep(50.0, 150.0, away));
+		glint *= (1.0 - icy) * (1.0 - bared) * (1.0 - pressed * 0.6);
 	}
 }
 
 void light() {
 	float facing = dot(NORMAL, LIGHT);
-	float wrap = clamp((facing + 0.10) / 1.10, 0.0, 1.0);
-	vec3 lit = LIGHT_COLOR * ATTENUATION * sun;
-	DIFFUSE_LIGHT += wrap * lit / PI;
+	// Light enters snow and comes out nearby, so shade begins softly and a little bluer.
+	vec3 wrap = clamp((vec3(facing) + vec3(0.06, 0.09, 0.14)) / vec3(1.06, 1.09, 1.14), 0.0, 1.0);
+	vec3 lit = LIGHT_COLOR * ATTENUATION * sun / PI;
+	DIFFUSE_LIGHT += sunlight(ALBEDO, wrap * lit, shade);
 	vec3 h = normalize(VIEW + LIGHT);
-	SPECULAR_LIGHT += lit * pow(max(dot(NORMAL, h), 0.0), mix(220.0, 14.0, ROUGHNESS)) * mix(0.16, 0.01, ROUGHNESS) * step(0.0, facing);
-	SPECULAR_LIGHT += lit * glint * 0.22 * wrap;
+	float shine = 2.0 / max(ROUGHNESS * ROUGHNESS * ROUGHNESS * ROUGHNESS, 0.0002) - 2.0;
+	float fresnel = 0.03 + 0.97 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
+	SPECULAR_LIGHT += lit * step(0.0, facing) * clamp(facing, 0.0, 1.0) * fresnel * (shine + 8.0) * 0.125
+			* pow(max(dot(NORMAL, h), 0.0), max(shine, 1.0));
+	SPECULAR_LIGHT += lit * glint * 2.2 * clamp(facing + 0.2, 0.0, 1.0);
 }

@@ -1,5 +1,5 @@
 class_name Kit
-## The models from kit.glb and the materials they share.
+## The models from kit.glb and rocks.glb and the materials they share.
 
 const WORLD := "res://mountain/world/"
 
@@ -9,10 +9,11 @@ static var _materials := {}
 
 static func mesh(id: String) -> Mesh:
 	if _meshes.is_empty():
-		var scene := (load(WORLD + "kit.glb") as PackedScene).instantiate()
-		for node in scene.find_children("*", "MeshInstance3D", true, false):
-			_meshes[String(node.name)] = (node as MeshInstance3D).mesh
-		scene.free()
+		for file: String in ["kit.glb", "rocks.glb"]:
+			var scene := (load(WORLD + file) as PackedScene).instantiate()
+			for node in scene.find_children("*", "MeshInstance3D", true, false):
+				_meshes[String(node.name)] = (node as MeshInstance3D).mesh
+			scene.free()
 	return _meshes[id]
 
 

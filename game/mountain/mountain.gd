@@ -7,6 +7,7 @@ const START_FLAG := "highdeck"
 var lifts: Array[Lift] = []
 
 @onready var land: Land = $Land
+@onready var forest: Forest = $Forest
 @onready var rider: Rider = $Rider
 @onready var body: RiderBody = $Body
 @onready var camera: RiderCamera = $Camera
@@ -83,6 +84,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	Kit.set_focus(rider.visible_position + Vector3.UP * 1.4)
+	forest.set_focus(rider.visible_position + Vector3.UP * 1.4)
 	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
 	_marker.visible = rider.is_physics_processing()
 

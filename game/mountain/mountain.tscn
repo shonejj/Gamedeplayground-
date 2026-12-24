@@ -22,6 +22,8 @@
 [ext_resource type="Script" path="res://mountain/core/quality.gd" id="21"]
 [ext_resource type="AudioStream" path="res://assets/music/snow.ogg" id="20"]
 
+[ext_resource type="Script" path="res://mountain/land/forest.gd" id="22"]
+
 [sub_resource type="ShaderMaterial" id="soft"]
 shader = ExtResource("18")
 
@@ -33,6 +35,10 @@ script = ExtResource("2")
 
 [node name="Scenery" type="Node3D" parent="." node_paths=PackedStringArray("land")]
 script = ExtResource("3")
+land = NodePath("../Land")
+
+[node name="Forest" type="Node3D" parent="." node_paths=PackedStringArray("land")]
+script = ExtResource("22")
 land = NodePath("../Land")
 
 [node name="Weather" type="Node3D" parent="."]

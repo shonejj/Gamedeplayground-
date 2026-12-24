@@ -19,59 +19,6 @@ SKIN = "#e8b48e"
 kit = {}
 
 
-def tree(seed, tiers=6, sides=9, height=7.4):
-    rng = np.random.default_rng(seed)
-    m = Model().tube((0, -0.6, 0), (0, height * 0.3, 0), 0.22, "#4b3a33", 0.16, 5, False)
-    for k in range(tiers):
-        t = k / (tiers - 1)
-        low, wide = 0.75 + t * (height - 2.0), (2.15 * (1 - t) ** 0.85 + 0.42) * rng.uniform(0.92, 1.08)
-        tall = 1.95 - 0.5 * t
-        spin = rng.uniform(0, 6.28)
-        v, c = [(0, low + tall, 0)], ["#6f8484" if k < tiers - 1 else SNOW]
-        for i in range(sides * 2):
-            a = spin + i * np.pi / sides
-            tip = i % 2 == 0
-            r = wide * (rng.uniform(0.88, 1.12) if tip else 0.62)
-            v.append((r * np.cos(a), low - (0.32 if tip else -0.12) + rng.uniform(-0.08, 0.08), r * np.sin(a)))
-            c.append(SNOW if tip and rng.random() < 0.8 else "#4a625e" if tip else "#22383a")
-        # A middle ring carries the snow load.
-        base = len(v)
-        for i in range(sides * 2):
-            a = spin + i * np.pi / sides
-            r = wide * (0.56 if i % 2 == 0 else 0.42)
-            v.append((r * np.cos(a), low + tall * 0.40 + (0.1 if i % 2 == 0 else -0.04), r * np.sin(a)))
-            c.append("#e6eef6" if i % 2 == 0 else "#334c4c")
-        n = sides * 2
-        f = [(0, base + (i + 1) % n, base + i) for i in range(n)]
-        f += [(base + i, base + (i + 1) % n, 1 + (i + 1) % n, 1 + i) for i in range(n)]
-        m.add(v, f, c, True)
-        m.add([(0, low + tall * 0.3, 0)] + v[1 : n + 1], [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], ["#142425"] * (n + 1))
-    return m
-
-
-for i in range(3):
-    kit[f"tree_{i}"] = tree(i + 1, 6 if i != 1 else 7, 8 + i % 2, (7.4, 8.4, 6.4)[i])
-far = Model()
-for low, tall, wide in ((0.4, 3.4, 2.3), (2.6, 3.1, 1.65), (4.7, 2.9, 1.0)):
-    a = np.arange(5) * 2 * np.pi / 5 + low
-    far.add([(0, low + tall, 0)] + [(wide * np.cos(q), low, wide * np.sin(q)) for q in a],
-            [(0, 1 + (i + 1) % 5, 1 + i) for i in range(5)], ["#93a5a8"] + ["#b4c2c6", "#2f4847", "#7f9496", "#2c4443", "#c3cfd3"], True)
-kit["tree_far"] = far
-
-for i in range(3):
-    rng = np.random.default_rng(40 + i)
-    m = Model().ball((0, 0, 0), (1.0, 0.85, 0.9), "#6e7079", 6, 9)
-    v = np.array(m.verts)
-    for _ in range(7):  # chop flat faces off a ball
-        d = rng.normal(size=3)
-        d /= np.linalg.norm(d)
-        over = v @ d - rng.uniform(0.45, 0.75)
-        v -= np.outer(np.clip(over, 0, None), d)
-    m.verts = [tuple(q) for q in v]
-    m.smooth = [False] * len(m.smooth)
-    kit[f"rock_{i}"] = m
-
-
 def cabin():
     """Hangs from the cable at its origin."""
     m = Model()

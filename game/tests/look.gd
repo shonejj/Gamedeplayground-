@@ -1,0 +1,67 @@
+extends Node
+## Takes still pictures from fixed places, without playing, to judge how the mountain looks:
+##   tests/look.tscn -- <folder> [view...]
+
+## name: x, z and height above the ground of the camera, then of the point it looks at.
+const VIEWS := {
+	"ridge": [30, -470, 60, -120, -210, 0],
+	"cliffs": [-90, -420, 40, 90, -250, -10],
+	"gorge": [262, -400, 70, 225, -240, 20],
+	"run": [-205, -262, 24, -300, -160, 0],
+	"lake": [-380, 300, 95, -560, 480, 0],
+	"base": [-95, 668, 26, -170, 612, 2],
+	"deck": [36, -290, 22, 0, -335, 3],
+	"woods": [-690, 30, 45, -800, 170, 0],
+	"far": [-150, -700, 60, 200, 600, 0],
+	"village": [10, 880, 45, -70, 790, 0],
+}
+
+var _game: Mountain
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	Journey.save_path = "user://look.json"
+	DirAccess.remove_absolute(Journey.save_path)
+	_game = (load("res://mountain/mountain.tscn") as PackedScene).instantiate()
+	add_child(_game)
+	_game.get_node("Quality").set_process(false)
+	_game.get_node("Quality").blur.visible = false
+	_game.camera.set_process(false)
+	_game.menu.visible = false
+	_game.get_node("MapLayer").visible = false
+	RenderingServer.render_loop_enabled = false
+	for i in 4:
+		await get_tree().process_frame
+	var names := args.slice(1)
+	if names.is_empty():
+		names = PackedStringArray(VIEWS.keys())
+	for id in names:
+		var view: Array = VIEWS[id]
+		_game.camera.position = _spot(view[0], view[1], view[2])
+		_game.camera.look_at(_spot(view[3], view[4], view[5]))
+		_game.camera.fov = 58.0
+		_game.land.refresh(_game.camera.position)
+		RenderingServer.render_loop_enabled = true
+		var since := Time.get_ticks_msec()
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		var each := (Time.get_ticks_msec() - since) / 5
+		get_viewport().get_texture().get_image().save_png(args[0].path_join(id + ".png"))
+		RenderingServer.render_loop_enabled = false
+		print(
+			(
+				"%s: %d draws, %dk triangles, %d ms"
+				% [
+					id,
+					Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+					Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+					each,
+				]
+			)
+		)
+	get_tree().quit()
+
+
+func _spot(x: float, z: float, above: float) -> Vector3:
+	return Vector3(x, _game.land.height_at(x, z) + above, z)

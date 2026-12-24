@@ -7,8 +7,8 @@ const HALF := 1024.0
 const CELL := 2.0
 const COUNT := 1025
 const FAR_HALF := 6144.0
-const FAR_CELL := 24.0
-const FAR_COUNT := 513
+const FAR_CELL := 12.0
+const FAR_COUNT := 1025
 const CHUNK := 128.0
 const DETAIL: Array[int] = [64, 32, 16, 8]  # squares along a chunk side, near to far
 const DETAIL_RANGE: Array[float] = [210.0, 420.0, 800.0]
@@ -18,9 +18,11 @@ static var places: Dictionary
 
 ## Floors that are not ground: station decks and bridges.
 var decks: Array[Deck] = []
+var ground: ShaderMaterial
 ## Round things to bump into: Vector4(x, z, radius, top) by 8 m square.
 var _solids := {}
-var _heights: PackedFloat32Array
+var _heights: PackedFloat32Array  # including the tops of rocks
+var _ground: PackedFloat32Array
 var _cover: Image
 var _chunks: Array[MeshInstance3D] = []
 var _meshes: Array[ArrayMesh] = []
@@ -73,7 +75,13 @@ static func vec(a: Array) -> Vector3:
 
 func _enter_tree() -> void:
 	load_places()
-	_heights = read_floats("height.bin", COUNT * COUNT)
+	_ground = read_floats("height.bin", COUNT * COUNT)
+	# Rocks stick out of the ground. Feet and skis go over their tops.
+	_heights = _ground.duplicate()
+	var rocks := read_floats("stand.bin", COUNT * COUNT)
+	for i in rocks.size():
+		if rocks[i] > 0.0:
+			_heights[i] += rocks[i]
 	_cover = (load(WORLD + "cover.png") as Texture2D).get_image()
 	if _cover.is_compressed():
 		_cover.decompress()
@@ -84,12 +92,17 @@ func _ready() -> void:
 	var rock: Texture2D = load(WORLD + "rock.png")
 	for squares in DETAIL:
 		_meshes.append(_grid(squares, CHUNK, 14.0))
-	var ground := ShaderMaterial.new()
+	ground = ShaderMaterial.new()
 	ground.shader = preload("res://mountain/land/ground.gdshader")
-	ground.set_shader_parameter("height_tex", _height_texture(_heights, COUNT))
+	ground.set_shader_parameter("height_tex", _height_texture(_ground, COUNT))
 	ground.set_shader_parameter("surface_tex", surface)
 	ground.set_shader_parameter("cover_tex", load(WORLD + "cover.png"))
+	ground.set_shader_parameter("path_tex", load(WORLD + "path.png"))
+	ground.set_shader_parameter("path_way_tex", load(WORLD + "path_way.png"))
 	ground.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
+	ground.set_shader_parameter("spark_tex", load(WORLD + "snow.png"))
+	ground.set_shader_parameter("tracks_tex", load(WORLD + "tracks.png"))
+	ground.set_shader_parameter("lines_tex", load(WORLD + "lines.png"))
 	ground.set_shader_parameter("rock_tex", rock)
 	var side := int(2.0 * HALF / CHUNK)
 	for row in side:
@@ -224,7 +237,7 @@ func _span(middle: Vector3) -> Vector2:
 	var r0 := int((middle.z - CHUNK / 2.0 + HALF) / CELL)
 	for row in range(r0, r0 + 65, 4):
 		for col in range(c0, c0 + 65, 4):
-			var h := _heights[row * COUNT + col]
+			var h := _ground[row * COUNT + col]
 			low = minf(low, h)
 			high = maxf(high, h)
 	return Vector2(low - 8.0, high + 8.0)
@@ -278,8 +291,9 @@ func _add_far(rock: Texture2D) -> void:
 	material.set_shader_parameter("height_tex", _height_texture(heights, FAR_COUNT))
 	material.set_shader_parameter("far_tex", load(WORLD + "far.png"))
 	material.set_shader_parameter("rock_tex", rock)
+	material.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
 	var size := 1536.0
-	var grid := _grid(32, size, 0.0)
+	var grid := _grid(64, size, 0.0)
 	for row in 8:
 		for col in 8:
 			var piece := MeshInstance3D.new()

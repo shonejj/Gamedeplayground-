@@ -3,7 +3,7 @@ extends Node3D
 ## Plants the forests and puts up everything that stands still.
 
 const TILE := 128.0
-const TREE_NEAR := 230.0
+const CLIFF_NEAR := 230.0
 const RED := Color("d9573f")
 const BLUE := Color("3b6fd1")
 
@@ -11,8 +11,8 @@ const BLUE := Color("3b6fd1")
 
 
 func _ready() -> void:
-	_plant("trees.bin", ["tree_0", "tree_1", "tree_2"], "trees")
-	_plant("rocks.bin", ["rock_0", "rock_1", "rock_2"], "boulder")
+	_drop_rocks()
+	_set_cliffs()
 	_add_houses()
 	_add_stations()
 	_add_bridges()
@@ -20,35 +20,37 @@ func _ready() -> void:
 	_add_details()
 
 
-func _plant(file: String, models: Array, kind: String) -> void:
-	var rows := Land.read_rows(file)
+func _drop_rocks() -> void:
+	var rows := Land.read_rows("rocks.bin")
 	var tiles := {}
 	for i in range(0, rows.size(), 6):
 		var at := Vector3(rows[i], rows[i + 1], rows[i + 2])
 		var size := rows[i + 3]
-		var spot := Transform3D(Basis(Vector3.UP, rows[i + 4]).scaled(Vector3.ONE * size), at)
 		var key := Vector3i(floori(at.x / TILE), floori(at.z / TILE), int(rows[i + 5]))
 		if key not in tiles:
 			tiles[key] = [] as Array[Transform3D]
-		tiles[key].append(spot)
-		if kind == "trees":
-			land.add_solid(at, 0.55 * size, at.y + 6.5 * size)
-		else:
-			land.add_solid(at, 0.75 * size, at.y + 0.7 * size)
-	var woods := {}
+		tiles[key].append(_spot(at, rows[i + 4], size))
+		land.add_solid(at, 0.75 * size, at.y + 0.7 * size)
 	for key: Vector3i in tiles:
-		var spots: Array[Transform3D] = tiles[key]
-		var near := Kit.many(self, models[key.z], spots, kind)
-		near.visibility_range_end = TREE_NEAR if kind == "trees" else 700.0
-		var tile := Vector2i(key.x, key.y)
-		if tile not in woods:
-			woods[tile] = [] as Array[Transform3D]
-		woods[tile].append_array(spots)
-	if kind == "trees":
-		for tile: Vector2i in woods:
-			var far := Kit.many(self, "tree_far", woods[tile], kind)
-			far.visibility_range_begin = TREE_NEAR
-			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Kit.many(self, "rock_%d" % key.z, tiles[key], "boulder").visibility_range_end = 700.0
+
+
+## Walls of broken stone on every slope too steep for snow.
+func _set_cliffs() -> void:
+	var rows := Land.read_rows("cliffs.bin")
+	var tiles := {}
+	for i in range(0, rows.size(), 7):
+		var at := Vector3(rows[i], rows[i + 1], rows[i + 2])
+		var turn := Basis(Vector3.UP, rows[i + 4]) * Basis(Vector3.RIGHT, -rows[i + 5])
+		var key := Vector3i(floori(at.x / TILE), floori(at.z / TILE), int(rows[i + 6]))
+		if key not in tiles:
+			tiles[key] = [] as Array[Transform3D]
+		tiles[key].append(Transform3D(turn.scaled(Vector3.ONE * rows[i + 3]), at))
+	for key: Vector3i in tiles:
+		Kit.many(self, "cliff_%d" % key.z, tiles[key], "boulder").visibility_range_end = CLIFF_NEAR
+		var far := Kit.many(self, "cliff_far_%d" % key.z, tiles[key], "boulder")
+		far.visibility_range_begin = CLIFF_NEAR
+		far.visibility_range_end = 1500.0
 
 
 func _spot(at: Vector3, turn := 0.0, size := 1.0) -> Transform3D:

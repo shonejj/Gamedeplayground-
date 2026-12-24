@@ -1,74 +1,142 @@
 class_name Weather
 extends Node3D
-## Sun, sky, haze, drifting clouds and falling snow.
+## Sun, sky, haze, drifting clouds, mist in the gorge and falling snow.
+##
+## Each renderer gets its own mix. Computers use Godot's full renderer, with light you can see
+## in the air. Phones use its mobile renderer. Browsers only have the simple one: see
+## light.gdshaderinc.
 
-const CLOUDS := 46
-const SUN := 0.54
+const CLOUDS := 64
+const PUFF := preload("res://mountain/world/cloud.png")
+const SHADOWS := {"forward_plus": 420.0, "mobile": 260.0, "gl_compatibility": 190.0}
+const SUN := 1.12
+const AIR := Color(0.70, 0.815, 1.0)  # colour of the light from the sky
+const AIR_ENERGY := 0.40
+const HAZE := Color(0.72, 0.815, 0.925)
 
-var _sun: DirectionalLight3D
+var environment := Environment.new()
+var renderer := RenderingServer.get_current_rendering_method()
+
+var _sun := DirectionalLight3D.new()
 var _clouds: MultiMesh
 var _homes: Array[Vector4] = []
 var _snow: GPUParticles3D
+var _mist: Array[FogVolume] = []
 var _time := 0.0
 
 
 func _ready() -> void:
-	var to_sun := Land.vec(Land.places.to_sun)
-	_sun = DirectionalLight3D.new()
-	var sun := _sun
-	sun.look_at_from_position(to_sun, Vector3.ZERO)
-	sun.light_color = Color(1.0, 0.935, 0.84)
-	sun.light_energy = SUN
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 180.0
-	sun.directional_shadow_split_1 = 0.45
-	sun.shadow_bias = 0.12
-	sun.shadow_normal_bias = 2.2
-	add_child(sun)
-
-	var paint := ProceduralSkyMaterial.new()
-	paint.sky_top_color = Color(0.30, 0.52, 0.80)
-	paint.sky_horizon_color = Color(0.72, 0.83, 0.94)
-	paint.ground_bottom_color = Color(0.70, 0.80, 0.90)
-	paint.ground_horizon_color = Color(0.80, 0.88, 0.95)
-	paint.sun_angle_max = 12.0
-	var sky := Sky.new()
-	sky.sky_material = paint
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.75, 0.95)
-	env.ambient_light_energy = 0.38
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.66, 0.78, 0.92)
-	env.fog_density = 0.00024
-	env.fog_sun_scatter = 0.12
-	env.fog_sky_affect = 0.4
-	var world := WorldEnvironment.new()
-	world.environment = env
-	add_child(world)
+	_add_sun()
+	_add_air()
 	_add_clouds()
 	_add_snow()
+	if renderer == "forward_plus":
+		_add_mist()
+
+
+func _add_sun() -> void:
+	_sun.look_at_from_position(Land.vec(Land.places.to_sun), Vector3.ZERO)
+	_sun.light_color = Color(1.0, 0.948, 0.865)
+	_sun.light_energy = SUN
+	_sun.light_angular_distance = 0.6 if renderer == "forward_plus" else 0.0
+	_sun.directional_shadow_mode = (
+		DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		if renderer == "gl_compatibility"
+		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	)
+	var reach: float = SHADOWS[renderer]
+	_sun.directional_shadow_max_distance = reach
+	_sun.directional_shadow_split_1 = 0.42 if renderer == "gl_compatibility" else 0.13
+	_sun.directional_shadow_split_2 = 0.28
+	_sun.directional_shadow_split_3 = 0.55
+	_sun.directional_shadow_fade_start = 0.72
+	_sun.directional_shadow_blend_splits = renderer != "gl_compatibility"
+	_sun.shadow_bias = 0.06
+	_sun.shadow_normal_bias = 1.6
+	_sun.shadow_blur = 1.2
+	_sun.light_volumetric_fog_energy = 1.0
+	add_child(_sun)
+	set_shadows(true)
+
+
+func _add_air() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://mountain/land/sky.gdshader")
+	paint.set_shader_parameter("puff", PUFF)
+	var sky := Sky.new()
+	sky.sky_material = paint
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY  # drawn once: the light does not change
+	var air := environment
+	air.background_mode = Environment.BG_SKY
+	air.sky = sky
+	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.ambient_light_color = AIR
+	air.ambient_light_energy = AIR_ENERGY
+	air.ambient_light_sky_contribution = 0.0
+	var light := AIR.srgb_to_linear() * AIR_ENERGY
+	RenderingServer.global_shader_parameter_set("air_light", Vector3(light.r, light.g, light.b))
+	# Haze: thin up high, thick in the valleys, brighter towards the sun.
+	air.fog_enabled = true
+	air.fog_light_color = HAZE
+	air.fog_density = 0.00016
+	air.fog_sun_scatter = 0.10
+	air.fog_sky_affect = 0.15
+	air.fog_height = 170.0
+	air.fog_height_density = 0.0007
+	air.adjustment_enabled = renderer != "gl_compatibility"
+	air.adjustment_contrast = 1.05
+	air.adjustment_saturation = 1.06
+	if renderer == "gl_compatibility":
+		air.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	else:
+		air.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		air.tonemap_exposure = 0.98
+		air.tonemap_white = 2.0
+		air.glow_enabled = true
+		air.glow_intensity = 0.35
+		air.glow_bloom = 0.02
+		air.glow_hdr_threshold = 1.15
+		air.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	if renderer == "forward_plus":
+		air.ssao_enabled = true
+		air.ssao_radius = 2.6
+		air.ssao_intensity = 2.4
+		air.ssao_power = 1.4
+		air.ssao_detail = 0.6
+		air.volumetric_fog_enabled = true
+		air.volumetric_fog_density = 0.00035
+		air.volumetric_fog_albedo = Color(0.93, 0.96, 1.0)
+		air.volumetric_fog_emission = Color(0.55, 0.68, 0.86)
+		air.volumetric_fog_emission_energy = 0.0
+		air.volumetric_fog_anisotropy = 0.55
+		air.volumetric_fog_length = 520.0
+		air.volumetric_fog_detail_spread = 1.6
+		air.volumetric_fog_ambient_inject = 1.0
+		air.volumetric_fog_sky_affect = 0.0
+	var world := WorldEnvironment.new()
+	world.environment = air
+	add_child(world)
 
 
 func set_shadows(on: bool) -> void:
 	_sun.shadow_enabled = on
-	# A light with shadows is added in a second pass, after the picture is already stored in screen
-	# colours, and comes out much brighter. Make up for it when there are none.
-	_sun.light_energy = SUN if on else SUN * 2.6
+	RenderingServer.global_shader_parameter_set("two_passes", 1.0 if on else 0.0)
+
+
+## Light you can see in the air, and shade in small corners. Costs the most of all effects.
+func set_rich(on: bool) -> void:
+	environment.ssao_enabled = on and renderer == "forward_plus"
+	environment.volumetric_fog_enabled = on and renderer == "forward_plus"
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	for i in _homes.size():
 		var home := _homes[i]
-		var x := wrapf(home.x + _time * (1.5 + home.w * 0.02), -1900.0, 1900.0)
-		var fade := clampf((1900.0 - absf(x)) / 300.0, 0.0, 1.0)
-		var size := Vector3(home.w, home.w * 0.5, home.w)
+		var x := wrapf(home.x + _time * (1.5 + home.w * 0.02), -2600.0, 2600.0)
+		var fade := clampf((2600.0 - absf(x)) / 500.0, 0.0, 1.0)
+		var size := Vector3(home.w, home.w * 0.55, home.w)
 		_clouds.set_instance_transform(
 			i, Transform3D(Basis.from_scale(size), Vector3(x, home.y, home.z))
 		)
@@ -85,7 +153,7 @@ func _add_clouds() -> void:
 	quad.size = Vector2(2, 2)
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://mountain/land/cloud.gdshader")
-	material.set_shader_parameter("puff", load("res://mountain/world/cloud.png"))
+	material.set_shader_parameter("puff", PUFF)
 	_clouds = MultiMesh.new()
 	_clouds.transform_format = MultiMesh.TRANSFORM_3D
 	_clouds.use_colors = true
@@ -94,20 +162,54 @@ func _add_clouds() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 4
 	for i in CLOUDS:
-		# Some fill the gorge and valley, others hang around the peaks.
-		var deep := i % 3 == 0
+		# Some fill the valley, others hang around the peaks close by and far away.
 		var spot := Vector4(
-			random.randf_range(-1900, 1900), 0.0, random.randf_range(-1500, 1500), 0.0
+			random.randf_range(-2600, 2600), 0.0, random.randf_range(-2300, 2600), 0.0
 		)
-		spot.y = random.randf_range(190, 300) if deep else random.randf_range(380, 760)
-		spot.w = random.randf_range(60, 130) if deep else random.randf_range(90, 230)
+		match i % 4:
+			0:
+				spot.y = random.randf_range(170, 260)
+				spot.w = random.randf_range(70, 150)
+				spot.z = random.randf_range(500, 2600)
+			1, 2:
+				spot.y = random.randf_range(380, 700)
+				spot.w = random.randf_range(90, 220)
+			3:
+				spot.y = random.randf_range(700, 1200)
+				spot.w = random.randf_range(200, 420)
+				spot.z = [-1, 1][random.randi() % 2] * random.randf_range(1500, 3200)
 		_homes.append(spot)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _clouds
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-2200, 0, -1800), Vector3(4400, 1200, 3600))
+	node.custom_aabb = AABB(Vector3(-3200, 0, -3400), Vector3(6400, 1800, 6800))
 	add_child(node)
+
+
+## Banks of mist lying in the gorge. The sun shines through them.
+func _add_mist() -> void:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	noise.frequency = 0.022
+	noise.fractal_octaves = 4
+	var pattern := NoiseTexture3D.new()
+	pattern.width = 64
+	pattern.height = 32
+	pattern.depth = 64
+	pattern.seamless = true
+	pattern.noise = noise
+	for spot: Array in Land.places.mist:
+		var bank := FogVolume.new()
+		bank.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		bank.size = Vector3(spot[3], spot[4], spot[3])
+		bank.position = Land.vec(spot)
+		var look := ShaderMaterial.new()
+		look.shader = preload("res://mountain/land/mist.gdshader")
+		look.set_shader_parameter("pattern", pattern)
+		bank.material = look
+		add_child(bank)
+		_mist.append(bank)
 
 
 func _add_snow() -> void:
@@ -122,16 +224,20 @@ func _add_snow() -> void:
 	move.turbulence_enabled = true
 	move.turbulence_noise_strength = 0.6
 	move.turbulence_noise_scale = 3.0
-	move.scale_min = 0.5
-	move.scale_max = 1.3
+	move.scale_min = 0.4
+	move.scale_max = 1.2
 	var flake := QuadMesh.new()
-	flake.size = Vector2(0.17, 0.17)
+	flake.size = Vector2(0.10, 0.10)
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.albedo_color = Color(1, 1, 1, 0.8)
+	look.albedo_color = Color(1, 1, 1, 0.75)
 	look.albedo_texture = load("res://mountain/world/flake.png")
+	# Flakes right in front of the camera would be big white discs.
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = 4.0
+	look.distance_fade_max_distance = 14.0
 	flake.material = look
 	_snow = GPUParticles3D.new()
 	_snow.amount = 420

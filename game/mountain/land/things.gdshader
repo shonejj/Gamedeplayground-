@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 // Everything that is not ground: trees, houses, people. Colours are stored in the models.
 
+#include "light.gdshaderinc"
+
 uniform vec3 tint : source_color = vec3(0.85, 0.34, 0.25); // for the parts of a model that may change colour
 uniform float sway = 0.0; // trees and cloth
 uniform float glow = 0.0; // how brightly warm windows shine
@@ -46,5 +48,5 @@ void fragment() {
 
 void light() {
 	float facing = dot(NORMAL, LIGHT);
-	DIFFUSE_LIGHT += clamp((facing + 0.25) / 1.25, 0.0, 1.0) * (self_shadow ? ATTENUATION : 1.0) * LIGHT_COLOR * sun / PI;
+	DIFFUSE_LIGHT += sunlight(ALBEDO, clamp((facing + 0.25) / 1.25, 0.0, 1.0) * (self_shadow ? ATTENUATION : 1.0) * LIGHT_COLOR * sun / PI, 1.0);
 }

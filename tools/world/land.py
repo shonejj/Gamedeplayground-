@@ -11,8 +11,8 @@ HALF = 1024.0  # the playable square runs from -HALF to HALF
 CELL = 2.0
 N = 1025
 FAR_HALF = 6144.0  # the scenery around it
-FAR_CELL = 24.0
-FAR_N = 513
+FAR_CELL = 12.0
+FAR_N = 1025
 
 # name: (x, z, height, radius)
 PEAKS = {
@@ -106,6 +106,44 @@ def path_distance(points, x, z, reach):
     return dist, index
 
 
+def ribbon(field, line, x, z, reach, kind):
+    """Write (across, along, direction, kind) of a path into the field, where it is nearer than what is there."""
+    d, near = path_distance(line, x, z, reach)
+    here = (d < reach) & (d / reach < field["share"]) & (near > 0.01) & (near < len(line) - 1.01)
+    k = np.clip(near[here].astype(int), 0, len(line) - 2)
+    way = np.gradient(gaussian_filter1d(line, 2, axis=0, mode="nearest"), axis=0)
+    way /= np.hypot(way[:, 0], way[:, 1])[:, None]
+    ux, uz = way[k, 0], way[k, 1]
+    side = np.sign((x[here] - line[k, 0]) * -uz + (z[here] - line[k, 1]) * ux)
+    field["share"][here] = (d / reach)[here]
+    field["across"][here] = d[here] * side
+    field["along"][here] = near[here] * 4.0
+    field["turn"][here] = np.arctan2(np.interp(near[here], np.arange(len(way)), way[:, 0]),
+                                     np.interp(near[here], np.arange(len(way)), way[:, 1]))
+    field["kind"][here] = kind
+
+
+def free_lines(h, avoid, rng, count=70):
+    """Ways people ski down through deep snow: from high places, along the fall line, with some swing."""
+    n = normals(gaussian_filter(h, 7), CELL)
+    out = []
+    while len(out) < count:
+        p = rng.uniform(-820, 820, 2)
+        if at(h, *p) < 330 or at(avoid, *p) > 0.1:
+            continue
+        way, line = np.zeros(2), [p]
+        for _ in range(260):
+            g = np.array([at(n[..., 0], *p), at(n[..., 2], *p)])
+            if np.hypot(*g) < 0.09 or at(avoid, *p) > 0.3 or np.abs(p).max() > 940:
+                break
+            way = way * 0.86 + g / np.hypot(*g) * 0.14
+            p = p + way / max(np.hypot(*way), 1e-3) * 4.0
+            line.append(p)
+        if len(line) > 45:
+            out.append(gaussian_filter1d(np.array(line), 5, axis=0, mode="nearest"))
+    return out
+
+
 def along(values, index):
     return np.interp(index, np.arange(len(values)), values)
 
@@ -158,7 +196,12 @@ def at(h, x, z):
 def build():
     axis = np.linspace(-FAR_HALF, FAR_HALF, FAR_N)
     fx, fz = np.meshgrid(axis, axis)
-    far = erode(macro(fx, fz), FAR_CELL, 60000, 40, 1, 0.8, 6)
+    far = macro(fx, fz)
+    # Rough up the big faces with ribs and gullies before the rain works on them.
+    rise = smoothstep(120, 700, far - VALLEY)
+    far = far + rise * (95 * (ridged(fx / 620, fz / 620, 141, 4, 0.55) - 0.5) + 26 * fbm(fx / 150, fz / 150, 151, 3))
+    far = far + (1 - rise) * 16 * fbm(fx / 260, fz / 260, 161, 4)
+    far = erode(far, FAR_CELL, 150000, 60, 1, 0.8, 10)
 
     axis = np.linspace(-HALF, HALF, N)
     x, z = np.meshgrid(axis, axis)
@@ -214,7 +257,14 @@ def build():
         h = top * (1 - blend) + h * blend
         pads[name] = (px, top, pz, r)
 
+    # Wind has shaped the open snow into low waves and drifts.
+    steep = normals(gaussian_filter(h, 2), CELL)[..., 1]
+    drifts = 0.9 * fbm(x / 34, z / 52, 111, 3) + 0.38 * ridged(x / 17, z / 30, 121, 2) + 0.16 * fbm(x / 7, z / 9, 131, 2)
+    level = np.min([smoothstep(r, r * 1.9 + 8, np.hypot(x - px, z - pz)) for px, _, pz, r in pads.values()], 0)
+    h = h + drifts * smoothstep(0.55, 0.8, steep) * (1 - ice) * level
+
     # Runs: smooth ribbons cut into the slope.
+    field = {k: np.zeros_like(h) for k in ("across", "along", "turn", "kind")} | {"share": np.ones_like(h)}
     piste = np.zeros_like(h)
     runs = {}
     avoid = np.maximum(gaussian_filter(gorge.astype(float), 6) * 2, ice)
@@ -242,7 +292,12 @@ def build():
             s = (near - spot * len(line)) * 4.0
             ramp_up = np.where(s <= 0, np.clip(1 + s / 15, 0, 1) ** 1.6, np.clip(1 - s / 3, 0, 1))
             h = h + 2.7 * ramp_up * (1 - smoothstep(width * 0.45, width * 0.6, d))
+        ribbon(field, line, x, z, 19.5, 1)
         runs[name] = np.column_stack([line[:, 0], profile, line[:, 1]])
+
+    cliffs = gaussian_filter((normals(gaussian_filter(h, 1), CELL)[..., 1] < 0.62).astype(float), 3)
+    for line in free_lines(h, np.maximum.reduce([avoid, cliffs * 2, ice]), np.random.default_rng(17)):
+        ribbon(field, line, x, z, 9.0, 2)
 
     # Meet the scenery exactly at the border.
     rim = np.maximum(np.abs(x), np.abs(z))
@@ -250,7 +305,7 @@ def build():
     h = np.round(h * 64) / 64
     for name, run in runs.items():
         run[:, 1] = at(h, run[:, 0], run[:, 2])
-    return {"h": h, "far": far, "x": x, "z": z, "piste": piste, "ice": ice, "gorge": gorge, "pads": pads, "runs": runs}
+    return {"h": h, "far": far, "x": x, "z": z, "piste": piste, "ice": ice, "gorge": gorge, "pads": pads, "runs": runs, "field": field}
 
 
 def normals(h, cell):

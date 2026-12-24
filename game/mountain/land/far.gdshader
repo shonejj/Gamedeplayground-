@@ -2,12 +2,14 @@ shader_type spatial;
 render_mode cull_back;
 // The mountains you can see but not reach.
 
+#include "light.gdshaderinc"
 #include "rock.gdshaderinc"
 
 uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform sampler2D far_tex : filter_linear_mipmap, repeat_disable; // normal x, normal z, sun, woods
+uniform sampler2D snow_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float half_size = 6144.0;
-uniform float cell = 24.0;
+uniform float cell = 12.0;
 uniform float hole = 1016.0;
 
 varying vec3 world;
@@ -29,19 +31,28 @@ void fragment() {
 	vec4 far = texture(far_tex, (world.xz + half_size) / (2.0 * half_size));
 	vec2 tilt = far.xy * 2.0 - 1.0;
 	vec3 n = normalize(vec3(tilt.x, sqrt(max(0.02, 1.0 - dot(tilt, tilt))), tilt.y));
+	vec4 drift = texture(snow_tex, world.xz / 510.0);
+	vec4 drift2 = texture(snow_tex, world.zx / 143.0);
+	vec3 sn = n;
+	sn.xz += (drift.xy * 2.0 - 1.0) * 0.35 + (drift2.xy * 2.0 - 1.0) * 0.30;
+	vec3 color = SNOW * (0.86 + 0.18 * drift.b);
 	vec3 bump;
-	vec4 big = rock_sample(world, n, 420.0, bump);
-	n = normalize(n + bump * 0.7);
-	float white = smoothstep(0.66, 0.80, n.y + (big.a - 0.5) * 0.55 + (big.b - 0.5) * 0.25);
-	vec3 color = mix(mix(ROCK_DARK, ROCK_LIGHT, big.b * big.b * 1.2), vec3(0.80, 0.835, 0.88), white);
-	vec4 clump = texture(rock_tex, world.xz / 170.0);
-	float trees = smoothstep(0.42, 0.62, far.a * 0.75 + (clump.b - 0.5) * 0.8);
-	color = mix(color, vec3(0.075, 0.115, 0.125), trees * 0.80);
+	vec4 big = rock_sample(world, n, 330.0, bump);
+	float white = smoothstep(0.62, 0.78, n.y + (big.a - 0.5) * 0.45 + (big.b - 0.5) * 0.25);
+	color = mix(mix(ROCK_DARK, ROCK_LIGHT, smoothstep(0.05, 0.75, big.b)), color, white);
+	n = normalize(mix(normalize(n + bump * 0.8), normalize(sn), white));
+	// Woods: dark specks with white in between, denser in some places.
+	vec4 speck = texture(snow_tex, world.xz / 57.0);
+	float trees = smoothstep(0.30, 0.62, far.a) * smoothstep(0.30, 0.55, drift2.b * 0.6 + drift.b * 0.4);
+	color = mix(color, mix(vec3(0.10, 0.135, 0.150), vec3(0.42, 0.47, 0.52), smoothstep(0.42, 0.66, speck.b)), trees * 0.82);
 	ALBEDO = color;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.1;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	sun = far.b;
 }
 
 void light() {
-	DIFFUSE_LIGHT += clamp((dot(NORMAL, LIGHT) + 0.1) / 1.1, 0.0, 1.0) * LIGHT_COLOR * sun / PI;
+	float facing = clamp((dot(NORMAL, LIGHT) + 0.06) / 1.06, 0.0, 1.0);
+	DIFFUSE_LIGHT += sunlight(ALBEDO, facing * LIGHT_COLOR * sun / PI, 1.0);
 }

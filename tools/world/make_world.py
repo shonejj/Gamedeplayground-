@@ -5,19 +5,22 @@
 Same input, same world, every time. Change the numbers in land.py or the lists below and run it again.
 """
 import gzip
+import hashlib
 import json
+import pickle
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, zoom
 
+import cliffs
 import land
 from land import CELL, FAR_CELL, FAR_HALF, HALF, N, at, curve, normals
 from noise import fbm, smoothstep
 
 OUT = Path(__file__).parents[2] / "game/mountain/world"
-TO_SUN = np.array([-0.76, 0.62, -0.04]) / np.linalg.norm([-0.76, 0.62, -0.04])
+TO_SUN = np.array([-0.70, 0.56, 0.44]) / np.linalg.norm([-0.70, 0.56, 0.44])
 
 LIFTS = [
     {"name": "Highdeck Gondola", "kind": "cabin", "stops": ["base", "midway", "highdeck"]},
@@ -88,14 +91,14 @@ def save_floats(name, values):
 def plant_trees(w, keep_clear, rng):
     """Forests grow in patches, below the tree line, away from runs, cliffs and buildings."""
     h, n = w["h"], normals(gaussian_filter(w["h"], 1), CELL)
-    g = np.arange(-HALF + 8, HALF - 8, 6.6)
+    g = np.arange(-HALF + 8, HALF - 8, 4.3)
     x, z = np.meshgrid(g, g)
-    x, z = (v.ravel() + rng.uniform(-2.8, 2.8, v.size) for v in (x, z))
+    x, z = (v.ravel() + rng.uniform(-1.9, 1.9, v.size) for v in (x, z))
     y, up, clear = at(h, x, z), at(n[..., 1], x, z), at(keep_clear, x, z)
     patch = fbm(x / 190, z / 190, 301, 3) + 0.35 * fbm(x / 45, z / 45, 311, 2)
     line = 540 + 70 * fbm(x / 160, z / 160, 321, 2)
     chance = smoothstep(-0.02, 0.24, patch) * smoothstep(0.76, 0.86, up) * (1 - smoothstep(line - 90, line, y))
-    chance = np.maximum(chance * 0.92, 0.012 * (up > 0.8) * (y < line))
+    chance = np.maximum(chance * 0.80, 0.006 * (up > 0.8) * (y < line))
     edge = np.maximum(np.abs(x), np.abs(z))
     chance *= 1 - smoothstep(0.55, 1.0, (edge - 860) / 160 + 0.5 * fbm(x / 90, z / 90, 331, 2))
     grow = (rng.random(x.size) < chance) & (clear > 0.5)
@@ -114,7 +117,71 @@ def scatter_rocks(w, keep_clear, rng):
     grow = (rng.random(x.size) < chance) & (clear > 0.5)
     x, z = x[grow], z[grow]
     size = rng.gamma(2.2, 0.75, x.size).clip(0.5, 5)
-    return np.column_stack([x, at(h, x, z) - size * 0.25, z, size, rng.uniform(0, 6.28, x.size), rng.integers(0, 3, x.size)])
+    return np.column_stack([x, at(h, x, z) - size * 0.25, z, size, rng.uniform(0, 6.28, x.size), rng.integers(0, 4, x.size)])
+
+
+def set_cliffs(w, keep_clear, rng):
+    """Put a piece of rock wall wherever the ground is too steep for snow, facing the way the slope faces."""
+    h = w["h"]
+    n = normals(gaussian_filter(h, 3.2), CELL)
+    steep = 1 - smoothstep(0.62, 0.74, gaussian_filter(normals(gaussian_filter(h, 1), CELL)[..., 1], 2))
+    z, x = np.nonzero((steep > 0.70) & (keep_clear > 0.5))
+    order = rng.permutation(len(x))[:40000]
+    px, pz = x[order] * CELL - HALF, z[order] * CELL - HALF
+    ok = np.maximum(np.abs(px), np.abs(pz)) < 960
+    px, pz = px[ok], pz[ok]
+    up, nx, nz = (at(n[..., k], px, pz) for k in (1, 0, 2))
+    flat = np.maximum(np.hypot(nx, nz), 1e-6)
+    wx, wz = nx / flat, nz / flat
+    # The wall reaches as far up and down the slope as it stays steep.
+    reach = np.arange(2, 40, 2.0)[:, None]
+    ends = []
+    for sign in (-1, 1):
+        bad = at(steep, px + sign * wx * reach, pz + sign * wz * reach) <= 0.3
+        far = np.where(bad.any(0), reach[np.argmax(bad, 0), 0], 40) * 0.8
+        ends.append(at(h, px + sign * wx * far, pz + sign * wz * far))
+    tall = np.maximum(ends[0] - ends[1], 6)
+    lean = np.clip(np.pi / 2 - np.arccos(np.clip(up, 0, 1)), 0, 0.9) * 0.85
+    size = np.clip(tall / 25, 0.30, 1.15) * rng.uniform(0.72, 0.98, len(px))
+    here = at(h, px, pz)
+    half = 13 * size * np.cos(lean)
+    fits = (here + half < ends[0] + 0.6) & (here - half > ends[1] - 5 * size)  # never above the brink
+    yaw = np.arctan2(nx, nz) + rng.uniform(-0.2, 0.2, len(px))
+    # Nothing of a wall may reach into places that must stay open.
+    for across in (-14, -7, 0, 7, 14):
+        for out_by in (-2, 5, 10):
+            fits &= at(keep_clear, px + (np.cos(yaw) * across + np.sin(yaw) * out_by) * size, pz + (np.cos(yaw) * out_by - np.sin(yaw) * across) * size) > 0.5
+    taken, out = {}, []
+    for a, b, y, s, t, l, f, fit in zip(px, pz, here, size, yaw, lean, flat, fits):
+        if f < 0.35 or not fit:
+            continue
+        key, room = (int(a // 16), int(b // 16)), 12.5 * s
+        near = [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in taken.get((key[0] + i, key[1] + j), ())]
+        if any((q[0] - a) ** 2 + (q[1] - b) ** 2 + ((q[3] - y) * 0.5) ** 2 < max(room, q[2]) ** 2 for q in near):
+            continue
+        taken.setdefault(key, []).append((a, b, room, y))
+        # Middle of the wall on the slope, its back buried.
+        wall = cliffs.turned(t, l) @ np.array([0, 12.0, 1.6]) * s
+        out.append([a - wall[0], y - wall[1], b - wall[2], s, t, l, rng.integers(0, 5)])
+    return np.array(out)
+
+
+def keep_open(walls, pieces, ways):
+    """Leave out walls that stick into a bridge or into the path of a cable car."""
+    out = []
+    for q in walls:
+        points = cliffs.place(pieces[int(q[6])], *q[:6]).reshape(-1, 3)
+        for a, b, beside, below in ways:
+            a, b = np.array(a), np.array(b)
+            flat = (b - a)[[0, 2]]
+            t = (points[:, [0, 2]] - a[[0, 2]]) @ flat / (flat @ flat)
+            line = a + (b - a) * t[:, None]
+            off = np.hypot(points[:, 0] - line[:, 0], points[:, 2] - line[:, 2])
+            if ((t > -0.05) & (t < 1.05) & (off < beside) & (points[:, 1] > line[:, 1] - below)).any():
+                break
+        else:
+            out.append(q)
+    return np.array(out)
 
 
 def string_lift(w, lift, pads):
@@ -160,10 +227,23 @@ def string_lift(w, lift, pads):
     return {**lift, "supports": supports}
 
 
+def build_land():
+    """The land takes a minute to shape, so keep the result until its recipe changes."""
+    here = Path(__file__).parent
+    recipe = hashlib.sha1((here / "land.py").read_bytes() + (here / "noise.py").read_bytes()).hexdigest()[:12]
+    kept = Path(__file__).parents[2] / f"build/land-{recipe}.pickle"
+    if not kept.exists():
+        kept.parent.mkdir(exist_ok=True)
+        for old in kept.parent.glob("land-*.pickle"):
+            old.unlink()
+        kept.write_bytes(pickle.dumps(land.build()))
+    return pickle.loads(kept.read_bytes())
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(7)
-    w = land.build()
+    w = build_land()
     h, x, z, pads = w["h"], w["x"], w["z"], w["pads"]
     n = normals(h, CELL)
     lifts = [string_lift(w, lift, pads) for lift in LIFTS]
@@ -174,7 +254,7 @@ def main():
     smooth_up = gaussian_filter(n[..., 1], 1)
     for middle in BRIDGES:
         best = None
-        for t in np.linspace(middle - 0.06, middle + 0.06, 41):
+        for t in np.linspace(middle - 0.10, middle + 0.10, 81):
             i = int(t * len(line))
             way = line[i + 3] - line[i - 3]
             side = np.array([-way[1], way[0]]) / np.hypot(*way)
@@ -188,10 +268,20 @@ def main():
                 ends.append([p[k][0], ground[k] + 0.3, p[k][1]])
             a, b = np.array(ends)
             span = np.hypot(*(a - b)[[0, 2]])
-            score = abs(a[1] - b[1]) / span + span / 600
+            deck = a + (b - a) * np.linspace(0, 1, 60)[:, None]
+            blocked = np.max(at(h, deck[:, 0], deck[:, 2]) - deck[:, 1])  # no hill may stand in the way
+            score = abs(a[1] - b[1]) / span + span / 600 + max(blocked - 0.4, 0)
             if best is None or score < best[0]:
                 best = (score, ends)
         bridges.append({"a": best[1][0], "b": best[1][1]})
+        # Dig away whatever still stands in the way.
+        a, b = np.array(best[1])
+        flat = (b - a)[[0, 2]]
+        t = ((x - a[0]) * flat[0] + (z - a[2]) * flat[1]) / (flat @ flat)
+        off = np.hypot(x - a[0] - flat[0] * t, z - a[2] - flat[1] * t)
+        room = a[1] + (b[1] - a[1]) * t - 0.7 + np.maximum(off - 4, 0) * 1.4
+        h[:] = np.where((t > 0.03) & (t < 0.97), np.minimum(h, room), h)
+    n = normals(h, CELL)
     end = bridges[1]["a"]
 
     flags = []
@@ -238,6 +328,13 @@ def main():
             out.append([px, y, pz, np.degrees(np.arctan2(way[0], way[1]))])
         return out
 
+    # Mist lies on the floor of the gorge.
+    mist = []
+    for i in range(40, len(line) - 40, 26):
+        px, pz = line[i]
+        low = float(at(h, px, pz))
+        mist.append([px, low + 26, pz, 120, 74 + 22 * np.sin(i)])
+
     deck = pads["highdeck"][1]
     ring_lines = [
         rings([(70, -290), (150, -230), (225, -140), (262, -30), (215, 70)], deck + 4, 0.17),
@@ -261,18 +358,43 @@ def main():
         a, b = (np.array(lift["supports"][i]["p"])[[0, 2]] for i in (0, -1))
         blocks += [(*(a + (b - a) * t), 9) for t in np.linspace(0, 1, 160)]
     for q in bridges:
-        blocks += [(q[e][0], q[e][2], 12) for e in "ab"]
+        blocks += [(q[e][0], q[e][2], 14) for e in "ab"]
+        a, b = np.array(q["a"]), np.array(q["b"])
+        blocks += [(*(a + (b - a) * t)[[0, 2]], 5) for t in np.linspace(0, 1, 30)]
     for bx, bz, r in blocks:
         clear = np.where(np.hypot(x - bx, z - bz) < r, 0, clear)
     vx, _, vz, _ = pads["village"]
     clear = np.where(np.hypot((x - vx) / 1.3, z - vz) < 64, 0, clear)
     trees, rocks = plant_trees(w, clear, rng), scatter_rocks(w, clear, rng)
+    room = 1 - smoothstep(0.004, 0.05, gaussian_filter(w["piste"], 3.5))
+    for bx, bz, r in blocks:
+        room = np.where(np.hypot(x - bx, z - bz) < r + 4, 0, room)
+    walls = set_cliffs(w, room, rng)
+    pieces = [cliffs.cliff(100 + k) for k in range(5)]
+    ways = [(q["a"], q["b"], 3.5, 2.0) for q in bridges]  # from, to, room to each side, room below
+    ways += [(p["p"], q["p"], 6, 10) for lift in lifts for p, q in zip(lift["supports"], lift["supports"][1:])]
+    walls = keep_open(walls, [v for v, _ in pieces], ways)
+    stand = cliffs.tops([v[n[:, 1] > 0.12] for v, n in pieces], walls, h, HALF, CELL)
 
     # Baked light and ground cover.
     sun = sunlight(h, CELL, 1100)
     dips = hollows(h, ((2, 0.9), (6, 0.8), (16, 0.7)))
     tilt = normals(gaussian_filter(h, 0.5), CELL)
     save_rgba("surface.png", *(centres(c, 1024) for c in (tilt[..., 0] * 0.5 + 0.5, tilt[..., 2] * 0.5 + 0.5, sun, dips)))
+
+    # Where you are on a run or a line through deep snow, exact to a few centimetres.
+    field = w["field"]
+    inside = field["kind"] > 0
+    across = np.where(inside, np.clip(field["across"] * 100 + 32768, 0, 65535), 0).astype(int)
+    far_along = np.where(inside, field["along"] * 25, 0).astype(int)
+    angle = np.where(inside, (field["turn"] / (2 * np.pi) % 1) * 255.99, 0).astype(int)
+    rgba = np.stack([across >> 8, across & 255, far_along >> 8, far_along & 255], -1).astype("uint8")
+    Image.fromarray(rgba).save(OUT / "path.png", optimize=True)
+    fade = np.where(inside, 1 - smoothstep(0.86, 1.0, field["share"]), 0)
+    jump = (np.abs(np.gradient(field["along"])).max(0) > 9) & inside  # where two ways meet
+    fade = fade * (1 - gaussian_filter(jump.astype(float), 1.6).clip(0, 0.4) * 2.5)
+    rgb = np.stack([angle, field["kind"] * 100, fade * 255], -1).astype("uint8")
+    Image.fromarray(rgb).save(OUT / "path_way.png", optimize=True)
 
     fine = 2048
     shade = Image.new("L", (fine, fine), 0)
@@ -293,19 +415,29 @@ def main():
     fx, fz = np.meshgrid(fg, fg)
     woods = smoothstep(0, 0.25, fbm(fx / 420, fz / 420, 501, 4) + 0.12) * (1 - smoothstep(480, 760, far))
     woods *= smoothstep(0.7, 0.82, fn[..., 1])
-    save_rgba("far.png", *(centres(c, 512) for c in (fn[..., 0] * 0.5 + 0.5, fn[..., 2] * 0.5 + 0.5, sunlight(far, FAR_CELL, 5000), woods)))
+    # Trees beyond the border, thinner and bigger the further they are.
+    spots = rng.uniform(-3300, 3300, (150000, 2))
+    away = np.abs(spots).max(1)
+    here = [map_coordinates(c, [(spots[:, 1] + FAR_HALF) / FAR_CELL, (spots[:, 0] + FAR_HALF) / FAR_CELL], order=1) for c in (woods, far)]
+    grow = (away > HALF + 6) & (rng.random(len(spots)) < here[0] * np.clip(1.25 - away / 3600, 0.15, 1))
+    outer = np.column_stack([spots[grow, 0], here[1][grow] - 0.6, spots[grow, 1], rng.normal(1.35, 0.2, grow.sum()).clip(0.8, 2),
+                             rng.uniform(0, 6.28, grow.sum()), rng.integers(0, 3, grow.sum())])
+    trees = np.concatenate([trees, outer])
+    save_rgba("far.png", *(centres(c, 1024) for c in (fn[..., 0] * 0.5 + 0.5, fn[..., 2] * 0.5 + 0.5, sunlight(far, FAR_CELL, 5000), woods)))
 
     save_floats("height.bin", h)
-    save_floats("far_height.bin", np.round(far * 8) / 8)
+    save_floats("far_height.bin", np.round(far * 4) / 4)
     save_floats("trees.bin", trees)
     save_floats("rocks.bin", rocks)
+    save_floats("cliffs.bin", walls)
+    save_floats("stand.bin", np.round((stand - h) * 16) / 16)  # how much higher rocks are than the ground
 
     # The map picture.
     lit = np.clip(tilt @ TO_SUN, 0, 1) * (0.35 + 0.65 * sun)
     base = np.stack([0.60 + 0.42 * lit, 0.70 + 0.33 * lit, 0.84 + 0.18 * lit], -1)
     base = base * (0.75 + 0.25 * dips[..., None])
-    cliffs = (1 - smoothstep(0.6, 0.76, tilt[..., 1]))[..., None]
-    base = base * (1 - cliffs * 0.62) + cliffs * 0.62 * np.array([0.36, 0.38, 0.45])
+    bare = (1 - smoothstep(0.6, 0.76, tilt[..., 1]))[..., None]
+    base = base * (1 - bare * 0.62) + bare * 0.62 * np.array([0.36, 0.38, 0.45])
     ice = gaussian_filter(w["ice"], 1)[..., None]
     base = base * (1 - ice) + ice * np.array([0.56, 0.80, 0.90])
     picture = Image.fromarray((base.clip(0, 1) * 255).astype("uint8")).resize((2048, 2048), Image.LANCZOS)
@@ -337,10 +469,10 @@ def main():
         "pads": {k: list(v) for k, v in pads.items()},
         "runs": {k: v[::3] for k, v in w["runs"].items()},
         "lifts": lifts, "bridges": bridges, "flags": flags, "houses": houses, "slalom": slalom, "arches": arches,
-        "rings": ring_lines, "updrafts": updrafts, "lake": list(land.LAKE),
+        "rings": ring_lines, "updrafts": updrafts, "mist": mist, "lake": list(land.LAKE),
     }
     (OUT / "places.json").write_text(json.dumps(tidy(places), separators=(",", ":")) + "\n")
-    print(f"{len(trees)} trees, {len(rocks)} rocks, {len(houses)} houses, {len(slalom)} flags")
+    print(f"{len(trees)} trees, {len(rocks)} rocks, {len(walls)} walls, {len(houses)} houses, {len(slalom)} flags")
     for lift in lifts:
         print(lift["name"], [round(q["p"][1] - q["ground"]) for q in lift["supports"]])
     print("bridges", [(round(float(np.hypot(q["a"][0] - q["b"][0], q["a"][2] - q["b"][2]))), round(q["a"][1] - q["b"][1])) for q in bridges])

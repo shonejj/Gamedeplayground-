@@ -86,9 +86,10 @@ func test_walk_follows_the_view() -> void:
 
 
 func test_walk_downhill_starts_skiing() -> void:
-	_put(Vector2(14, -300), Vector2(60, -200))
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1])
 	for i in 12:
-		_steer_to(Vector2(60, -200))
+		_steer_to(_flat() + (spot[1] - spot[0]))
 		await _wait(0.25)
 	_check(_rider.state == Rider.State.SKI, "skis run by themselves downhill")
 	_check(_rider.speed() > 8.0, "gathers speed (%.1f m/s)" % _rider.speed())
@@ -373,7 +374,7 @@ func test_trick_spin_and_grab() -> void:
 
 
 func test_trick_powder_drift() -> void:
-	var spot := _on_run("Moonlight", 0.3)
+	var spot := _on_run("Moonlight", 0.4)
 	_put(spot[0], spot[1], 16.0)
 	Input.action_press("trick")
 	for i in 12:
@@ -475,6 +476,7 @@ func test_screens_quality_steps() -> void:
 	var quality: Quality = _game.get_node("Quality")
 	var sun: DirectionalLight3D = _game.get_node("Weather")._sun
 	var before := quality.level
+	Journey.settings.blur = true
 	quality.level = 0
 	quality.apply()
 	_check(sun.shadow_enabled and quality.blur.visible, "the best level has shadows and soft edges")
@@ -485,7 +487,6 @@ func test_screens_quality_steps() -> void:
 	quality.level = 0
 	quality.apply()
 	_check(not quality.blur.visible, "soft edges stay off when the player turned them off")
-	Journey.settings.blur = true
 	quality.level = before
 	quality.apply()
 
