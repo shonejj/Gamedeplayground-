@@ -31,7 +31,7 @@ docs/                   this website
 
 **Its own small physics.** Snow, air and wing are a page of arithmetic each in `rider/rider.gd`. Things that bend or swing (gates, ropes, cabins, arms, a falling body) are springs and joined points in `people/spring.gd`, `people/tumble.gd` and `places/`. The ground answers one question, "how high is it here?". All of this together takes about 1 ms per picture, which is quick even on a phone.
 
-**Drawn in big groups.** Nearly 37,000 trees are drawn in a few big batches, the far ones as pictures, and far ground uses fewer triangles. A typical picture has 250,000 to 1.1 million triangles in 100 to 1,000 drawing steps.
+**Drawn in big groups.** Nearly 37,000 trees are drawn in a few big batches, the far ones as pictures, and far ground uses fewer triangles. A typical picture has 400,000 to 1.2 million triangles in 200 to 800 drawing steps.
 
 **One look for all systems.** Computers use the Forward+ renderer, phones Mobile, browsers Compatibility. The shaders are the same. `land/light.gdshaderinc` and `core/color.gdshaderinc` make up for what the browser renderer does differently, so all three match.
 

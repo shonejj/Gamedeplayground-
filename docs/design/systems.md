@@ -63,7 +63,7 @@ Every different move in a row raises the multiplier. The same move twice counts 
 
 ## Runs smoothly
 
-The game measures its own speed. If pictures take too long, it gives up a little beauty in three steps: softer edges first, then the blur, then moving shadows. Phones start one step down.
+The game measures its own speed. If pictures take too long, it gives up a little beauty in three steps: softer edges first, then the blur, then moving shadows and the broken stone of far cliffs. Phones start one step down.
 
 ## Saving
 
