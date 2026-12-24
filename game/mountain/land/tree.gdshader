@@ -42,10 +42,11 @@ void fragment() {
 	float beside = length(VERTEX - dir * along);
 	float open = (1.0 - smoothstep(2.4, 4.6, beside)) * (1.0 - smoothstep(far - 5.5 - beside * 1.5, far - 2.5 - beside * 1.5, along));
 	float grid = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-	if (grid < open * 0.88) {
+	if (grid < open * 0.88 && !IN_SHADOW_PASS) {
 		discard;
 	}
 	vec4 c = texture(branch_tex, UV);
+	c.rgb = to_light(c.rgb);
 	vec2 size = vec2(textureSize(branch_tex, 0));
 	vec2 dx = dFdx(UV) * size;
 	vec2 dy = dFdy(UV) * size;
@@ -56,7 +57,7 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = UV * size;
 	float white = whiteness(c.rgb);
 	float deep = COLOR.r;
-	ALBEDO = c.rgb * mix(0.45, 1.0, deep);
+	ALBEDO = as_color(c.rgb * mix(0.45, 1.0, deep));
 	vec3 bumps = texture(facing_tex, UV).xyz * 2.0 - 1.0;
 	vec3 n = normalize(NORMAL * (FRONT_FACING ? 1.0 : 1.0) + up_vs * bumps.z * 0.35);
 	NORMAL = normalize(n + (VIEW_MATRIX * vec4(bumps.x, 0.0, -bumps.y, 0.0)).xyz * 0.45);

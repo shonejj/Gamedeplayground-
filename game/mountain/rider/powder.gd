@@ -63,9 +63,9 @@ func _process(_delta: float) -> void:
 	var on_skis := rider.state == Rider.State.SKI and rider.land.deck_at(rider.position) == null
 	var falling := rider.state == Rider.State.FALL and speed > 2.0
 	var way := rider.velocity / maxf(speed, 0.1)
-	var skid := rider.velocity - rider.forward() * rider.velocity.dot(rider.forward())
+	var skid := rider.skid if on_skis else Vector3.ZERO
 	var soft := 0.75 if rider.land.is_groomed(rider.position) else 1.0
-	var edge := clampf(skid.length() / 7.0, 0.0, 1.0) + (0.5 if rider.drifting else 0.0)
+	var edge := clampf(skid.length() / 6.0, 0.0, 1.0) + (0.5 if rider.drifting else 0.0)
 	var much := smoothstep(3.0, 14.0, speed) * soft * (0.55 + edge * 1.3) if on_skis else 0.0
 	if falling:
 		much = 0.9

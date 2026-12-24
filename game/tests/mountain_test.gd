@@ -480,9 +480,14 @@ func test_screens_quality_steps() -> void:
 	quality.level = 0
 	quality.apply()
 	_check(sun.shadow_enabled and quality.blur.visible, "the best level has shadows and soft edges")
+	var air: Environment = _game.get_node("Weather").environment
+	var renderer := RenderingServer.get_current_rendering_method()
+	var is_rich := air.volumetric_fog_enabled and air.ssao_enabled
+	_check(is_rich == (renderer == "forward_plus"), "and light in the air where that is possible")
 	quality.level = Quality.LAST
 	quality.apply()
 	_check(not sun.shadow_enabled and not quality.blur.visible, "the last level has neither")
+	_check(not air.volumetric_fog_enabled and not air.ssao_enabled, "nor light in the air")
 	Journey.settings.blur = false
 	quality.level = 0
 	quality.apply()
@@ -575,6 +580,33 @@ func test_body_tumbles_and_gets_up() -> void:
 	_check(_rider.state == Rider.State.SKI, "then you are back on your skis")
 	var stretch := _bone_stretch(body.figure)
 	_check(stretch.x > 0.97 and stretch.y < 1.03, "in one piece")
+
+
+func test_sound_follows_what_you_do() -> void:
+	var sound: Soundscape = _game.get_node("Soundscape")
+	_put(Vector2(-160, -630), Vector2(-160, -600))
+	await _wait(2.0)
+	_check(sound.level.wind > 0.2, "wind blows on the summit")
+	_check(sound.level.glide < 0.01 and sound.level.rush < 0.01, "standing still makes no noise")
+	_check(sound._loops.glide.stream_paused, "silent sounds cost nothing")
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1], 14.0)
+	await _wait(1.0)
+	_check(sound.level.glide > 0.3, "skis hiss on a groomed run (%.2f)" % sound.level.glide)
+	_check(sound.level.powder < sound.level.glide, "which is not deep snow")
+	_check(sound.level.scrape < 0.1, "going straight does not scrape (%.2f)" % sound.level.scrape)
+	_put(Vector2(-230, -330), Vector2(-330, -260), 14.0)
+	await _wait(0.7)
+	_check(sound.level.powder > sound.level.glide, "deep snow sounds softer")
+	_put(Vector2(70, -290), Vector2(100, -270), 15.0, 60.0)
+	await _wait(0.4)
+	_tap("jump")
+	await _wait(0.5)
+	var flaps: float = sound.level.flutter
+	_check(flaps > 0.3, "the wing flaps as it opens (%.2f)" % flaps)
+	await _wait(2.5)
+	_check(sound.level.flutter < flaps * 0.7, "and calms down when it is full")
+	_check(sound.level.glide < 0.01, "no skis in the air")
 
 
 func test_physics_gate_bends_and_springs_back() -> void:

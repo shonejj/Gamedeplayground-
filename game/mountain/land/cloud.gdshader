@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // A soft cloud that always faces the camera, melts into the slopes it touches and fades when you are near.
 
+#include "res://mountain/core/color.gdshaderinc"
+
 uniform sampler2D puff : filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
 
@@ -32,6 +34,6 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 	float gap = VERTEX.z - behind.z / behind.w;
 	float soft = smoothstep(0.0, size * 0.55, gap);
-	ALBEDO = mix(vec3(0.70, 0.79, 0.90), vec3(1.0), (cloud.r - 0.7) / 0.3);
+	ALBEDO = as_color(mix(vec3(0.70, 0.79, 0.90), vec3(1.0), (cloud.r - 0.7) / 0.3));
 	ALPHA = cloud.a * fade * soft * 0.62;
 }

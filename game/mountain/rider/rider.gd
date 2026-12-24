@@ -47,6 +47,7 @@ var view_yaw := PI
 var combo := Combo.new()
 var up := Vector3.UP
 var drifting := false
+var skid := Vector3.ZERO  # how fast the skis slide sideways over the snow
 var tucked := false
 var climbing := false
 var bank := 0.0  # -1 leaning left, 1 leaning right
@@ -258,6 +259,7 @@ func _ski(delta: float) -> void:
 	if _steer.length() < 0.15 and absf(fast) < 0.9 and absf(slip) < 0.9:
 		fast = 0.0
 		slip = 0.0
+	skid = side * slip
 	velocity = (ahead * fast + side * slip).limit_length(FASTEST)
 	position += velocity * delta
 

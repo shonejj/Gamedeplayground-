@@ -124,7 +124,7 @@ func _hit(id: String, at: Vector3, loud: float) -> void:
 	voice.position = at
 	voice.unit_size = reach * 0.16
 	voice.max_distance = reach
-	voice.volume_linear = loud * _random.randf_range(0.85, 1.0)
+	_set_loud(voice, loud * _random.randf_range(0.85, 1.0))
 	voice.pitch_scale = _random.randf_range(0.93, 1.08)
 	voice.play()
 
@@ -163,10 +163,9 @@ func _mix() -> Dictionary:
 	var mix := {}
 	var speed := rider.speed()
 	var fast := clampf(speed / FULL, 0.0, 1.0)
-	var open := 1.0 - _inside * 0.75
+	var open := 1.0 - _inside * 0.45
 	if rider.state == Rider.State.SKI and rider.land.deck_at(rider.position) == null:
-		var skid := rider.velocity - rider.forward() * rider.velocity.dot(rider.forward())
-		var edge := clampf(skid.length() / 6.0, 0.0, 1.0)
+		var edge := clampf(rider.skid.length() / 6.0, 0.0, 1.0)
 		if rider.drifting:
 			edge = maxf(edge, 0.8)
 		var moving := smoothstep(0.6, 13.0, speed)
@@ -185,7 +184,9 @@ func _mix() -> Dictionary:
 	var high := clampf((rider.position.y - 150.0) / 800.0, 0.0, 1.0)
 	mix.wind = (0.13 + 0.30 * high) * (1.0 - _trees * 0.35) * open
 	mix.forest = _trees * 0.34 * open
-	mix.rush = 0.0 if rider.state == Rider.State.RIDE else fast * fast * 0.75
+	mix.rush = fast * fast * 0.75
+	if rider.state == Rider.State.RIDE:
+		mix.rush = 0.10 + 0.25 * fast  # the air around the cabin, and the cable it hangs on
 	if rider.state == Rider.State.AIR:
 		mix.rush = maxf(mix.rush, clampf(speed / 26.0, 0.0, 1.0) * 0.45)
 	if rider.state == Rider.State.GLIDE:
@@ -195,9 +196,9 @@ func _mix() -> Dictionary:
 		mix.flutter = 0.16 + 0.30 * diving + 0.55 * (1.0 - _filled) + 0.12 * absf(rider.bank)
 		_pitch("whistle", 0.92 + 0.35 * diving)
 		_pitch("flutter", 0.90 + 0.45 * diving)
-	mix.village = 0.55
-	mix.motor = 0.60
-	mix.passing = 0.45
+	mix.village = 0.22 * open
+	mix.motor = 0.34 * open
+	mix.passing = 0.30
 	return mix
 
 
@@ -237,7 +238,7 @@ func _on_landed(hard: float) -> void:
 	if on_wood or hard < 2.5:
 		_at_feet("plank" if on_wood else "step", 0.8)
 	else:
-		_at_feet("thump", clampf(0.25 + hard * 0.055, 0.0, 1.0))
+		_at_feet("thump", clampf(0.15 + hard * 0.045, 0.0, 0.8))
 
 
 func _on_bumped() -> void:
@@ -251,11 +252,11 @@ func _on_boarded() -> void:
 
 func _on_wing_opened() -> void:
 	_filled = 0.0
-	_at_feet("wing_open", 1.0)
+	_at_feet("wing_open", 0.8)
 
 
 func _on_stepped(at: Vector3) -> void:
-	var loud := 0.22 + 0.25 * clampf(rider.speed() / Rider.RUN_SPEED, 0.0, 1.0)
+	var loud := 0.16 + 0.16 * clampf(rider.speed() / Rider.RUN_SPEED, 0.0, 1.0)
 	_hit("plank" if rider.land.deck_at(at + Vector3.UP * 0.3) else "step", at, loud)
 
 
@@ -280,4 +281,13 @@ func _set_level(id: String, loud: float) -> void:
 	level[id] = loud
 	var loop: Node = _loops[id]
 	loop.stream_paused = loud < SILENT
-	loop.volume_linear = loud
+	if loop is AudioStreamPlayer3D:
+		_set_loud(loop, loud)
+	else:
+		loop.volume_linear = loud
+
+
+## Sounds in the world get louder without end as you come close, so their own volume is the limit.
+func _set_loud(voice: AudioStreamPlayer3D, loud: float) -> void:
+	voice.volume_linear = loud
+	voice.max_db = linear_to_db(maxf(loud, SILENT))

@@ -45,7 +45,7 @@ void fragment() {
 	vec4 speck = texture(snow_tex, world.xz / 57.0);
 	float trees = smoothstep(0.30, 0.62, far.a) * smoothstep(0.30, 0.55, drift2.b * 0.6 + drift.b * 0.4);
 	color = mix(color, mix(vec3(0.10, 0.135, 0.150), vec3(0.42, 0.47, 0.52), smoothstep(0.42, 0.66, speck.b)), trees * 0.82);
-	ALBEDO = color;
+	ALBEDO = as_color(color);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

@@ -52,6 +52,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tree_tex, UV);
+	c.rgb = to_light(c.rgb);
 	vec2 size = vec2(textureSize(tree_tex, 0));
 	vec2 dx = dFdx(UV) * size;
 	vec2 dy = dFdy(UV) * size;
@@ -60,7 +61,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.38;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
 	ALPHA_TEXTURE_COORDINATE = UV * size;
-	ALBEDO = c.rgb * tone;
+	ALBEDO = as_color(c.rgb * tone);
 	NORMAL = normalize(texture(facing_tex, UV).xyz * 2.0 - 1.0 + vec3(0.0, 0.0, 0.25));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;

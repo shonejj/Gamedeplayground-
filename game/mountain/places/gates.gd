@@ -53,7 +53,7 @@ func _knock(i: int, push: Vector3) -> void:
 	_bend[i].speed += flat * 1.6
 	if i not in _awake:
 		_awake.append(i)
-	Soundscape.hit("gate", spots[i].origin, clampf(flat.length() / 14.0, 0.3, 1.0))
+	Soundscape.hit("gate", spots[i].origin, clampf(flat.length() / 20.0, 0.25, 0.8))
 
 
 func _place(i: int) -> void:

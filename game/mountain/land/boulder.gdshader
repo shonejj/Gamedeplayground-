@@ -24,7 +24,7 @@ void fragment() {
 	vec3 rock = rock_color(world * 1.6, n, -0.06, white);
 	float open = COLOR.r;
 	white = clamp(white * smoothstep(0.15, 0.55, open + 0.2) + smoothstep(0.62, 0.80, ledge) * 0.6, 0.0, 1.0);
-	ALBEDO = mix(rock * mix(0.45, 1.08, open), SNOW * mix(0.88, 1.0, open), white);
+	ALBEDO = as_color(mix(rock * mix(0.45, 1.08, open), SNOW * mix(0.88, 1.0, open), white));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	shade = mix(0.30, 1.0, open);
 	AO = shade;

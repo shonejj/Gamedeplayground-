@@ -48,7 +48,7 @@ void vertex() {
 
 void fragment() {
 	float crease;
-	ALBEDO = dress(UV, COLOR.rgb, trousers, bright, crease);
+	ALBEDO = as_color(dress(UV, COLOR.rgb, trousers, bright, crease));
 	shade = crease;
 	NORMAL_MAP = texture(fold_tex, UV).xyz;
 	ROUGHNESS = 0.75;

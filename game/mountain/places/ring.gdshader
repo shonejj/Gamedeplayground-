@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // Air turning in a ring: a few wisps of ice dust chasing each other.
 
+#include "res://mountain/core/color.gdshaderinc"
+
 uniform sampler2D puff : filter_linear_mipmap, repeat_enable;
 
 varying float seed;
@@ -25,6 +27,6 @@ void fragment() {
 	}
 	float dust = texture(puff, vec2(a * 3.0 + TIME * 0.05, r * 1.4 + seed)).a;
 	glow += exp(-pow((r - 0.80) / 0.09, 2.0)) * dust * 0.16;
-	ALBEDO = mix(vec3(0.80, 0.93, 1.0), vec3(1.0), clamp(glow, 0.0, 1.0));
+	ALBEDO = as_color(mix(vec3(0.80, 0.93, 1.0), vec3(1.0), clamp(glow, 0.0, 1.0)));
 	ALPHA = clamp(glow, 0.0, 1.0) * COLOR.a * (1.0 - smoothstep(0.93, 1.0, r));
 }

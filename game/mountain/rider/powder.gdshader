@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled;
 // A puff of powder: round enough to have a sunny and a shady side, soft where it meets the ground.
 
+#include "res://mountain/core/color.gdshaderinc"
+
 uniform sampler2D puff : filter_linear_mipmap, repeat_disable;
 uniform sampler2D surface_tex : filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -36,7 +38,8 @@ void fragment() {
 	float facing = dot(n, light) * 0.5 + 0.5;
 	// Snow in the air glows when the sun stands behind it.
 	float behind = pow(max(dot(normalize(VERTEX), light), 0.0), 4.0);
-	ALBEDO = mix(dim, bright, clamp(facing * 1.25 - 0.18 + behind * 0.5, 0.0, 1.0) * mix(0.25, 1.0, sun)) * ink.rgb;
+	float lit = clamp(facing * 1.25 - 0.18 + behind * 0.5, 0.0, 1.0) * mix(0.25, 1.0, sun);
+	ALBEDO = as_color(mix(to_light(dim), to_light(bright), lit) * ink.rgb);
 	float fade = 1.0;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	float z = texture(depth_tex, SCREEN_UV).r;

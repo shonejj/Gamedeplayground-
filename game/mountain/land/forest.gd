@@ -7,6 +7,7 @@ const WORLD := "res://mountain/world/"
 const TILE := 256.0  # far trees are drawn in squares this big
 const CELL := 16.0  # near trees are looked up in squares this big
 const KINDS := 3
+const NEAR_ROW := 20  # numbers per near tree: place, colour, how it is shaken
 const MOVED := 6.0  # metres the camera may move before the near trees are gathered again
 
 @export var land: Land
@@ -20,7 +21,6 @@ var _near: Array[MultiMesh] = []
 var _looks: Array[ShaderMaterial] = []
 var _far_look: ShaderMaterial
 var _gathered := Vector3.INF
-var _shaken := {}  # Vector2i cell: Array of [kind, offset in the buffer, seconds left]
 
 
 func _ready() -> void:
@@ -55,7 +55,8 @@ func _ready() -> void:
 		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		if cell not in _cells:
 			_cells[cell] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
-		_cells[cell][kind].append_array(piece)
+		_cells[cell][kind].append_array(piece.slice(0, 12))
+		_cells[cell][kind].append_array(PackedFloat32Array([1, 1, 1, 1, 0, 0, 0, 0]))
 		var tile := Vector2i(floori(at.x / TILE), floori(at.z / TILE))
 		if tile not in tiles:
 			tiles[tile] = PackedFloat32Array()
@@ -82,6 +83,8 @@ func _add_near() -> void:
 			var node := scene.find_child("fir_%d_%d" % [kind, level]) as MeshInstance3D
 			var group := MultiMesh.new()
 			group.transform_format = MultiMesh.TRANSFORM_3D
+			# White, as the web version would otherwise draw every branch black.
+			group.use_colors = true
 			group.use_custom_data = true
 			group.mesh = node.mesh
 			_near.append(group)
@@ -154,7 +157,7 @@ func density_at(at: Vector3) -> float:
 	for z in range(-1, 2):
 		for x in range(-1, 2):
 			for kind: PackedFloat32Array in _cells.get(middle + Vector2i(x, z), []):
-				count += kind.size() / 16
+				count += kind.size() / NEAR_ROW
 	return clampf(count / 22.0, 0.0, 1.0)
 
 
@@ -189,6 +192,6 @@ func _gather(from: Vector3) -> void:
 					pieces[kind].append_array(_cells[cell][kind])
 		for kind in KINDS:
 			var group := _near[level * KINDS + kind]
-			group.instance_count = pieces[kind].size() / 16
+			group.instance_count = pieces[kind].size() / NEAR_ROW
 			if group.instance_count > 0:
 				group.buffer = pieces[kind]

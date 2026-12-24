@@ -25,7 +25,7 @@ void vertex() {
 	is_swept = (code / 32) % 2;
 	paint = COLOR.rgb;
 	if ((code / 16) % 2 == 1) {
-		paint = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : tint;
+		paint = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : to_light(tint);
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize(MODEL_NORMAL_MATRIX * NORMAL);
@@ -47,7 +47,7 @@ void fragment() {
 	}
 	vec4 c = texture(stuff_tex, vec3(UV, float(stuff)));
 	vec3 n = texture(shape_tex, vec3(UV, float(stuff))).xyz;
-	c.rgb *= paint;
+	c.rgb = to_light(c.rgb) * paint;
 	vec3 flat_up = normalize(up);
 	// Snow lies wherever it can fall and does not slide off.
 	float lump = texture(snow_tex, world.xz * 0.31 + world.y * 0.17).b;
@@ -58,7 +58,7 @@ void fragment() {
 		lies = 1.0;
 	}
 	shade = mix(0.16, 1.0, UV2.x) * mix(n.z, 1.0, lies);
-	ALBEDO = mix(c.rgb, SNOW * mix(0.93, 1.0, lump), lies);
+	ALBEDO = as_color(mix(c.rgb, SNOW * mix(0.93, 1.0, lump), lies));
 	ROUGHNESS = mix(c.a, 0.8, lies);
 	SPECULAR = stuff == GLASS ? mix(0.9, 0.3, lies) : 0.4;
 	METALLIC = 0.0;
@@ -68,7 +68,7 @@ void fragment() {
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.0;
 	if (stuff == WINDOW) {
-		EMISSION = c.rgb * glow * (1.0 - lies);
+		EMISSION = as_color(c.rgb * glow * (1.0 - lies));
 	}
 }
 

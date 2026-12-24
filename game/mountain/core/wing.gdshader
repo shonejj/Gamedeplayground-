@@ -19,7 +19,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(stuff_tex, vec3(UV, float(stuff)));
-	ALBEDO = c.rgb * paint;
+	ALBEDO = as_color(to_light(c.rgb) * paint);
 	NORMAL_MAP = vec3(texture(shape_tex, vec3(UV, float(stuff))).xy, 1.0);
 	NORMAL_MAP_DEPTH = 0.7;
 	ROUGHNESS = 0.55;

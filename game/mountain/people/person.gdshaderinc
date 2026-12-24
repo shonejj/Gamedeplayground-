@@ -10,7 +10,7 @@ uniform sampler2D surface_tex : filter_linear, repeat_disable;
 vec3 dress(vec2 uv, vec3 jacket, vec3 trousers, vec3 bright, out float shade) {
 	vec4 mask = texture(mask_tex, uv);
 	shade = mask.a;
-	return texture(color_tex, uv).rgb + jacket * mask.r + trousers * mask.g + bright * mask.b;
+	return to_light(texture(color_tex, uv).rgb) + jacket * mask.r + trousers * mask.g + bright * mask.b;
 }
 
 float baked_sun(vec3 at) {

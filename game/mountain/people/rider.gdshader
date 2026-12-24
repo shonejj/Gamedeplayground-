@@ -21,11 +21,11 @@ void vertex() {
 
 void fragment() {
 	float crease;
-	vec3 c = dress(UV, jacket, trousers, bright, crease);
+	vec3 c = dress(UV, to_light(jacket), to_light(trousers), to_light(bright), crease);
 	shade = crease;
 	float crust = texture(snow_tex, UV * 2.6).b;
 	float white = smoothstep(0.50, 0.62, crust * 0.7 + snowy * 0.42 + up.y * 0.14 - 0.10) * smoothstep(0.0, 0.2, snowy);
-	ALBEDO = mix(c, SNOW, white);
+	ALBEDO = as_color(mix(c, SNOW, white));
 	NORMAL_MAP = texture(fold_tex, UV).xyz;
 	NORMAL_MAP_DEPTH = 1.2;
 	ROUGHNESS = 0.72;

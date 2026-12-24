@@ -72,9 +72,11 @@ func _add_air() -> void:
 	air.sky = sky
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	air.ambient_light_color = AIR
-	air.ambient_light_energy = AIR_ENERGY
+	# The film curve of the other renderers makes shade lighter.
+	var energy := AIR_ENERGY * (1.12 if renderer == "gl_compatibility" else 1.0)
+	air.ambient_light_energy = energy
 	air.ambient_light_sky_contribution = 0.0
-	var light := AIR.srgb_to_linear() * AIR_ENERGY
+	var light := AIR.srgb_to_linear() * energy
 	RenderingServer.global_shader_parameter_set("air_light", Vector3(light.r, light.g, light.b))
 	# Haze: thin up high, thick in the valleys, brighter towards the sun.
 	air.fog_enabled = true

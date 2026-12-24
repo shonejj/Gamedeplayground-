@@ -33,7 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = texture(stuff_tex, vec3(UV, float(stuff))).rgb * tint;
+	ALBEDO = as_color(to_light(texture(stuff_tex, vec3(UV, float(stuff))).rgb) * to_light(tint));
 	NORMAL_MAP = vec3(texture(shape_tex, vec3(UV, float(stuff))).xy, 1.0);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.2;

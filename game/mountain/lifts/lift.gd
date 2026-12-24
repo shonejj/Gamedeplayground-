@@ -126,7 +126,7 @@ func _sway(i: int, delta: float, time: float, pulled: float) -> void:
 			push += Vector3(0.22, 0.0, 0.10 if i % 2 else -0.10) * _speed / RIDE_SPEED
 			on_wheels = true
 	if on_wheels and _on_wheels[i] == 0:
-		Soundscape.hit("clack", car_transform(i).origin, 0.9 if i == _car else 0.5)
+		Soundscape.hit("clack", car_transform(i).origin, 0.55 if i == _car else 0.4)
 	_on_wheels[i] = int(on_wheels)
 	_swings[i].step(minf(delta, 0.05), push)
 

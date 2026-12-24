@@ -25,10 +25,16 @@ varying vec3 world;
 varying vec2 path; // metres across, metres along
 varying vec3 way; // direction x and z, strength
 varying float kind;
+varying float even; // 1 where the printed tracks fit, 0 where a bend would squeeze or stretch them
 varying float sun;
 varying float shade;
 varying float glint;
 varying vec3 flat_n;
+
+vec2 path_at(ivec2 spot) {
+	vec4 p = round(texelFetch(path_tex, clamp(spot, ivec2(0), textureSize(path_tex, 0) - 1), 0) * 255.0);
+	return vec2((p.r * 256.0 + p.g - 32768.0) * 0.01, (p.b * 256.0 + p.a) * 0.04);
+}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
@@ -36,12 +42,20 @@ void vertex() {
 	world.y = texelFetch(height_tex, spot, 0).r + VERTEX.y;
 	VERTEX.y = world.y;
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	vec4 p = round(texelFetch(path_tex, spot, 0) * 255.0);
 	vec4 w = texelFetch(path_way_tex, spot, 0);
-	path = vec2((p.r * 256.0 + p.g - 32768.0) * 0.01, (p.b * 256.0 + p.a) * 0.04);
+	path = path_at(spot);
 	float a = w.r * TAU;
 	kind = round(w.g * 2.55);
 	way = vec3(sin(a), cos(a), w.b);
+	even = 0.0;
+	if (w.b > 0.02) {
+		// How far the track picture moves for a step of one cell to each side.
+		vec2 wrong = vec2(0.0);
+		for (int i = -1; i < 2; i += 2) {
+			wrong = max(wrong, abs(vec2(length(path_at(spot + ivec2(i, 0)) - path), length(path_at(spot + ivec2(0, i)) - path)) / cell - 1.0));
+		}
+		even = 1.0 - smoothstep(0.15, 0.55, max(wrong.x, wrong.y));
+	}
 }
 
 // Smoother than plain blending between points 2 m apart, which shows as creases close by.
@@ -93,13 +107,6 @@ void fragment() {
 	float dent = mix(0.5, fine.b, wild) * 0.45 + wide.b * 0.35 + broad.b * 0.20;
 	float loose = 0.0;
 	if (way.z > 0.02 && close > 0.0) {
-		// In sharp bends the printed tracks would be squeezed or pulled apart. Leave them out there.
-		mat2 step_world = mat2(dFdx(world.xz), dFdy(world.xz));
-		mat2 step_path = mat2(dFdx(path), dFdy(path));
-		mat2 bend = step_path * inverse(step_world);
-		vec2 size = vec2(length(vec2(bend[0][0], bend[1][0])), length(vec2(bend[0][1], bend[1][1])));
-		vec2 wrong = abs(size - 1.0);
-		float even = 1.0 - smoothstep(0.12, 0.45, max(wrong.x, wrong.y));
 		vec4 t = on_run > 0.0 ? texture(tracks_tex, vec2(path.x / 39.0 + 0.5, path.y / 80.0))
 				: texture(lines_tex, vec2(path.x / 18.0 + 0.5, path.y / 80.0));
 		vec2 slope = t.xy * 2.0 - 1.0;
@@ -163,7 +170,7 @@ void fragment() {
 		n = normalize(mix(n, rn, smoothstep(0.05, 0.4, cover.r)));
 		icy *= 1.0 - bared;
 	}
-	ALBEDO = color;
+	ALBEDO = as_color(color);
 	ROUGHNESS = mix(mix(0.72, 0.88, bared), 0.12, icy);
 	SPECULAR = mix(0.35, 0.5, icy);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -173,7 +180,8 @@ void fragment() {
 	shade = (0.42 + 0.58 * surface.a) * mix(1.0, 0.72 + 0.5 * dent, 0.8);
 	AO = min(shade, 1.0);
 	AO_LIGHT_AFFECT = 0.0;
-	EMISSION = color * vec3(0.10, 0.12, 0.15) * (1.0 - surface.b) * (1.0 - bared); // thrown back from sunny snow
+	// Thrown back from sunny snow all around.
+	EMISSION = as_color(color * vec3(0.10, 0.12, 0.15) * (1.0 - surface.b) * (1.0 - bared));
 	glint = 0.0;
 	if (away < 150.0) {
 		// Every grain faces its own way, and flashes when that happens to be between you and the sun.

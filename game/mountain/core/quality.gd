@@ -57,4 +57,5 @@ func apply() -> void:
 	var most: float = [2200.0, 1000.0, 720.0, 420.0][level]
 	view.scaling_3d_scale = clampf(most / maxf(lines, 1.0), 0.25, 1.0)
 	blur.visible = Journey.settings.blur and level < 2
+	weather.set_rich(level < 2)
 	weather.set_shadows(level < 3)
