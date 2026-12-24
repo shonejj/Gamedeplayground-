@@ -11,6 +11,7 @@ uniform sampler2D path_way_tex : filter_nearest, repeat_disable; // direction, k
 uniform sampler2D surface_tex : filter_linear_mipmap, repeat_disable; // normal x, normal z, sun, hollows
 uniform sampler2D cover_tex : filter_linear_mipmap_anisotropic, repeat_disable; // rock, run, ice, tree shade
 uniform sampler2D snow_tex : filter_linear_mipmap_anisotropic, repeat_enable; // normal, hollows, spark
+uniform sampler2D ice_tex : filter_linear_mipmap_anisotropic, repeat_enable; // cracks
 uniform sampler2D spark_tex : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D tracks_tex : filter_linear_mipmap_anisotropic, repeat_enable; // normal, hollows, loose snow
 uniform sampler2D lines_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -140,21 +141,33 @@ void fragment() {
 	vec3 snow = SNOW * (0.86 + 0.20 * dent);
 	snow *= mix(vec3(1.0), vec3(0.965, 0.98, 1.0), on_run * (1.0 - loose));
 
-	// --- Ice: deep blue-green with pale cracks and wind-blown snow ---
+	// --- Ice: grey-green and clear, with long white cracks, trapped bubbles and blown snow ---
 	vec3 color = snow;
 	float icy = 0.0;
+	float polish = 0.0;
 	if (cover.b > 0.05) {
-		vec2 q = world.xz + (broad.xy - 0.5) * 30.0;
-		vec4 frost = texture(rock_tex, q / 170.0);
-		vec4 frost2 = texture(rock_tex, q.yx / 47.0);
-		float deep = smoothstep(0.34, 0.64, texture(snow_tex, world.xz / 560.0 + 0.2).b * 0.8 + broad.b * 0.2);
-		vec3 ice = mix(vec3(0.020, 0.105, 0.170), vec3(0.150, 0.385, 0.450), deep);
-		ice += vec3(0.16, 0.21, 0.22) * smoothstep(0.2, 0.7, frost2.b) * (0.3 + 0.7 * deep);
-		float lines = (1.0 - smoothstep(0.10, 0.20, frost.b)) + (1.0 - smoothstep(0.08, 0.17, frost2.b)) * 0.4;
-		ice = mix(ice, vec3(0.74, 0.85, 0.89), clamp(lines, 0.0, 0.85));
-		float patches = texture(snow_tex, world.zx / 640.0 + 0.6).b * 0.62 + texture(snow_tex, world.xz / 150.0).b * 0.38;
-		float dusted = smoothstep(0.53, 0.60, patches + 0.10 * (fine.b - 0.5) + 0.22 * (1.0 - smoothstep(0.5, 0.95, cover.b)));
-		icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.96);
+		vec2 q = world.xz + (broad.xy - 0.5) * 14.0;
+		float deep = smoothstep(0.30, 0.70, texture(snow_tex, world.xz / 690.0 + 0.2).b * 0.75 + broad.b * 0.25);
+		vec3 ice = mix(vec3(0.100, 0.215, 0.265), vec3(0.330, 0.500, 0.545), deep);
+		// Frost and old skate marks lie on top and make it milky.
+		float milky = smoothstep(0.25, 0.75, texture(rock_tex, q / 83.0).a * 0.6 + fine.b * 0.4);
+		ice = mix(ice, vec3(0.60, 0.72, 0.76), milky * 0.42);
+		vec3 broken = texture(ice_tex, world.xz / 240.0).rgb; // metres to cracks (1 is 1.6), and how broken a plate is
+		float width = clamp(away * 0.0006, 0.0, 0.4);
+		float lines = (1.0 - smoothstep(0.01, 0.06 + width, broken.r)) * 0.95;
+		lines += (1.0 - smoothstep(0.05, 0.6, broken.r)) * 0.22; // light caught along the break
+		lines += (1.0 - smoothstep(0.01, 0.06 + width, broken.b)) * step(0.45, broken.g) * 0.45 * close;
+		lines += pressed * 0.45; // edges scratch it white
+		ice = mix(ice, vec3(0.80, 0.88, 0.91), clamp(lines, 0.0, 0.92));
+		float bubbles = smoothstep(0.80, 0.90, texture(spark_tex, world.xz / 21.0).b) * smoothstep(0.45, 0.65, wide.b) * close;
+		ice = mix(ice, vec3(0.78, 0.87, 0.90), bubbles * 0.5);
+		// Snow lies in long drifts across it, thicker towards the shore.
+		vec2 wind = vec2(world.x * 0.92 + world.z * 0.39, world.z * 0.92 - world.x * 0.39);
+		float drifts = texture(snow_tex, wind / vec2(420.0, 150.0) + 0.6).b * 0.55 + texture(snow_tex, wind / vec2(130.0, 52.0)).b * 0.45;
+		float shore = 1.0 - smoothstep(0.45, 0.98, cover.b);
+		float dusted = smoothstep(0.455, 0.60, drifts + 0.16 * (fine.b - 0.5) + 0.30 * shore);
+		icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.97);
+		polish = icy * (1.0 - milky * 0.6) * (1.0 - clamp(lines, 0.0, 1.0));
 		color = mix(snow * vec3(0.97, 0.99, 1.0), ice, icy);
 	}
 	n = normalize(mix(sn, vec3(0.0, 1.0, 0.0), icy));
@@ -171,7 +184,7 @@ void fragment() {
 		icy *= 1.0 - bared;
 	}
 	ALBEDO = as_color(color);
-	ROUGHNESS = mix(mix(0.72, 0.88, bared), 0.12, icy);
+	ROUGHNESS = mix(mix(0.72, 0.88, bared), 0.42, icy) - polish * 0.24;
 	SPECULAR = mix(0.35, 0.5, icy);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// Shade from far trees is painted in; near trees cast real shadows.

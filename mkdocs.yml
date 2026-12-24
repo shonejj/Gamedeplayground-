@@ -44,6 +44,7 @@ nav:
       - Stages and roadmap: design/roadmap.md
   - Making assets:
       - Mountain, models, sound, music: asset-pipeline.md
+      - Realistic look, movement and sound: realism.md
       - Tools and AI: tools.md
       - Free add-ons and assets: free-library.md
   - Releases:

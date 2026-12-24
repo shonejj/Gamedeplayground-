@@ -6,8 +6,10 @@ Every asset and library in the game. **Add a line here whenever you add somethin
 
 | What | Made by | Licence | Notes |
 |---|---|---|---|
-| The mountain, all models, surfaces, touch buttons | This project, with `tools/world` | Same as the project | Original |
-| All sound effects, wind and ski sounds | This project, with jsfxr and `tools/world/make_sounds.py` | Same as the project | Original |
+| Bodies and joints of the people | [MakeHuman](https://github.com/makehumancommunity/mpfb2) community | CC0 1.0 | Read by `tools/world/make_people.py`. Clothes are original |
+| The mountain, all other models, surfaces, touch buttons | This project, with `tools/world` | Same as the project | Original |
+| All sounds of the mountain | This project, with `tools/world/make_sounds.py` | Same as the project | Original |
+| Sound effects of the earlier prototype | This project, with jsfxr | Same as the project | Original |
 | Snow theme, and the earlier camp theme | This project, played with the FluidR3 GM soundfont | Music: the project's. Soundfont: MIT | Composed in `tools/music` |
 | Fredoka (font) | The Fredoka Project Authors | SIL Open Font License 1.1 | From Google Fonts. Licence text in `game/mountain/ui` |
 | Sprites, tiles and icon of the earlier prototype | This project, with `tools/sprites` and `tools/textures` | Same as the project | Original |

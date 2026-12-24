@@ -22,6 +22,7 @@ var _inks: Array[Color] = []
 var _last: Array[PackedVector2Array] = []  # left and right end of the newest mark in every lane
 var _is_fresh := true
 var _steps := [Vector3.INF, Vector3.INF]
+var _stepping_in := 0.0  # seconds until both boots are in their bindings
 
 
 func _ready() -> void:
@@ -44,8 +45,9 @@ func _ready() -> void:
 	rider.fell.connect(func(_push: Vector3) -> void: _dent(rider.position, 1.1, 0.8))
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_follow(Vector2(rider.position.x, rider.position.z))
+	_stepping_in = 0.3 if rider.state == Rider.State.WALK else maxf(0.0, _stepping_in - delta)
 	_mark_skis()
 	_mark_boots()
 	if rider.state == Rider.State.FALL and rider.speed() > 1.0:
@@ -104,7 +106,7 @@ func _softness(at: Vector3) -> float:
 func _mark_skis() -> void:
 	var skis := body.skis_on_snow()
 	for i in 2:
-		if skis.is_empty():
+		if skis.is_empty() or _stepping_in > 0.0:
 			lift(i)
 			continue
 		var ski := skis[i]

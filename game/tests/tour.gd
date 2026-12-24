@@ -297,9 +297,10 @@ func _lake() -> void:
 
 
 func _gorge() -> void:
-	_put(Vector2(259, 158), Vector2(188.7, 196.6))
+	var bridge: Dictionary = Land.places.bridges[1]
+	_put(Vector2(bridge.a[0], bridge.a[2]), Vector2(bridge.b[0], bridge.b[2]))
 	Input.action_press("move_up")
-	await _wait(5.0)
+	await _wait(6.0)
 	await _snap("gorge")
 
 

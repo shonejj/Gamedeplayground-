@@ -14,16 +14,18 @@ const server = http.createServer((req, res) => {
   });
 });
 
-// Share of the middle of the screen that differs between two pictures, measured in the browser.
+// Share of the middle of the screen that differs between two pictures, measured in the browser. The
+// pictures are made very small first: glitter, falling snow and far woods average out, a moving view does not.
 const changed = (page, a, b) => page.evaluate(async (urls) => {
   const [p, q] = await Promise.all(urls.map(async (u) => {
     const img = await createImageBitmap(await (await fetch(u)).blob());
-    const c = new OffscreenCanvas(img.width, img.height).getContext("2d");
-    c.drawImage(img, 0, 0);
-    return c.getImageData(img.width * 0.3, img.height * 0.3, img.width * 0.4, img.height * 0.4).data;
+    const c = new OffscreenCanvas(64, 36).getContext("2d");
+    c.imageSmoothingQuality = "high";
+    c.drawImage(img, img.width * 0.2, img.height * 0.15, img.width * 0.6, img.height * 0.6, 0, 0, 64, 36);
+    return c.getImageData(0, 0, 64, 36).data;
   }));
   let n = 0;
-  for (let i = 0; i < p.length; i += 4) n += Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) > 24;
+  for (let i = 0; i < p.length; i += 4) n += Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) > 20;
   return n / (p.length / 4);
 }, [a, b].map((x) => "data:image/png;base64," + x.toString("base64")));
 
@@ -47,13 +49,17 @@ async function run(browser, url, name, options, start, move) {
   await frames(page, 4);
   await shot(0);
   await start(page);
-  await frames(page, 18);
-  const before = await shot(1);
-  await frames(page, 3);
-  const idle = await shot(2);
+  // The view flies down to the player and then rests.
+  await frames(page, 16);
+  let idle = await shot(1), still = 1;
+  for (let i = 0; i < 12 && still > 0.05; i++) {
+    const before = idle;
+    await frames(page, 3);
+    idle = await shot(2);
+    still = await changed(page, before, idle);
+  }
   await move(context, page);
-  const after = await shot(3);
-  const still = await changed(page, before, idle), moved = await changed(page, idle, after);
+  const moved = await changed(page, idle, await shot(3));
   await context.close();
   const errors = log.filter((l) => /ERROR/.test(l) && !/GL Driver Message/.test(l));
   const ok = log.some((l) => l.includes("GAME_READY")) && !errors.length && moved > 0.2 && moved > still * 2;

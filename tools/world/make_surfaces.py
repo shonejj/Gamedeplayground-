@@ -162,6 +162,35 @@ def rock():
     save("rock.png", *slopes(h, 20), tone, 0.5 - ledge * 1.1)
 
 
+def plates(size, count, seed):
+    """Ice breaks into plates. How far every point is from the nearest crack (1 = a plate's width), and
+    a number of its own for each plate."""
+    rng = np.random.default_rng(seed)
+    at = np.stack(np.meshgrid(np.arange(count), np.arange(count)), -1).reshape(-1, 2) + rng.random((count * count, 2))
+    at = (at / count) % 1.0
+    y, x = (np.mgrid[0:size, 0:size] + 0.5) / size
+    # Cracks wander a little instead of running dead straight.
+    x = x + layers((count, count), seed + 1, 4, (size, size)) * 0.10 / count
+    y = y + layers((count, count), seed + 7, 4, (size, size)) * 0.10 / count
+    here = np.stack([x, y], -1) % 1.0
+    tree = cKDTree(at, boxsize=1.0)
+    _, near = tree.query(here, k=7)
+    away = at[near] - here[..., None, :]
+    away -= np.round(away)
+    first, other = away[..., :1, :], away[..., 1:, :]
+    apart = other - first
+    edge = ((other**2).sum(-1) - (first**2).sum(-1)) / (2 * np.sqrt((apart**2).sum(-1)))
+    return edge.min(-1) * count, rng.random(count * count)[near[..., 0]]
+
+
+def ice():
+    """Red: metres to the nearest long crack. Green: how broken this plate is. Blue: metres to a small crack."""
+    metres = 240
+    far, own = plates(1024, 7, 31)
+    near, _ = plates(1024, 22, 47)
+    save("ice.png", far * metres / 7 / 1.6, own, near * metres / 22 / 1.6)
+
+
 def clouds():
     size = (512, 512)
     y, x = (np.mgrid[0:512, 0:512] - 255.5) / 256
@@ -200,6 +229,7 @@ def main():
         h, soft, px = skiers(size, metres, count, swings, spread, 7, groomed)
         save(name, *slopes(h, 0.5 / px), np.clip(0.5 + (h - gaussian_filter(h, 7, mode="wrap")) * 7, 0, 1), soft)
     rock()
+    ice()
     clouds()
 
 

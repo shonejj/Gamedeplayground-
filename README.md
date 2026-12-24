@@ -16,7 +16,7 @@ One project builds for Windows, Linux, macOS, web, Android and iOS.
 ```bash
 tools/setup.sh                          # Godot and the asset tools, inside this folder
 .tools/godot --path game --editor       # open the project
-tools/check.sh                          # style checks and play tests
+tools/check.sh                          # style checks and about 800 play-test checks
 tools/build_assets.sh                   # rebuild the mountain, models, sounds, music
 ```
 
@@ -26,6 +26,7 @@ On Windows or macOS, install Godot 4.8 (standard version) and open `game/project
 |---|---|
 | [The game](docs/design/overview.md), [how it plays](docs/design/systems.md), [roadmap](docs/design/roadmap.md) | The plan |
 | [Project layout](docs/project-layout.md), [asset pipeline](docs/asset-pipeline.md) | Where things are and how they are made |
+| [Realistic look, movement and sound](docs/realism.md) | How it is done, with sources, and what to use to make pictures and models |
 | [Tools and AI](docs/tools.md), [free library](docs/free-library.md) | Making and finding art and sound |
 | [How to release](docs/releasing.md) | Versions, builds, website |
 | [Credits](docs/credits.md), [research report](docs/GAME_DEV_RESEARCH.md) | Licences and sources |

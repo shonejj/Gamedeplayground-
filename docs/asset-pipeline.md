@@ -6,7 +6,7 @@ Everything you see and hear in Powderwing, except the font, is made by scripts i
 tools/build_assets.sh
 ```
 
-A full rebuild takes under two minutes and gives the same result every time.
+A full rebuild takes about three minutes and gives the same result every time. What each technique is for: [realistic look, movement and sound](realism.md).
 
 ## The mountain
 
@@ -24,17 +24,35 @@ Run `tools/check.sh` afterwards. The play tests walk, ski, climb and ride throug
 
 ## Models
 
-`tools/world/make_kit.py` builds every model from simple shapes: people, trees, rocks, cable cars, chairs, pylons, stations, cabins, bridges, the wing. They end up in one file, `kit.glb`.
+| Script | Makes |
+|---|---|
+| `make_people.py` | One skier with 23 bones and clothes, and a light version for everyone else |
+| `make_kit.py` | Stations, cable cars, chairs, pylons, cabins, bridges, gates, lamps, benches, snowman, wing, skis |
+| `make_trees.py` | Firs: branches with modelled needles, whole trees, and pictures of them for far away |
+| `make_cliffs.py` | Broken rock: five cliffs and four boulders |
 
-To use a model made elsewhere, for example in [Blender](https://www.blender.org) or from [Kenney](https://kenney.nl) or [Quaternius](https://quaternius.com), give it the same name in the kit file. Paint parts that should change colour, such as jackets, with see-through vertex colour.
+`make_people.py` reads the human body from MakeHuman. Get it once with `git clone https://github.com/makehumancommunity/mpfb2 ~/makehumancommunity/mpfb2`. Without it, the rebuild leaves the people as they are.
+
+To use a building made elsewhere, for example in [Blender](https://www.blender.org) or from [Kenney](https://kenney.nl) or [Quaternius](https://quaternius.com), give it the same name in the kit file. The kit stores three things in each corner of a model: its material and tint (vertex colour), how open it is to the light, and how open it is to falling snow (second texture coordinates). `parts.py` works them out.
 
 ## Surfaces
 
-`tools/world/make_surfaces.py` paints rock, snow, clouds and snowflakes that repeat without a seam.
+| Script | Paints |
+|---|---|
+| `make_surfaces.py` | Snow, ski tracks, rock, cracked ice, clouds, snowflakes, powder |
+| `make_materials.py` | 16 materials for buildings and gear: planks, logs, steel, stone, glass, cloth and so on |
 
-## Sound effects
+All of them repeat without a seam.
 
-Short sounds are one line of numbers each in `tools/sfx/make_sfx.mjs`. Design a sound by ear at [sfxr.me](https://sfxr.me), copy the numbers in, and run `npm run build` in `tools/sfx`. Softer sounds, the wind and the skis are made in `tools/world/make_sounds.py`. In code: `Sfx.play("puff")`.
+## Sound
+
+`tools/world/make_sounds.py` makes all 55 sounds: skis, steps, wind, wing, motor, village, birds, bells. To check the result, record scripted moments of the real game:
+
+```bash
+tools/listen.sh build/listen     # one minute; writes sound.wav, a picture and a table of loudness
+```
+
+`life/soundscape.gd` decides what you hear and how loudly. The retro sounds of the earlier prototype are in `tools/sfx/make_sfx.mjs`.
 
 ## Music
 
@@ -46,7 +64,12 @@ Short sounds are one line of numbers each in `tools/sfx/make_sfx.mjs`. Design a 
 tools/film.sh powderwing.mp4            # plays scripted scenes and films them
 ```
 
-Pictures for this website come from `game/tests/tour.tscn`, which plays short scenes of the real game.
+```bash
+tools/look.sh build/look lake gorge          # still views from fixed places
+tools/look.sh --play build/look ski glide    # pictures of short played scenes
+```
+
+`RENDERER=mobile` or `RENDERER=gl_compatibility` in front shows what phones and browsers draw.
 
 ## Pixel sprites from 3D models (earlier prototype)
 

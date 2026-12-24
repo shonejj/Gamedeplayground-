@@ -57,8 +57,7 @@ func _film_title() -> void:
 	_action()
 	await _wait(2.6)
 	_quick_start()
-	_game.camera.closeness = 0.0
-	create_tween().tween_property(_game.camera, "closeness", 1.0, 2.6).set_trans(Tween.TRANS_SINE)
+	_game.camera.fly_in()
 	await _wait(3.4)
 
 

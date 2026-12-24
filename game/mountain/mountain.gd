@@ -39,6 +39,7 @@ func _ready() -> void:
 	apply_settings()
 	rider.set_physics_process(false)
 	camera.closeness = 0.0
+	camera.from_title = true
 	hud.visible = false
 	touch.visible = false
 	menu.show_title()
@@ -83,8 +84,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	Kit.set_focus(rider.visible_position + Vector3.UP * 1.4)
-	forest.set_focus(rider.visible_position + Vector3.UP * 1.4)
+	# What stands between the player and the camera turns see-through, but not in the title view.
+	var seen := rider.visible_position + Vector3.UP * (1.4 if camera.closeness > 0.6 else -9999.0)
+	Kit.set_focus(seen)
+	forest.set_focus(seen)
 	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
 	_marker.visible = rider.is_physics_processing()
 
@@ -125,7 +128,7 @@ func _ride(up: bool) -> void:
 func _start() -> void:
 	rider.set_physics_process(true)
 	hud.visible = true
-	create_tween().tween_property(camera, "closeness", 1.0, 2.6).set_trans(Tween.TRANS_SINE)
+	camera.fly_in()
 
 
 func _restart() -> void:

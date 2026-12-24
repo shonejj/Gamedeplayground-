@@ -34,3 +34,4 @@ You start walking. Put the stick downhill and the skis go on by themselves. Hold
 - **See the plan:** [the game](design/overview.md), [how it plays](design/systems.md), [roadmap](design/roadmap.md)
 - **Work on it:** [set up your computer](getting-started.md), [how the project is organised](project-layout.md)
 - **Change the mountain, models and sound:** [asset pipeline](asset-pipeline.md)
+- **See how the realistic look is made:** [look, movement and sound](realism.md)

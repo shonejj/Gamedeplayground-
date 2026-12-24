@@ -109,6 +109,7 @@ func _ready() -> void:
 	_ways = ways.get_image()
 	ground.set_shader_parameter("path_way_tex", ways)
 	ground.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
+	ground.set_shader_parameter("ice_tex", load(WORLD + "ice.png"))
 	ground.set_shader_parameter("spark_tex", load(WORLD + "snow.png"))
 	ground.set_shader_parameter("tracks_tex", load(WORLD + "tracks.png"))
 	ground.set_shader_parameter("lines_tex", load(WORLD + "lines.png"))

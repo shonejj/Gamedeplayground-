@@ -9,8 +9,9 @@ Checked in December 2026. **Tested** means it was run for this project. **Read**
 | Tool | Used for | Licence | Status |
 |---|---|---|---|
 | Godot 4.8 | Game engine | MIT | Tested |
-| Blender 5.3 (as a Python module) | Turning models into sprites (earlier prototype) | GPL; what you make is yours | Tested |
-| NumPy, SciPy, Pillow | The mountain, models and surfaces | BSD, BSD, MIT-CMU | Tested |
+| Blender 5.3 (as a Python module) | People, trees, rocks, buildings; sprites of the earlier prototype | GPL; what you make is yours | Tested |
+| NumPy, SciPy, Pillow | The mountain, surfaces and sounds | BSD, BSD, MIT-CMU | Tested |
+| MakeHuman (MPFB 2) | Human bodies with joints | Code GPL-3.0, bodies CC0 | Tested |
 | jsfxr 1.4 | Retro sound effects | Unlicense | Tested |
 | FluidSynth with FluidR3 | Music from notes | LGPL, MIT | Tested |
 | ffmpeg, sox | Audio and video conversion | LGPL/GPL | Tested |
@@ -54,6 +55,8 @@ You own what you draw with these, whatever the program's own licence is.
 | [PixelLab](https://www.pixellab.ai) | Made for game sprites: 4 or 8 directions, animation, tiles. Connects to Claude Code | You own the results and may sell them. You may not train AI on them. **Read** | Small free tier, then from about $12 a month (**Listed**) |
 | [Retro Diffusion](https://www.retrodiffusion.ai) | Pixel art without a subscription | **Listed** | Pay per use |
 | SpriteCook | Sprites from inside Claude (plugin) | **Listed** | Not checked |
+
+For realistic pictures and 3D models, see [what to use to generate pictures like the references](realism.md#what-to-use-to-generate-pictures-like-the-references).
 
 **Suggestion:** Powderwing needs no pixel art, so there is nothing to buy now. For a pixel-art game, try PixelLab's free tier for portraits and item icons, and use our own 3D-to-sprite maker for characters, because AI still struggles to keep one character identical over 8 directions and many frames.
 

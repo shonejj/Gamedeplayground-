@@ -35,11 +35,13 @@ docker compose -f tools/docker/compose.yaml run --rm toolbox tools/build_assets.
 
 | Command | What it does |
 |---|---|
-| `tools/check.sh` | Code style, clean import and about 500 play-test checks, in half a minute. Run it before each commit |
+| `tools/check.sh` | Code style, clean import and about 800 play-test checks, in under a minute. Run it before each commit |
 | `tools/check.sh lift wing` | Only the mountain tests with "lift" or "wing" in the name |
 | `tools/build_assets.sh` | Rebuild the mountain, models, sounds and music |
 | `tools/export.sh web` | Build one platform (or several: `web linux android`) |
 | `node tools/web_test.cjs build/web` | Test the web build in a real browser (needs `npm i playwright`) |
+| `tools/look.sh --play build/look ski glide` | Take pictures of short played scenes |
+| `tools/listen.sh build/listen` | Record and measure the sound |
 | `tools/film.sh film.mp4` | Film scripted scenes of the game (Linux, needs `xvfb` and `ffmpeg`) |
 | `.tools/godot --path game -- --touch` | Play with the touch controls showing |
 

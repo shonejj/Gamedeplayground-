@@ -12,10 +12,18 @@ sheet() { # model output [options]
   "$PY" tools/sprites/render_sprites.py "art/models/$model.glb" "game/assets/sprites/$out" "$@" | tail -1
 }
 
-# The mountain: land, models, surfaces, sounds and touch buttons. About a minute and a half.
-for script in make_world make_kit make_surfaces; do "$PY" "tools/world/$script.py" > /dev/null & done
-wait
-"$PY" tools/world/make_sounds.py game/mountain/sound game/assets/sfx
+# The mountain: land, surfaces, rocks, buildings, trees, people, sounds, touch buttons. About two minutes.
+make() { "$PY" "tools/world/make_$1.py" "${@:2}" > /dev/null; }
+PEOPLE="${MPFB:-$HOME/makehumancommunity/mpfb2}"
+make world & jobs=($!)
+(make surfaces && make materials && make cliffs && make kit && make trees) & jobs+=($!)
+for job in "${jobs[@]}"; do wait "$job"; done
+if [ -d "$PEOPLE" ]; then
+  make people "$PEOPLE"
+else
+  echo "kept the people as they are: to rebuild them, git clone https://github.com/makehumancommunity/mpfb2 $PEOPLE"
+fi
+make sounds game/mountain/sound game/assets/sfx
 "$PY" tools/world/make_icons.py game/mountain/ui
 "$PY" tools/world/make_app_icon.py game/mountain/ui/app_icon.png
 

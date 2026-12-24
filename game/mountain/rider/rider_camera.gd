@@ -7,13 +7,18 @@ const PITCH := 27.0
 const NEAR_BY := 24.0  # distance on foot
 const SKIING := 29.0
 const GLIDING := 40.0
+## The view behind the title, across the top station and down the valley: x, metres above the ground, z.
+const TITLE_FROM := Vector3(-95.0, 45.0, -430.0)
+const TITLE_AT := Vector3(28.0, 2.0, -280.0)
 
 @export var rider: Rider
 
 var yaw := PI
 var zoom := 1.0
-## 0: the title view, circling the player from afar. 1: normal play.
+## 0: far away. 1: normal play.
 var closeness := 1.0
+## Whether the far end of the flight in is the title view, or simply high above the player.
+var from_title := false
 
 var _pitch := deg_to_rad(PITCH)
 var _distance := NEAR_BY
@@ -21,12 +26,20 @@ var _focus := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _hands_off := 0.0  # seconds before the view turns by itself again
 var _turning := 0.0
+var _drifting := 0.0
 
 
 func _ready() -> void:
 	fov = 52.0
 	near = 1.0
 	far = 9000.0
+
+
+## From the title down to the player, wherever that is.
+func fly_in() -> void:
+	from_title = rider.position.distance_to(_title_view().origin) < 500.0
+	closeness = 0.0
+	create_tween().tween_property(self, "closeness", 1.0, 2.6).set_trans(Tween.TRANS_SINE)
 
 
 func snap() -> void:
@@ -57,9 +70,8 @@ func _process(delta: float) -> void:
 	_turning = lerpf(_turning, turn * 1.9, 1.0 - exp(-8.0 * delta))
 	yaw += _turning * delta
 	_hands_off -= delta
-	if closeness < 0.5:
-		yaw += 0.03 * delta
-	elif _hands_off <= 0.0:
+	_drifting += delta
+	if _hands_off <= 0.0:
 		_follow_direction(delta)
 	rider.view_yaw = yaw
 	_place(1.0 - exp(-3.2 * delta))
@@ -129,3 +141,14 @@ func _place(ease_in: float) -> void:
 		past = into * wide * 0.10 + Vector3.UP * 3.5
 	_aim = past if ease_in >= 1.0 else _aim.lerp(past, ease_in * 0.5)
 	look_at(_focus + _aim * smoothstep(0.0, 1.0, closeness), Vector3.UP)
+	if from_title and closeness < 1.0:
+		transform = _title_view().interpolate_with(transform, smoothstep(0.0, 1.0, closeness))
+
+
+func _title_view() -> Transform3D:
+	var side := sin(_drifting * 0.09) * Vector3(9.0, 0.0, -9.0)
+	var from := TITLE_FROM + side
+	var at := TITLE_AT + side * 0.4
+	from.y += rider.land.height_at(TITLE_FROM.x, TITLE_FROM.z)
+	at.y += rider.land.height_at(TITLE_AT.x, TITLE_AT.z)
+	return Transform3D(Basis.IDENTITY, from).looking_at(at)
