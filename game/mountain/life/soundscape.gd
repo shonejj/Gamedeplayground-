@@ -190,7 +190,7 @@ func _mix() -> Dictionary:
 	if rider.state == Rider.State.AIR:
 		mix.rush = maxf(mix.rush, clampf(speed / 26.0, 0.0, 1.0) * 0.45)
 	if rider.state == Rider.State.GLIDE:
-		var diving := smoothstep(Rider.GLIDE_SPEED, Rider.DIVE_SPEED, speed)
+		var diving := smoothstep(Flight.CALM + 1.0, Flight.DIVE - 5.0, speed)
 		mix.rush = 0.24 + 0.46 * diving
 		mix.whistle = 0.045 + 0.16 * diving + 0.05 * absf(rider.bank)
 		mix.flutter = 0.16 + 0.30 * diving + 0.55 * (1.0 - _filled) + 0.12 * absf(rider.bank)

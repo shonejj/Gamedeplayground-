@@ -99,7 +99,7 @@ func _physics_process(_delta: float) -> void:
 	if lift == null:
 		hud.offer_ride(false, false)
 		return
-	var stop := lift.stop_at(rider.position)
+	var stop := lift.station_near(rider.position)
 	var up := lift.goes_up_from(stop)
 	var down := stop > 0
 	hud.offer_ride(up, down)
@@ -109,11 +109,11 @@ func _physics_process(_delta: float) -> void:
 		_ride(false)
 
 
-## The lift whose station the rider is standing in.
+## The lift whose station is close by. On skis too: nobody has to find the stairs.
 func lift_here() -> Lift:
-	if rider.state == Rider.State.WALK:
+	if rider.on_snow() and rider.speed() < 13.0:
 		for lift in lifts:
-			if lift.stop_at(rider.position) >= 0:
+			if lift.station_near(rider.position) >= 0:
 				return lift
 	return null
 

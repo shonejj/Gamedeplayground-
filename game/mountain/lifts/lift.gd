@@ -11,6 +11,10 @@ const TOWERS: Array[float] = [9.0, 14.0, 20.0, 28.0, 40.0, 56.0]  # as in tools/
 const POSTS: Array[float] = [9.0, 14.0, 20.0]
 const HIGHEST_POST := 26.0  # beyond this the chairs need a lattice tower too
 const FLOOR := {"cabin": 5.37, "chair": 5.35}  # from the cable to the passenger's feet
+const FETCH_SPEED := 26.0  # while somebody waits
+const WELCOME := 38.0  # metres around a station from which you can get on
+const DETAIL := 240.0  # cars further away than this hang still
+const GUESTS := 420.0  # and nobody sees who sits in these
 
 @export var land: Land
 
@@ -38,6 +42,9 @@ var _goal := 0
 var _stops: Array[float] = []
 var _stop_spots: Array[Vector3] = []
 var _goes_up := true
+var _doors: Array[float] = []  # how far the end of each platform with the stairs is to the side
+var _turn_up := Basis.IDENTITY
+var _turn_down := Basis.IDENTITY
 
 
 func _ready() -> void:
@@ -53,6 +60,9 @@ func _ready() -> void:
 		var middle := Vector3(pad[0], pad[1] + 2.2, pad[2])
 		_stops.append((middle - first).dot(_along))
 		_stop_spots.append(middle + _side * 11.0)
+		_doors.append(18.0 if stop in ["base", "highdeck"] else 11.0)
+	_turn_up = Basis.looking_at(_along, Vector3.UP)
+	_turn_down = Basis.looking_at(-_along, Vector3.UP)
 	var gap: float = SPACING[plan.kind]
 	_count = int(2.0 * _length / gap)
 	var spots: Array[Transform3D] = []
@@ -81,17 +91,20 @@ func _physics_process(delta: float) -> void:
 		for stop in _stops:
 			var left := absf(stop - _place_of(_car).x)
 			wanted = minf(wanted, maxf(3.0 if stop == _stops[_goal] else 9.0, left * 0.6))
-	elif rider and rider.state == Rider.State.WAIT and rider.lift == self:
-		wanted = RIDE_SPEED
-	_speed = move_toward(_speed, wanted, 12.0 * delta)
+	elif _is_waited_for():
+		# Fetch the next car quickly, then let it roll in slowly.
+		wanted = clampf(_next_car() * 0.9, 3.5, FETCH_SPEED)
+	_speed = move_toward(_speed, wanted, 16.0 * delta)
 	_travel = fmod(_travel + _speed * delta, 2.0 * _length)
 	_shown = _travel
-	if rider == null:
-		return
-	if rider.state == Rider.State.WAIT and rider.lift == self:
+	if _is_waited_for():
 		_try_boarding()
 	elif _car >= 0 and absf(_stops[_goal] - _place_of(_car).x) < 1.2:
 		rider.hop_off()
+
+
+func _is_waited_for() -> bool:
+	return rider != null and rider.lift == self and rider.is_at_car()
 
 
 func _process(delta: float) -> void:
@@ -101,17 +114,33 @@ func _process(delta: float) -> void:
 	_time += delta
 	var pulled := (_speed - _speed_before) / maxf(delta, 0.001)
 	_speed_before = _speed
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else Vector3.ZERO
 	if _guests:
 		_guests.begin()
+	var round_trip := 2.0 * _length
+	var gap := round_trip / _count
+	var right := _side * LANE
+	var last := _line.size() - 1
 	for i in _count:
-		_sway(i, delta, pulled)
-		var at := car_transform(i)
+		var s := fposmod(_shown + i * gap, round_trip)
+		var going_up := s < _length
+		var k := (s if going_up else round_trip - s) / _length * last
+		var piece := mini(int(k), last - 1)
+		var spot := _line[piece].lerp(_line[piece + 1], k - piece)
+		spot += right if going_up else -right
+		var away := spot.distance_squared_to(eye)
+		var at := Transform3D(_turn_up if going_up else _turn_down, spot)
+		if away < DETAIL * DETAIL or i == _car:
+			_sway(i, delta, pulled)
+			var swing := _swings[i].at
+			at.basis *= Basis(Vector3.RIGHT, swing.x) * Basis(Vector3.BACK, swing.z)
 		_cars.set_instance_transform(i, at)
-		if _guests:
+		if _guests and away < GUESTS * GUESTS and i % 3 != 0 and i != _car:
 			# Every third chair is empty; the player's chair always has room.
-			for k in 2 if i % 3 != 0 and i != _car else 0:
-				var seat_at := at.translated_local(Vector3([-1.29, 0.43][k], -5.12, -0.02))
-				_guests.put(i * 2 + k, seat_at, "sit", _time * 0.13 + i * 0.37 + k * 0.5)
+			for side in 2:
+				var seat_at := at.translated_local(Vector3([-1.29, 0.43][side], -5.12, -0.02))
+				_guests.put(i * 2 + side, seat_at, "sit", _time * 0.13 + i * 0.37 + side * 0.5)
 	if _guests:
 		_guests.finish()
 
@@ -134,7 +163,18 @@ func _sway(i: int, delta: float, pulled: float) -> void:
 	_swings[i].step(minf(delta, 0.05), push)
 
 
-## Which stop the player is standing at, or -1.
+## The nearest stop from where one can get on, or -1. No need to climb the stairs: the rider does
+## that alone.
+func station_near(at: Vector3) -> int:
+	for i in _stops.size():
+		var spot := _stop_spots[i] - _side * 6.0
+		var is_level := at.y - spot.y > -16.0 and at.y - spot.y < 9.0
+		if is_level and Vector2(at.x - spot.x, at.z - spot.z).length() < WELCOME:
+			return i
+	return -1
+
+
+## Which platform the player is standing on, or -1.
 func stop_at(at: Vector3) -> int:
 	for i in _stops.size():
 		var spot := _stop_spots[i] - _side * 8.0
@@ -157,9 +197,55 @@ func goes_up_from(stop: int) -> bool:
 
 
 func ask(who: Rider, up_the_hill: bool) -> void:
+	var stop := station_near(who.position)
+	if stop < 0:
+		return
 	rider = who
 	_goes_up = up_the_hill
-	rider.wait_for(self)
+	rider.wait_for(self, _way_to_car(who.position, stop))
+
+
+## Round the station if need be, up the stairs and across the platform to where the cars stop.
+func _way_to_car(from: Vector3, stop: int) -> Array[Vector3]:
+	var middle := _stop_spots[stop] - _side * 11.0
+	var door := _doors[stop]
+	var long := 12.0 if door > 12.0 else 8.0
+	var p := from - middle
+	var x := p.dot(_side)
+	var z := -p.dot(_along)
+	var points: Array[Vector2] = []
+	var is_on_deck := from.y > middle.y - 1.0 and x < door + 1.0 and absf(z) < long + 1.0
+	if not is_on_deck:
+		var near := signf(z) * (long + 3.5) if z != 0.0 else long + 3.5
+		if x < door + 2.5:
+			if x < -10.0 and absf(z) < long + 3.0:
+				points.append(Vector2(-12.5, near))
+			points.append(Vector2(door + 5.0, near))
+		points.append(Vector2(door + 7.0, 0.0))
+		points.append(Vector2(door - 0.5, 0.0))
+	points.append(Vector2(6.4 if _goes_up else 0.6, 0.0))
+	var path: Array[Vector3] = []
+	for point in points:
+		path.append(middle + _side * point.x - _along * point.y)
+	return path
+
+
+## Where somebody looks who waits here: at the cars coming in.
+func facing() -> float:
+	return atan2(_side.x, _side.z)
+
+
+## From the cars towards the stairs.
+func way_out() -> Vector3:
+	return _side
+
+
+## Metres until the next car that goes the right way reaches the platform.
+func _next_car() -> float:
+	var here := _stops[stop_at(rider.position)] if stop_at(rider.position) >= 0 else 0.0
+	var goal := here if _goes_up else 2.0 * _length - here
+	var gap := 2.0 * _length / _count
+	return fposmod(goal - _travel, gap)
 
 
 func release() -> void:
@@ -196,9 +282,11 @@ func _try_boarding() -> void:
 	if stop < 0:
 		rider.state = Rider.State.WALK
 		return
+	if _speed > 8.0:
+		return
 	for i in _count:
 		var place := _place_of(i)
-		if (place.y > 0.0) == _goes_up and absf(place.x - _stops[stop]) < 7.0:
+		if (place.y > 0.0) == _goes_up and absf(place.x - _stops[stop]) < 2.5:
 			_car = i
 			_goal = _stops.size() - 1 if _goes_up else 0
 			_swings[i].speed += Vector3(0.05, 0.0, 0.14 if _goes_up else -0.14)

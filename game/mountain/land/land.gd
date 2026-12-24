@@ -60,6 +60,19 @@ class Deck:
 			floor_y -= lerpf(dip[i], dip[i + 1], k - i) + p.x * aside * ROLL
 		return floor_y
 
+	## Pushes a point out of the space under a station, to the nearest side. Zero when it is outside.
+	func push_out(at: Vector3, room: float) -> Vector3:
+		if is_bridge or slope != 0.0 or at.y > centre.y - 0.8 or at.y < centre.y - 9.0:
+			return Vector3.ZERO
+		var p := (at - centre).rotated(Vector3.UP, -yaw)
+		var deep := Vector2(half.x + room - absf(p.x), half.y + room - absf(p.z))
+		if deep.x <= 0.0 or deep.y <= 0.0:
+			return Vector3.ZERO
+		var out_of := Vector3(signf(p.x) * deep.x, 0.0, 0.0)
+		if deep.y < deep.x:
+			out_of = Vector3(0.0, 0.0, signf(p.z) * deep.y)
+		return out_of.rotated(Vector3.UP, yaw)
+
 	## How far the floor has swung to the side, so many metres from its middle.
 	func out(along: float) -> float:
 		return swing * cos(along / half.y * PI / 2.0)
@@ -184,6 +197,47 @@ func height_at(x: float, z: float) -> float:
 	var top := _heights[k] * (1.0 - a) + _heights[k + 1] * a
 	var bottom := _heights[k + COUNT] * (1.0 - a) + _heights[k + COUNT + 1] * a
 	return top * (1.0 - b) + bottom * b
+
+
+## Rounder ground for skis, which bridge small dips. x: height, y and z: how many metres it rises
+## per metre to the east and to the south. No kinks anywhere, so nothing that follows it shakes.
+func round_at(x: float, z: float) -> Vector3:
+	var u := clampf((x + HALF) / CELL, 1.0, COUNT - 3.001)
+	var v := clampf((z + HALF) / CELL, 1.0, COUNT - 3.001)
+	var i := int(u)
+	var j := int(v)
+	var a := u - i
+	var b := v - j
+	# Weights of four neighbours (a uniform cubic B-spline), and how fast each weight changes.
+	var c := 1.0 - a
+	var w0 := c * c * c / 6.0
+	var w1 := (3.0 * a * a * a - 6.0 * a * a + 4.0) / 6.0
+	var w3 := a * a * a / 6.0
+	var w2 := 1.0 - w0 - w1 - w3
+	var d0 := -0.5 * c * c
+	var d1 := 1.5 * a * a - 2.0 * a
+	var d3 := 0.5 * a * a
+	var d2 := -d0 - d1 - d3
+	var e := 1.0 - b
+	var high := Vector4(
+		e * e * e / 6.0, (3.0 * b * b * b - 6.0 * b * b + 4.0) / 6.0, 0.0, b * b * b / 6.0
+	)
+	high.z = 1.0 - high.x - high.y - high.w
+	var steep := Vector4(-0.5 * e * e, 1.5 * b * b - 2.0 * b, 0.0, 0.5 * b * b)
+	steep.z = -steep.x - steep.y - steep.w
+	var out := Vector3.ZERO
+	var k := (j - 1) * COUNT + i - 1
+	for row in 4:
+		var h0 := _heights[k]
+		var h1 := _heights[k + 1]
+		var h2 := _heights[k + 2]
+		var h3 := _heights[k + 3]
+		var middle := h0 * w0 + h1 * w1 + h2 * w2 + h3 * w3
+		out.x += middle * high[row]
+		out.y += (h0 * d0 + h1 * d1 + h2 * d2 + h3 * d3) * high[row]
+		out.z += middle * steep[row]
+		k += COUNT
+	return Vector3(out.x, out.y / CELL, out.z / CELL)
 
 
 ## Whether this spot lies on a prepared run, where the snow is firm.

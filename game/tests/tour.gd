@@ -130,7 +130,7 @@ func _put(at: Vector2, toward: Vector2, speed := 0.0, height := 0.0) -> void:
 		_rider.state = Rider.State.SKI if height == 0.0 else Rider.State.AIR
 		_rider.velocity = Vector3(way.x, 0.0, way.y) * speed
 		_rider.position.y += height
-		_rider._before = _rider.position
+		_rider.cut()
 	_rider._physics_process(1.0 / 60.0)
 	_rider._process(0.0)
 	_game.camera.snap()

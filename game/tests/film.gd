@@ -111,7 +111,7 @@ func _film_glide() -> void:
 	var from := first + back
 	_put(Vector2(from.x, from.z), Vector2(first.x, first.z), 15.0, 30.0)
 	_rider.position.y = first.y + 16.0
-	_rider._before = _rider.position
+	_rider.cut()
 	_game.camera.snap()
 	await _wait(0.1)
 	_action()

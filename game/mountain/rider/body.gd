@@ -201,10 +201,10 @@ func _change(state: Rider.State) -> void:
 ## Face where the rider is going, lie down into turns, spin and flip in the air.
 func _turn(delta: float) -> void:
 	position = rider.visible_position
-	var up := rider.up
-	var ahead := rider.forward()
+	var up := rider.visible_up
+	var ahead := Vector3(-sin(rider.visible_heading), 0.0, -cos(rider.visible_heading))
 	ahead = (ahead - up * ahead.dot(up)).normalized()
-	basis = basis.orthonormalized().slerp(Basis.looking_at(ahead, up), 1.0 - exp(-16.0 * delta))
+	basis = basis.orthonormalized().slerp(Basis.looking_at(ahead, up), 1.0 - exp(-22.0 * delta))
 	var speed := rider.speed()
 	var slide := 0.0
 	if _state == Rider.State.SKI and speed > 3.0:
@@ -212,6 +212,8 @@ func _turn(delta: float) -> void:
 	_turned = lerpf(_turned, slide, 1.0 - exp(-6.0 * delta))
 	# In a drift the skis point across the way you go.
 	var across := -rider.bank * 0.75 if rider.drifting else 0.0
+	if rider.braking:
+		across = 1.15 if across > 0.0 or _skid > 0.0 else -1.15
 	_skid = lerpf(_skid, across, 1.0 - exp(-7.0 * delta))
 	_roll = lerpf(_roll, rider.bank * (0.85 if rider.drifting else 0.72), 1.0 - exp(-7.0 * delta))
 	var turned := Basis.IDENTITY

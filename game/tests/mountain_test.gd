@@ -144,7 +144,7 @@ func test_trees_stop_you_gently() -> void:
 		if is_inside and _land.normal_at(rows[i], rows[i + 2] + 5.0, 6.0).y > 0.985:
 			tree = Vector2(rows[i], rows[i + 2])
 			break
-	_put(tree + Vector2(0, 9), tree, 9.0)
+	_put(tree + Vector2(0, 2.0), tree, 9.0)
 	var hits := [0]
 	var count := func() -> void: hits[0] += 1
 	_rider.bumped.connect(count)
@@ -154,6 +154,13 @@ func test_trees_stop_you_gently() -> void:
 	_rider.bumped.disconnect(count)
 	_check(hits[0] > 0, "running into a tree is a bump")
 	_check(_flat().distance_to(tree) > 0.4, "and you do not end up inside it")
+	_put(tree + Vector2(0.3, 14), tree, 11.0)
+	hits[0] = 0
+	_rider.bumped.connect(count)
+	Input.action_press("move_up")
+	await _wait(1.6)
+	_rider.bumped.disconnect(count)
+	_check(hits[0] == 0, "skis turn aside a little for a tree straight ahead")
 
 
 func _test_run(title: String, slowest: float) -> void:
@@ -795,6 +802,10 @@ func _flat() -> Vector2:
 func _steer_to(goal: Vector2) -> void:
 	var way := (goal - _flat()).normalized()
 	var stick := Vector3(way.x, 0.0, way.y).rotated(Vector3.UP, -_rider.view_yaw)
+	if _rider.state == Rider.State.GLIDE:
+		# A wing is flown: left and right lean it, whatever way the camera looks.
+		var off := wrapf(atan2(-way.x, -way.y) - _rider.heading, -PI, PI)
+		stick = Vector3(clampf(-off * 1.5, -1.0, 1.0), 0.0, 0.0)
 	var amounts: Array[float] = [-stick.x, stick.x, -stick.z, stick.z]
 	for i in 4:
 		if amounts[i] > 0.0:
