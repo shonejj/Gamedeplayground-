@@ -17,6 +17,12 @@ const GREETING := 4.2
 const WIGGLE := 0.085  # radians of a turn for each metre downhill
 const SKATERS := 16
 const FAR_OFF := 260.0  # beyond this, people move more simply
+# Where people can stand on the terraces of the two kinds of station, seen from the middle of
+# the deck, and what is in the way there: the lodge and the tables (tools/world/make_kit.py).
+const TERRACE_BIG := Rect2(3.6, -11.0, 9.2, 22.0)
+const TERRACE_SMALL := Rect2(5.2, -7.2, 3.6, 14.4)
+const FURNITURE_BIG: Array[Rect2] = [Rect2(4.2, -11.2, 9.4, 7.0), Rect2(8.6, 3.2, 3.4, 8.3)]
+const FURNITURE_SMALL: Array[Rect2] = [Rect2(5.7, -7.2, 3.5, 3.0)]
 const LANES := 14  # how many skiers can leave tracks at the same time
 
 @export var land: Land
@@ -208,14 +214,15 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 	for deck in land.decks:
 		if deck.is_bridge or deck.half.x < 6.0:
 			continue
+		var is_big := deck.half.x > 10.0
+		var room := TERRACE_BIG if is_big else TERRACE_SMALL
+		var full: Array[Rect2] = FURNITURE_BIG if is_big else FURNITURE_SMALL
 		var taken: Array[Vector3] = []
-		for i in 60:
-			var p := Vector3(
-				random.randf_range(0.30, 0.88) * deck.half.x,
-				0.0,
-				random.randf_range(-0.85, 0.85) * deck.half.y
-			)
-			if taken.size() < (16 if deck.half.x > 10.0 else 9) and _has_room(p, taken, 1.3):
+		for i in 80:
+			var spot := room.position + Vector2(random.randf(), random.randf()) * room.size
+			var p := Vector3(spot.x, 0.0, spot.y)
+			var is_free := full.all(func(thing: Rect2) -> bool: return not thing.has_point(spot))
+			if taken.size() < (16 if is_big else 9) and is_free and _has_room(p, taken, 1.3):
 				taken.append(p)
 				var at := deck.centre + p.rotated(Vector3.UP, deck.yaw)
 				_stand(at, random.randf() * TAU, ["stand", "ready", "stand"][i % 3], random)
