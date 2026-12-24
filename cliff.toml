@@ -29,6 +29,19 @@ filter_unconventional = false
 tag_pattern = "v[0-9].*"
 sort_commits = "oldest"
 commit_parsers = [
+  # These were saved without one of the words above.
+  { sha = "2336301594898311f07031193210c6e5f96e97ef", group = "<!-- 0 -->New" },
+  { sha = "f2096ba0dac088d11e43e88b33bf4aae5674a843", group = "<!-- 0 -->New" },
+  { sha = "74ded643b851c6e709ab758d4a69419895413552", group = "<!-- 0 -->New" },
+  { sha = "b5d496bffaaa6bd7436705af498646a757b052d8", group = "<!-- 0 -->New" },
+  { sha = "f7dbd173271dac9a7ac3b73c41c00312184cfc56", group = "<!-- 0 -->New" },
+  { sha = "ee04dfb62aae61c3196c72a377f2c58d4ae129a2", group = "<!-- 0 -->New" },
+  { sha = "8e83e1cf69efcb770c50ff6be69bbddde62c817c", group = "<!-- 0 -->New" },
+  { sha = "0f3cb320aab9fff62fe10ca033441bce894e4c50", group = "<!-- 1 -->Fixed" },
+  { sha = "5dedbce6530f768ad6feaa26d6343401572e9f8e", group = "<!-- 1 -->Fixed" },
+  { sha = "a2edcfab90ce5649cb70d70c7d0fd772eb4d8e80", group = "<!-- 1 -->Fixed" },
+  { sha = "09f2c2cdea24ac1c498c3d7a5dad4a81d9414d23", group = "<!-- 1 -->Fixed" },
+  { sha = "77261789d6f72d58c29280148694c39a7718152a", group = "<!-- 2 -->Faster" },
   { message = "^chore\\(release\\)", skip = true },
   { message = "^Merge", skip = true },
   { message = "^Initial commit", skip = true },

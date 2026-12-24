@@ -45,7 +45,7 @@ Every different move in a row raises the multiplier. The same move twice counts 
 
 ## People
 
-**Works now:** skiers who follow the runs, people standing at stations and in the village, skaters, eight paragliders: 130 in all. They have real bodies with joints, lean into their turns and greet you when you come close.
+**Works now:** skiers who follow the runs, people standing at stations and in the village, skaters, eight paragliders: more than 400 in all. They have real bodies with joints, lean into their turns and greet you when you come close.
 
 **Later:** people who wave back, races you can join, a ski school of tiny children in a line.
 

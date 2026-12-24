@@ -10,7 +10,7 @@ game/                   the Godot project
     people/             skeletons, springs, falling, clothes
     lifts/              gondola and chairlift
     places/             flags, slalom gates, rope bridges, rings
-    life/               the other people, and everything you hear
+    life/               the other people, the lines they ski, and everything you hear
     ui/                 title and pause, map, hints, touch buttons, font
     sound/              skis, wind, wing, lifts, birds, steps
     world/              the finished mountain (made by tools/world)

@@ -11,12 +11,14 @@ What makes the picture look real, how this project does it, and which tools can 
 | Snow that is not just white | Wind ripples, blue shade, light thrown back from sunny slopes, grains that flash as you pass | [Detailed snow shader](https://80.lv/articles/setting-up-a-detailed-snow-shader-in-unreal-engine-5) |
 | Tracks that stay | Every ski and boot presses into a hidden picture of the ground, 144 m wide. The ground turns it into grooves with ridges | [Batman: Arkham Origins talk](https://www.gdcvault.com/play/1020177/Deformable-Snow-Rendering-in-Batman), [Rise of the Tomb Raider chapter](https://www.taylorfrancis.com/books/9780203705179/chapters/10.1201/b22483-18) |
 | Nearly 37,000 firs with needles | Branches are photographed from modelled needles. Far trees are pictures taken from 32 directions | [GPU Gems 3, chapter 4](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch04.html), [forest of impostors](https://discourse.threejs.org/t/a-forest-of-octahedral-impostors/85735) |
-| Cliffs with ledges | Five modelled cliffs and four boulders, turned and mixed, placed by script where the ground is steep | |
+| Cliffs with ledges | Five modelled cliffs of upright blocks and four boulders, turned and mixed, placed by script where the ground is steep. Every face knows how far away its edge is, so edges are worn and snow lies thick in the middle and thin at the rim | |
 | Snow on roofs, rails and rocks | Each surface knows how open it is to the sky, and collects snow there | |
 
 ### People
 
 The body, its joints and the way skin follows bones come from [MakeHuman](https://extensions.blender.org/add-ons/mpfb/), which gives its human models away for any use (CC0). Clothes are grown from that body, with folds, and photographed onto a light model.
+
+More than 400 people are out on the mountain: skiers on the runs, groups at the stations and in the village, skaters, paragliders. Only those in view are drawn. Other skiers follow a line with round bends, because a path with corners leaves tracks no ski could cut.
 
 Nobody plays a recorded animation. Each picture, the code asks: where are the skis, how hard is the turn, how fast is the ground coming? Knees, hips, back, arms and head follow from the answers, and springs make them arrive a moment late, as real bodies do. In a fall the body goes limp and tumbles.
 
@@ -79,7 +81,6 @@ Closer than before, but a picture that took a computer a minute to paint will al
 | In the pictures | In the game |
 |---|---|
 | Photographed rock, wood and cloth | Painted by formulas. Photographed surfaces would help most here |
-| Crowds of dozens at a station | 130 people on the whole mountain, a handful at each station |
 | Every fold of a jacket | Folds up to about 1 cm |
 
 ## More to read
