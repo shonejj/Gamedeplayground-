@@ -31,10 +31,16 @@ def shade(verts, normals, reach, floor=None):
     return out
 
 
+def to_edge(verts):
+    """How far the middle of a face is from the edge that each of its triangles touches, in metres."""
+    a, b, c = verts[:, 0], verts[:, 1], verts[:, 2]
+    return np.linalg.norm(np.cross(b - a, c - a), axis=1) / np.maximum(np.linalg.norm(c - b, axis=1), 1e-6)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     pieces = {f"cliff_{k}": (cliffs.cliff(100 + k), 7.0) for k in range(5)}
-    pieces |= {f"cliff_far_{k}": (cliffs.cliff(100 + k, 2.0), 9.0) for k in range(5)}
+    pieces |= {f"cliff_far_{k}": (cliffs.cliff(100 + k, 1.7), 9.0) for k in range(5)}
     pieces |= {f"rock_{k}": (cliffs.boulder(200 + k), 0.9) for k in range(4)}
     for name, ((verts, normals), reach) in pieces.items():
         light = shade(verts, normals, reach)
@@ -43,7 +49,10 @@ def main():
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata([(p[0], -p[2], p[1]) for p in verts.reshape(-1, 3)], [], [(i, i + 1, i + 2) for i in range(0, len(verts) * 3, 3)])
         tone = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-        rgba = np.repeat(light.reshape(-1, 1), 4, 1).astype("f")
+        # Red: open sky. Green: metres to the edge of the face, up to 4, for soft edges and snow.
+        rgba = np.zeros((len(verts) * 3, 4), "f")
+        rgba[:, 0] = light.ravel()
+        rgba[::3, 1] = np.clip(to_edge(verts) / 4, 0, 1)
         rgba[:, 3] = 1
         tone.data.foreach_set("color", rgba.ravel())
         bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, mesh))

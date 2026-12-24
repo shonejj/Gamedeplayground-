@@ -39,8 +39,7 @@ var _free_lanes: Array[int] = []
 
 
 class Skier:
-	var run: PackedVector3Array
-	var length: float
+	var line: SkiLine
 	var along: float
 	var pace: float
 	var sway: float
@@ -151,22 +150,15 @@ func _leave_tracks(skier: Skier, place: Transform3D) -> void:
 
 func _move_skier(skier: Skier, delta: float) -> Transform3D:
 	skier.along += skier.pace * delta
-	if skier.along > skier.length - 4.0:
+	if skier.along > skier.line.length - 4.0:
 		skier.along = 0.0
-	var k := skier.along / 12.0
-	var i := mini(int(k), skier.run.size() - 2)
-	var here := skier.run[i].lerp(skier.run[i + 1], k - i)
-	var next := skier.run[mini(i + 1, skier.run.size() - 1)].lerp(
-		skier.run[mini(i + 2, skier.run.size() - 1)], k - i
-	)
-	var way := ((next - here) * Vector3(1, 0, 1)).normalized()
 	var swing := skier.along * WIGGLE + skier.phase
-	var side := way.cross(Vector3.UP)
-	var at := here + side * sin(swing) * skier.sway
+	var found := skier.line.at(skier.along, skier.sway, swing, WIGGLE)
+	var at := found[0]
+	var facing := found[1]
 	at.y = land.height_at(at.x, at.z)
-	var facing := (way + side * cos(swing) * skier.sway * WIGGLE).normalized()
 	# People ski in and out of view at the ends of a run instead of popping up.
-	var size := clampf(minf(skier.along, skier.length - 4.0 - skier.along) / 10.0, 0.001, 1.0)
+	var size := clampf(minf(skier.along, skier.line.length - 4.0 - skier.along) / 10.0, 0.001, 1.0)
 	var away := at.distance_squared_to(rider.position)
 	if away > FAR_OFF * FAR_OFF:
 		return Transform3D(Basis.looking_at(facing).scaled_local(Vector3.ONE * size), at)
@@ -194,17 +186,16 @@ func _tints(count: int, random: RandomNumberGenerator) -> Array[Color]:
 
 func _add_skiers(random: RandomNumberGenerator) -> void:
 	for run: Array in Land.places.runs.values():
-		var line := PackedVector3Array()
+		var points := PackedVector3Array()
 		for p: Array in run:
-			line.append(Land.vec(p))
-		var length := (line.size() - 1) * 12.0
-		if line[0].y - line[-1].y < 40.0:
+			points.append(Land.vec(p))
+		if points[0].y - points[-1].y < 40.0:
 			continue  # too flat to ski
-		for i in int(length / 1000.0 * SKIERS_PER_KM):
+		var line := SkiLine.new(points)
+		for i in int(line.length / 1000.0 * SKIERS_PER_KM):
 			var skier := Skier.new()
-			skier.run = line
-			skier.length = length
-			skier.along = random.randf() * length
+			skier.line = line
+			skier.along = random.randf() * line.length
 			skier.pace = random.randf_range(6.5, 12.5)
 			skier.sway = random.randf_range(2.0, 8.0)
 			skier.phase = random.randf() * TAU

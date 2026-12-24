@@ -681,6 +681,21 @@ func test_people_ski_the_runs() -> void:
 		_check(absf(at.y - _land.height_at(at.x, at.z)) < 1.6, "every skier is on the snow")
 
 
+func test_people_ski_smooth_turns() -> void:
+	var crowd: Crowd = _game.get_node("Crowd")
+	var tightest := INF
+	for skier in crowd._skiers:
+		var along := 5.0
+		var before := skier.line.at(along, 8.0, along * Crowd.WIGGLE, Crowd.WIGGLE)
+		while along < skier.line.length - 10.0:
+			along += 1.0
+			var now := skier.line.at(along, 8.0, along * Crowd.WIGGLE, Crowd.WIGGLE)
+			var turned := before[1].angle_to(now[1])
+			tightest = minf(tightest, before[0].distance_to(now[0]) / maxf(turned, 0.0001))
+			before = now
+	_check(tightest > 4.0, "nobody turns tighter than skis can (%.1f m)" % tightest)
+
+
 func test_only_people_in_view_are_drawn() -> void:
 	var crowd: Crowd = _game.get_node("Crowd")
 	await _wait(0.5)

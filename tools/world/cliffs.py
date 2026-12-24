@@ -50,7 +50,10 @@ def noise(x, y, seed):
 
 
 def collect(blocks, rng, shrink, shift, keep):
-    """Turn blocks into triangles with flat sides. keep(middle, normal) drops faces nobody can see."""
+    """Turn blocks into triangles with flat sides. keep(middle, normal) drops faces nobody can see.
+
+    The first corner of every triangle is the middle of its face, the other two lie on the face's edge.
+    """
     verts, normals = [], []
     for middle, points, faces in blocks:
         push = shift(middle)
@@ -69,8 +72,9 @@ def collect(blocks, rng, shrink, shift, keep):
                 continue
             q = middle + (q - middle) * shrink
             q = q + np.cross(turn, q - middle) + push
-            for k in range(1, len(q) - 1):
-                tri = np.array([q[0], q[k], q[k + 1]])
+            c = q.mean(0)
+            for k in range(len(q)):
+                tri = np.array([c, q[k], q[(k + 1) % len(q)]])
                 if np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0])) > 0.02:
                     verts.append(tri)
                     normals.append(n)
@@ -81,7 +85,7 @@ def cliff(seed, coarse=1.0):
     """coarse: bigger blocks for the version seen from afar. A piece of wall. Its sides and foot run back into the hill, so pieces join without gaps."""
     rng = np.random.default_rng(seed)
     w, h, d = WALL
-    step = np.array([3.3, 4.7, 3.2]) * rng.uniform(0.9, 1.15) * coarse
+    step = np.array([2.9, 6.6, 2.8]) * rng.uniform(0.9, 1.15) * np.array([coarse, coarse**0.2, coarse])
 
     def front(x, y):
         """How far the wall sticks out here."""
