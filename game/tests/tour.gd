@@ -15,6 +15,7 @@ func _ready() -> void:
 	_game = (load("res://mountain/mountain.tscn") as PackedScene).instantiate()
 	add_child(_game)
 	_rider = _game.rider
+	_game.get_node("Quality").set_process(false)
 	seed(5)
 	RenderingServer.render_loop_enabled = false
 	var scenes := args.slice(1)
@@ -185,6 +186,17 @@ func _climb() -> void:
 	Input.action_press("move_up")
 	await _wait(3.0)
 	await _snap("climb")
+
+
+## The same view at the highest and the lowest quality.
+func _low() -> void:
+	var quality: Quality = _game.get_node("Quality")
+	for level: int in [3, 0]:
+		quality.level = level
+		quality.apply()
+		_put(Vector2(-60, -230), Vector2(-60, 0))
+		await _wait(0.3)
+		await _snap("quality_%d" % level)
 
 
 func _village() -> void:

@@ -5,11 +5,10 @@ render_mode unshaded;
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform float focus = 0.52; // height of the sharp band on screen, 0 top to 1 bottom
-uniform float strength = 1.0;
 
 void fragment() {
 	float off = abs(SCREEN_UV.y - focus);
-	float soft = smoothstep(0.20, 0.56, off) * strength;
+	float soft = smoothstep(0.20, 0.56, off);
 	vec3 color = textureLod(screen, SCREEN_UV, 0.0).rgb;
 	if (soft > 0.01) {
 		float level = soft * 2.0;

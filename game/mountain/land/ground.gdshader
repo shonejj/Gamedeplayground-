@@ -45,12 +45,16 @@ void fragment() {
 	snow = mix(snow, snow * vec3(0.93, 0.955, 0.985), run * 0.8);
 
 	// Ice: deep blue-green with long pale cracks and wind-blown snow.
-	vec4 frost = texture(rock_tex, world.xz / 150.0);
-	vec4 frost2 = texture(rock_tex, world.zx / 61.0);
-	vec3 ice = mix(vec3(0.060, 0.190, 0.250), vec3(0.250, 0.430, 0.490), smoothstep(0.35, 0.9, frost.b * 0.6 + drift.b * 0.4));
-	ice = mix(ice, vec3(0.62, 0.74, 0.80), clamp((1.0 - smoothstep(0.28, 0.42, frost.b)) * 0.8 + (1.0 - smoothstep(0.26, 0.38, frost2.b)) * 0.45, 0.0, 0.85));
-	float dusted = smoothstep(0.50, 0.66, texture(snow_tex, world.xz / 260.0).b + 0.18 * (ripple.b - 0.5));
-	float icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.9);
+	vec3 ice = snow;
+	float icy = 0.0;
+	if (cover.b > 0.05) {
+		vec4 frost = texture(rock_tex, world.xz / 150.0);
+		vec4 frost2 = texture(rock_tex, world.zx / 61.0);
+		ice = mix(vec3(0.060, 0.190, 0.250), vec3(0.250, 0.430, 0.490), smoothstep(0.35, 0.9, frost.b * 0.6 + drift.b * 0.4));
+		ice = mix(ice, vec3(0.62, 0.74, 0.80), clamp((1.0 - smoothstep(0.28, 0.42, frost.b)) * 0.8 + (1.0 - smoothstep(0.26, 0.38, frost2.b)) * 0.45, 0.0, 0.85));
+		float dusted = smoothstep(0.50, 0.66, texture(snow_tex, world.xz / 260.0).b + 0.18 * (ripple.b - 0.5));
+		icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.9);
+	}
 
 	vec3 color = mix(snow, ice, icy);
 	n = normalize(mix(sn, vec3(0.0, 1.0, 0.0), icy));
@@ -75,7 +79,10 @@ void fragment() {
 	EMISSION = color * vec3(0.16, 0.21, 0.30) * (1.0 - surface.b); // light thrown back from sunny snow
 	AO = 0.35 + 0.65 * surface.a;
 	AO_LIGHT_AFFECT = 0.12;
-	glint = texture(snow_tex, world.xz / 5.5).a * (1.0 - smoothstep(40.0, 110.0, away)) * (1.0 - icy) * (1.0 - bared);
+	glint = 0.0;
+	if (away < 110.0) {
+		glint = texture(snow_tex, world.xz / 5.5).a * (1.0 - smoothstep(40.0, 110.0, away)) * (1.0 - icy) * (1.0 - bared);
+	}
 }
 
 void light() {

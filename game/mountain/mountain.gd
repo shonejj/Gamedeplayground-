@@ -16,15 +16,11 @@ var lifts: Array[Lift] = []
 @onready var map: MapView = $MapLayer/Map
 @onready var touch: Control = $Touch/Controls
 @onready var _marker: Control = $Hud/Root/Marker
-@onready var _blur: ColorRect = $SoftEdges/Blur
+@onready var _quality: Quality = $Quality
 @onready var _music: AudioStreamPlayer = $Music
 
 
 func _ready() -> void:
-	var is_small := (
-		OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
-	)
-	get_viewport().msaa_3d = Viewport.MSAA_2X if is_small else Viewport.MSAA_4X
 	for plan: Dictionary in Land.places.lifts:
 		var lift := Lift.new()
 		lift.land = land
@@ -46,6 +42,8 @@ func _ready() -> void:
 	touch.visible = false
 	menu.show_title()
 	_music.play()
+	await get_tree().process_frame
+	print("GAME_READY")
 
 
 func _enter_tree() -> void:
@@ -67,9 +65,7 @@ func apply_settings() -> void:
 	var settings := Journey.settings
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Effects"), not settings.sound)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Music"), not settings.music)
-	(_blur.material as ShaderMaterial).set_shader_parameter(
-		"strength", 1.0 if settings.blur else 0.0
-	)
+	_quality.apply()
 	body.set_wing(["wing", "wing_b", "wing_c"][int(settings.wing)])
 
 

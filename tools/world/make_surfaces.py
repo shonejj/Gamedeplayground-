@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 OUT = Path(__file__).parents[2] / "game/mountain/world"
 SIZE = 512
@@ -33,26 +33,20 @@ def layers(cells, seed, count, gain=0.5):
     return sum(gain**k * tile_noise(np.array(cells) * 2**k, seed + k) for k in range(count))
 
 
-def cracks(cells, seed):
-    """Broken rock: distance to the nearest crack, and a randomly leaning face for every slab."""
-    rng = np.random.default_rng(seed)
-    p = rng.random((cells, cells, 2))
-    y, x = (np.mgrid[0:SIZE, 0:SIZE] + 0.5) / SIZE * cells
-    x, y = x + 0.35 * tile_noise(cells, seed + 1), y + 0.35 * tile_noise(cells, seed + 2)
-    i, j = np.floor(x).astype(int), np.floor(y).astype(int)
-    lean = rng.normal(0, 1, (cells, cells, 3))
-    first = np.full((SIZE, SIZE), 9.0)
-    second, face = first.copy(), np.zeros_like(first)
-    for dj in (-2, -1, 0, 1, 2):
-        for di in (-1, 0, 1):
-            q, t = p[(j + dj) % cells, (i + di) % cells], lean[(j + dj) % cells, (i + di) % cells]
-            dx, dy = x - i - di - q[..., 0], y - j - dj - q[..., 1]
-            d = np.hypot(dx * 1.5, dy * 0.72)  # tall, narrow slabs
-            closer = d < first
-            second = np.where(closer, first, np.minimum(second, d))
-            face = np.where(closer, t[..., 0] * dx + t[..., 1] * dy * 0.6 + t[..., 2] * 0.35, face)
-            first = np.minimum(first, d)
-    return second - first, face
+def ridges(cells, seed, count, gain=0.55):
+    """Sharp crests with worn gullies between them."""
+    out, weight = 0, 1
+    for k in range(count):
+        crest = (1 - np.abs(tile_noise(np.array(cells) * 2**k, seed + k)) * 1.6) ** 2
+        out = out + gain**k * crest * weight
+        weight = np.clip(crest * 1.4, 0, 1)  # fine detail sits on the crests, gullies stay smooth
+    return out
+
+
+def bend(h, dx, dy):
+    """Shift every point by a little, wrapping round the edges."""
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    return map_coordinates(h, [y + dy, x + dx], order=1, mode="grid-wrap")
 
 
 def slopes(h, strength):
@@ -67,14 +61,16 @@ def save(name, *channels):
 
 
 def main():
-    (gap, slab), (gap2, slab2) = cracks(5, 1), cracks(13, 9)
-    split = np.clip(gap * 9, 0, 1) * 0.30 + np.clip(gap2 * 7, 0, 1) * 0.16
-    beds = np.abs(tile_noise((2, 9), 21))
-    grain = layers((8, 6), 31, 5, 0.6)
-    rock = split + 0.62 * slab + 0.26 * slab2 + 0.2 * beds + 0.20 * grain
+    wx, wy = layers((3, 3), 11, 4) * 26, layers((3, 3), 17, 4) * 26
+    crag = bend(ridges((5, 3), 1, 5), wx, wy)  # taller than wide: gullies run down the face
+    y = np.mgrid[0:SIZE, 0:SIZE][0] / SIZE
+    beds = (y * 7 + layers((2, 2), 23, 4) * 0.9 + crag * 0.35) % 1  # layers of stone, each with a ledge on top
+    shelf = np.where(beds < 0.16, beds / 0.16, 1 - (beds - 0.16) / 0.84 * 0.75)
+    rock = crag * 0.62 + shelf * 0.30 + layers((9, 7), 31, 4, 0.6) * 0.16
     rock = (rock - rock.min()) / (rock.max() - rock.min())
-    ledge = np.roll(rock, 5, 0) - rock  # faces that look up catch snow
-    save("rock.png", *slopes(gaussian_filter(rock, 0.8, mode="wrap"), 11), 0.25 + 0.75 * rock, 0.5 + ledge * 1.4)
+    form = gaussian_filter(rock, 2.5, mode="wrap")
+    ledge = np.roll(form, 7, 0) - np.roll(form, -7, 0)  # faces that look up catch snow
+    save("rock.png", *slopes(gaussian_filter(rock, 0.7, mode="wrap"), 15), np.clip(0.12 + 0.95 * rock, 0, 1), 0.5 - ledge * 1.6)
 
     drift = layers((3, 5), 51, 4, 0.55) + 0.35 * np.abs(tile_noise((6, 20), 57))
     rng = np.random.default_rng(5)

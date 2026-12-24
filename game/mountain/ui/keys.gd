@@ -42,7 +42,7 @@ static func _key_name(action: String) -> String:
 	for event in InputMap.action_get_events(action):
 		if event is InputEventKey:
 			var code: Key = event.physical_keycode
-			if DisplayServer.get_name() != "headless":
+			if OS.has_feature("pc") and DisplayServer.get_name() != "headless":
 				code = DisplayServer.keyboard_get_keycode_from_physical(code)
 			return OS.get_keycode_string(code)
 	return ""

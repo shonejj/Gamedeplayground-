@@ -1,5 +1,5 @@
-// Opens a web build in a real browser as a computer and as a phone, and checks that it starts and
-// that the keyboard and the on-screen joystick both move the player.
+// Opens a web build in a real browser as a computer and as a phone, and checks that it starts, that
+// the title screen can be left, and that the keyboard and the on-screen joystick both move the player.
 //   node tools/web_test.cjs build/web [folder for screenshots]
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), http = require("http"), path = require("path");
@@ -27,18 +27,29 @@ const changed = (page, a, b) => page.evaluate(async (urls) => {
   return n / (p.length / 4);
 }, [a, b].map((x) => "data:image/png;base64," + x.toString("base64")));
 
-async function run(browser, url, name, options, move) {
+// Test machines draw without a graphics card, a few pictures a second, so wait for pictures, not time.
+const frames = (page, count) => page.evaluate((n) => new Promise((done) => {
+  const step = () => (n-- > 0 ? requestAnimationFrame(step) : done());
+  step();
+}), count);
+
+async function run(browser, url, name, options, start, move) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   const log = [];
   page.on("console", (m) => log.push(m.text()));
   page.on("pageerror", (e) => log.push("ERROR " + e));
+  const opened = Date.now();
   await page.goto(url);
   for (let i = 0; i < 120 && !log.some((l) => l.includes("GAME_READY")); i++) await page.waitForTimeout(250);
-  await page.waitForTimeout(1200);
+  const ready = (Date.now() - opened) / 1000;
   const shot = (n) => page.screenshot(shots ? { path: `${shots}/web_${name}_${n}.png` } : {});
+  await frames(page, 4);
+  await shot(0);
+  await start(page);
+  await frames(page, 18);
   const before = await shot(1);
-  await page.waitForTimeout(900);
+  await frames(page, 3);
   const idle = await shot(2);
   await move(context, page);
   const after = await shot(3);
@@ -46,10 +57,15 @@ async function run(browser, url, name, options, move) {
   await context.close();
   const errors = log.filter((l) => /ERROR/.test(l) && !/GL Driver Message/.test(l));
   const ok = log.some((l) => l.includes("GAME_READY")) && !errors.length && moved > 0.2 && moved > still * 2;
-  console.log(`${ok ? "OK  " : "FAIL"} ${name}: picture changed ${(still * 100).toFixed(1)}% idle, ${(moved * 100).toFixed(1)}% moving`);
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}: picture changed ${(still * 100).toFixed(1)}% idle, ${(moved * 100).toFixed(1)}% moving, ready after ${ready.toFixed(1)} s`);
   errors.slice(0, 5).forEach((e) => console.log("     " + e));
   return ok;
 }
+
+const tapStart = (page) => {
+  const { width, height } = page.viewportSize();
+  return page.touchscreen.tap(width / 2, height * (625 / 720));
+};
 
 async function dragStick(context, page) {
   const { width, height } = page.viewportSize();
@@ -58,22 +74,23 @@ async function dragStick(context, page) {
     type, touchPoints: type === "touchEnd" ? [] : [{ x: (170 / 720) * height + dx, y: height * (575 / 720), id: 1 }],
   });
   await send("touchStart", 0);
-  for (let dx = 8; dx <= 48; dx += 8) { await send("touchMove", dx); await page.waitForTimeout(40); }
-  await page.waitForTimeout(900);
+  for (let dx = 8; dx <= 48; dx += 8) { await send("touchMove", dx); await frames(page, 1); }
+  await frames(page, 11);
   await send("touchEnd");
 }
 
 server.listen(0, async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
-  const { defaultBrowserType, ...phone } = devices["iPhone 13 landscape"];
+  // Drawn without a graphics card, so at one pixel per point instead of the phone's three.
+  const { defaultBrowserType, ...phone } = { ...devices["iPhone 13 landscape"], deviceScaleFactor: 1 };
   const results = [
-    await run(browser, url, "desktop", { viewport: { width: 1280, height: 720 } }, async (_c, page) => {
+    await run(browser, url, "desktop", { viewport: { width: 1280, height: 720 } }, (page) => page.keyboard.press("Enter"), async (_c, page) => {
       await page.keyboard.down("d");
-      await page.waitForTimeout(900);
+      await frames(page, 11);
       await page.keyboard.up("d");
     }),
-    await run(browser, url, "phone", phone, dragStick),
+    await run(browser, url, "phone", phone, tapStart, dragStick),
   ];
   await browser.close();
   server.close();

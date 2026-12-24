@@ -10,7 +10,7 @@ run/main_scene="res://mountain/mountain.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.72, 0.83, 0.94, 1)
 boot_splash/show_image=false
-config/icon="res://assets/textures/icon.png"
+config/icon="res://mountain/ui/app_icon.png"
 
 [autoload]
 

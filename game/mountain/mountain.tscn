@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://mountain/mountain.gd" id="1"]
 [ext_resource type="Script" path="res://mountain/land/land.gd" id="2"]
@@ -19,6 +19,7 @@
 [ext_resource type="Theme" path="res://mountain/ui/soft_theme.tres" id="17"]
 [ext_resource type="Shader" path="res://mountain/ui/soft_edges.gdshader" id="18"]
 [ext_resource type="PackedScene" path="res://mountain/ui/touch.tscn" id="19"]
+[ext_resource type="Script" path="res://mountain/core/quality.gd" id="21"]
 [ext_resource type="AudioStream" path="res://assets/music/snow.ogg" id="20"]
 
 [sub_resource type="ShaderMaterial" id="soft"]
@@ -86,6 +87,11 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
+
+[node name="Quality" type="Node" parent="." node_paths=PackedStringArray("blur", "weather")]
+script = ExtResource("21")
+blur = NodePath("../SoftEdges/Blur")
+weather = NodePath("../Weather")
 
 [node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("rider", "flags")]
 layer = 1

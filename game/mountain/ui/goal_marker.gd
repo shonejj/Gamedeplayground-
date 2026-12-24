@@ -21,7 +21,7 @@ func _process(delta: float) -> void:
 		var spot := camera.unproject_position(at)
 		if camera.is_position_behind(at):
 			spot = middle - (spot - middle).normalized() * size.length()
-		var room := Rect2(Vector2.ZERO, size).grow_individual(-46, -58, -46, -46)
+		var room := Rect2(Vector2.ZERO, size).grow_individual(-46, -58, -46, -104)
 		_way = Vector2.ZERO
 		if not room.has_point(spot):
 			_way = (spot - middle).normalized()

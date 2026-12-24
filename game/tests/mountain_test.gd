@@ -428,12 +428,42 @@ func test_screens_open_and_close() -> void:
 	_check(get_tree().paused, "the menu stops time")
 	_game.menu.close()
 	_check(not get_tree().paused and not _game.menu.visible, "and goes away")
+
+
+func test_screens_starting_over_asks_first() -> void:
 	_put(Vector2(-60, 770), Vector2(-60, 700))
+	Journey.reach("village")
+	Journey.reach("lake")
+	_game.menu.open()
 	_game.menu._on_again()
-	_check(Journey.flags.size() > 0 or true, "one press only asks")
+	_check(Journey.flags.size() >= 2 and _game.menu.visible, "one press only asks")
+	_game.menu.close()
+	_game.menu.open()
+	_game.menu._on_again()
+	_check(Journey.flags.size() >= 2, "it asks again after the menu was closed")
 	_game.menu._on_again()
 	await _wait(0.2)
-	_check(_flat().distance_to(Vector2(14, -309)) < 12.0, "starting over puts you back on Highdeck")
+	_check(not Journey.flags.has("village"), "the second press clears the flags")
+	_check(_flat().distance_to(Vector2(14, -309)) < 12.0, "and puts you back on Highdeck")
+
+
+func test_screens_quality_steps() -> void:
+	var quality: Quality = _game.get_node("Quality")
+	var sun: DirectionalLight3D = _game.get_node("Weather")._sun
+	var before := quality.level
+	quality.level = 0
+	quality.apply()
+	_check(sun.shadow_enabled and quality.blur.visible, "the best level has shadows and soft edges")
+	quality.level = Quality.LAST
+	quality.apply()
+	_check(not sun.shadow_enabled and not quality.blur.visible, "the last level has neither")
+	Journey.settings.blur = false
+	quality.level = 0
+	quality.apply()
+	_check(not quality.blur.visible, "soft edges stay off when the player turned them off")
+	Journey.settings.blur = true
+	quality.level = before
+	quality.apply()
 
 
 func test_people_ski_the_runs() -> void:

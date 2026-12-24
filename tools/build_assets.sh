@@ -17,6 +17,7 @@ for script in make_world make_kit make_surfaces; do "$PY" "tools/world/$script.p
 wait
 "$PY" tools/world/make_sounds.py game/mountain/sound game/assets/sfx
 "$PY" tools/world/make_icons.py game/mountain/ui
+"$PY" tools/world/make_app_icon.py game/mountain/ui/app_icon.png
 
 # The earlier role-playing prototype.
 "$PY" $MODELS/hero.py art/models/hero.glb > /dev/null

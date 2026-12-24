@@ -3,7 +3,9 @@ extends Node3D
 ## Sun, sky, haze, drifting clouds and falling snow.
 
 const CLOUDS := 46
+const SUN := 0.54
 
+var _sun: DirectionalLight3D
 var _clouds: MultiMesh
 var _homes: Array[Vector4] = []
 var _snow: GPUParticles3D
@@ -12,10 +14,11 @@ var _time := 0.0
 
 func _ready() -> void:
 	var to_sun := Land.vec(Land.places.to_sun)
-	var sun := DirectionalLight3D.new()
+	_sun = DirectionalLight3D.new()
+	var sun := _sun
 	sun.look_at_from_position(to_sun, Vector3.ZERO)
 	sun.light_color = Color(1.0, 0.935, 0.84)
-	sun.light_energy = 0.66
+	sun.light_energy = SUN
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 180.0
@@ -36,8 +39,8 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.56, 0.72, 0.98)
-	env.ambient_light_energy = 0.46
+	env.ambient_light_color = Color(0.62, 0.75, 0.95)
+	env.ambient_light_energy = 0.38
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
@@ -50,6 +53,13 @@ func _ready() -> void:
 	add_child(world)
 	_add_clouds()
 	_add_snow()
+
+
+func set_shadows(on: bool) -> void:
+	_sun.shadow_enabled = on
+	# A light with shadows is added in a second pass, after the picture is already stored in screen
+	# colours, and comes out much brighter. Make up for it when there are none.
+	_sun.light_energy = SUN if on else SUN * 2.6
 
 
 func _process(delta: float) -> void:
