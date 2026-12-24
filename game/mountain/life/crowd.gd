@@ -35,6 +35,7 @@ var _skiers: Array[Skier] = []
 var _idlers: Array[Idler] = []
 var _flyers: Array[Flyer] = []
 var _throng := Throng.new()
+var _time := 0.0
 var _free_lanes: Array[int] = []
 
 
@@ -81,7 +82,7 @@ func count() -> int:
 
 
 func _process(delta: float) -> void:
-	var time := Time.get_ticks_msec() * 0.001
+	_time += delta
 	var n := 0
 	_throng.begin()
 	nearest = Vector3.INF
@@ -96,13 +97,13 @@ func _process(delta: float) -> void:
 		_leave_tracks(skier, place)
 		n += 1
 	for idler in _idlers:
-		_throng.put(n, idler.place, idler.move, time * idler.pace + idler.phase)
+		_throng.put(n, idler.place, idler.move, _time * idler.pace + idler.phase)
 		n += 1
 	var lake: Array = Land.places.lake
 	for i in SKATERS:
 		var way := 1.0 if i % 2 else -1.0
-		var a := way * time * (0.10 + i * 0.012) + i * 1.9
-		var out := 0.42 + 0.09 * sin(time * 0.3 + i * 2.0) + 0.03 * i
+		var a := way * _time * (0.10 + i * 0.012) + i * 1.9
+		var out := 0.42 + 0.09 * sin(_time * 0.3 + i * 2.0) + 0.03 * i
 		var at := Vector3(
 			lake[0] + 60.0 + cos(a) * 90.0 * out, 0.0, lake[1] - 28.0 + sin(a) * 70.0 * out
 		)
@@ -110,20 +111,20 @@ func _process(delta: float) -> void:
 		var turn := (
 			Basis(Vector3.UP, -a + (PI if way > 0.0 else 0.0)) * Basis(Vector3.BACK, 0.16 * way)
 		)
-		_throng.put(n, Transform3D(turn, at), "skate", time * (0.42 + i * 0.03) + i * 0.3)
+		_throng.put(n, Transform3D(turn, at), "skate", _time * (0.42 + i * 0.03) + i * 0.3)
 		n += 1
 	for flyer in _flyers:
-		var a := time * flyer.pace + flyer.phase
+		var a := _time * flyer.pace + flyer.phase
 		var at := (
 			flyer.centre + Vector3(cos(a) * flyer.size.x, sin(a * 0.7) * 9.0, sin(a) * flyer.size.y)
 		)
 		var way := Vector3(-sin(a) * flyer.size.x, 0.0, cos(a) * flyer.size.y) * signf(flyer.pace)
 		var lies := Basis(
-			Vector3.BACK, 0.30 * -signf(flyer.pace) + sin(time * 0.9 + flyer.phase) * 0.05
+			Vector3.BACK, 0.30 * -signf(flyer.pace) + sin(_time * 0.9 + flyer.phase) * 0.05
 		)
 		flyer.node.transform = Transform3D(Basis.looking_at(way) * lies, at)
 		var below := flyer.node.transform.translated_local(Vector3.DOWN * 1.35 * People.SIZE)
-		_throng.put(n, below, "hang", time * 0.2 + flyer.phase)
+		_throng.put(n, below, "hang", _time * 0.2 + flyer.phase)
 		n += 1
 	_throng.finish()
 

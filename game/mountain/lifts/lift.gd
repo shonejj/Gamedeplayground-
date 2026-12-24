@@ -26,6 +26,7 @@ var _travel := 0.0
 var _shown := 0.0  # as _travel, for drawing
 var _speed := SPEED
 var _speed_before := SPEED
+var _time := 0.0
 var _count := 0
 var _cars: MultiMesh
 var _guests: Throng
@@ -97,30 +98,30 @@ func _process(delta: float) -> void:
 	# Between movement steps, show the cars where they are about to be.
 	var ahead := Engine.get_physics_interpolation_fraction() - 1.0
 	_shown = _travel + _speed * ahead / Engine.physics_ticks_per_second
-	var time := Time.get_ticks_msec() * 0.001
+	_time += delta
 	var pulled := (_speed - _speed_before) / maxf(delta, 0.001)
 	_speed_before = _speed
 	if _guests:
 		_guests.begin()
 	for i in _count:
-		_sway(i, delta, time, pulled)
+		_sway(i, delta, pulled)
 		var at := car_transform(i)
 		_cars.set_instance_transform(i, at)
 		if _guests:
 			# Every third chair is empty; the player's chair always has room.
 			for k in 2 if i % 3 != 0 and i != _car else 0:
 				var seat_at := at.translated_local(Vector3([-1.29, 0.43][k], -5.12, -0.02))
-				_guests.put(i * 2 + k, seat_at, "sit", time * 0.13 + i * 0.37 + k * 0.5)
+				_guests.put(i * 2 + k, seat_at, "sit", _time * 0.13 + i * 0.37 + k * 0.5)
 	if _guests:
 		_guests.finish()
 
 
 ## Cars are weights on a rod: they lag behind when the cable speeds up, knock on the wheels of every
 ## tower and lean in the wind.
-func _sway(i: int, delta: float, time: float, pulled: float) -> void:
+func _sway(i: int, delta: float, pulled: float) -> void:
 	var place := _place_of(i)
 	var push := Vector3(clampf(pulled, -9.0, 9.0) * -0.045, 0.0, 0.0)
-	push.z += (sin(time * 0.35 + i * 0.5) + sin(time * 0.93 + i * 1.3) * 0.6) * 0.035
+	push.z += (sin(_time * 0.35 + i * 0.5) + sin(_time * 0.93 + i * 1.3) * 0.6) * 0.035
 	var on_wheels := false
 	for tower in _towers:
 		var away := (place.x - tower) * place.y

@@ -16,7 +16,8 @@ var rider: Rider
 
 var _down := PackedFloat32Array()
 var _down_speed := PackedFloat32Array()
-var _side := Spring.new(0.42, 0.10)
+var _side := Spring.new(2.6, 0.12)  # there and back in two and a half seconds
+var _time := 0.0
 var _planks: MultiMesh
 var _places: Array[Transform3D] = []
 var _rope: ShaderMaterial
@@ -74,14 +75,22 @@ func _physics_process(delta: float) -> void:
 	is_on = is_on and rider.position.y < deck.height(rider.position) + 0.5
 	is_on = is_on and rider.position.y > deck.height(rider.position) - deck.step
 	var spot := (p.z / deck.half.y * 0.5 + 0.5) * (LINKS - 1)
-	var time := Time.get_ticks_msec() * 0.001
+	_time += delta
 	# Steps push harder than standing still.
-	var stamp := 1.0 + sin(time * 13.0) * 0.5 * clampf(rider.speed() / 4.0, 0.0, 1.0)
+	var stamp := 1.0 + sin(_time * 13.0) * 0.5 * clampf(rider.speed() / 4.0, 0.0, 1.0)
 	_sink(delta, spot if is_on else -9.0, LOAD * stamp)
-	var push := Vector3((sin(time * 0.7) + sin(time * 1.9 + 1.0) * 0.4) * 0.35, 0.0, 0.0)
+	var push := Vector3((sin(_time * 0.7) + sin(_time * 1.9 + 1.0) * 0.4) * 0.35, 0.0, 0.0)
 	if is_on:
-		push.x += -p.x * 0.9 + sin(time * 6.5) * 0.35 * clampf(rider.speed() / 4.0, 0.0, 1.0)
+		push.x += (
+			(deck.out(p.z) - p.x) * 0.9
+			+ sin(_time * 6.5) * 0.35 * clampf(rider.speed() / 4.0, 0.0, 1.0)
+		)
+	var before := deck.out(p.z)
 	_side.step(delta, push)
+	deck.swing = _side.at.x
+	if is_on:  # it takes you along
+		var across := Vector3.RIGHT.rotated(Vector3.UP, deck.yaw)
+		rider.position += across * (deck.out(p.z) - before)
 	_show()
 
 
@@ -112,5 +121,5 @@ func _show() -> void:
 		var b := bend[j].lerp(bend[j + 1], k - j)
 		var place := _places[i]
 		place.origin += across * b.y + Vector3.DOWN * b.x
-		place.basis = place.basis * Basis(Vector3.BACK, -b.y * 0.35)
+		place.basis = place.basis * Basis(Vector3.BACK, -b.y * Land.Deck.ROLL)
 		_planks.set_instance_transform(i, place)

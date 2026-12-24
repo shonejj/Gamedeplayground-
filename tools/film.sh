@@ -39,6 +39,6 @@ done
 for job in "${jobs[@]}"; do wait "$job"; done
 printf "file '%s.mp4'\n" "${SCENES[@]}" > "$work/list.txt"
 ffmpeg -v error -y -f concat -safe 0 -i "$work/list.txt" -i game/assets/music/snow.ogg \
-  -filter_complex "[0:a]volume=1.1[a];[1:a]volume=0.8[b];[a][b]amix=duration=first:normalize=0[m]" \
+  -filter_complex "[0:a]volume=1.1[a];[1:a]volume=0.8[b];[a][b]amix=duration=first:normalize=0,alimiter=limit=0.89:level=0[m]" \
   -map 0:v -map "[m]" -c:v copy -c:a aac -b:a 160k -movflags +faststart "$out"
 echo "wrote $out"

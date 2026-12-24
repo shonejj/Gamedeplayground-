@@ -32,6 +32,8 @@ var _next := 0
 
 ## A flat, sloped or hanging floor.
 class Deck:
+	const ROLL := 0.35  # how much a bridge tips over when it swings, in radians per metre
+
 	var centre: Vector3
 	var yaw: float
 	var half: Vector2
@@ -40,23 +42,33 @@ class Deck:
 	var step := 3.0  # how far below the floor you can be and still step up onto it
 	var is_bridge := false
 	var dip := PackedFloat32Array()  # how far a bridge hangs through, from end to end
+	var swing := 0.0  # how far the middle of a bridge is out to the side just now
 
 	func height(at: Vector3) -> float:
 		var p := (at - centre).rotated(Vector3.UP, -yaw)
-		if absf(p.x) > half.x or absf(p.z) > half.y:
+		if absf(p.z) > half.y:
+			return -INF
+		var aside := out(p.z)
+		p.x -= aside
+		if absf(p.x) > half.x:
 			return -INF
 		var t := p.z / half.y
 		var floor_y := centre.y + slope * p.z - sag * (1.0 - t * t)
 		if not dip.is_empty():
 			var k := (t * 0.5 + 0.5) * (dip.size() - 1)
 			var i := mini(int(k), dip.size() - 2)
-			floor_y -= lerpf(dip[i], dip[i + 1], k - i)
+			floor_y -= lerpf(dip[i], dip[i + 1], k - i) + p.x * aside * ROLL
 		return floor_y
+
+	## How far the floor has swung to the side, so many metres from its middle.
+	func out(along: float) -> float:
+		return swing * cos(along / half.y * PI / 2.0)
 
 	## The same point, kept between the railings.
 	func between_rails(at: Vector3) -> Vector3:
 		var p := (at - centre).rotated(Vector3.UP, -yaw)
-		p.x = clampf(p.x, 0.9 - half.x, half.x - 0.9)  # an arm away from the ropes
+		var aside := out(p.z)
+		p.x = clampf(p.x, aside + 0.9 - half.x, aside + half.x - 0.9)  # an arm away from the ropes
 		return centre + p.rotated(Vector3.UP, yaw)
 
 

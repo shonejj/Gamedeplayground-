@@ -641,10 +641,19 @@ func test_physics_bridge_gives_way() -> void:
 	_check(dip > 0.10 and dip < 0.8, "the bridge sinks under your weight (%.2f m)" % dip)
 	var gap := absf(_game.rider.position.y - deck.height(_game.rider.position))
 	_check(gap < 0.05, "you go down with it (%.2f m apart)" % gap)
+	var most := 0.0
+	var apart := 0.0
+	for i in 40:
+		await _wait(0.25)
+		most = maxf(most, absf(deck.swing))
+		var off := (_game.rider.position - deck.centre).rotated(Vector3.UP, -deck.yaw)
+		apart = maxf(apart, absf(off.x - deck.out(off.z)))
+	_check(most > 0.01 and most < 0.5, "it swings a little in the wind (%.2f m)" % most)
+	_check(apart < 0.1, "and takes you along (%.2f m apart)" % apart)
 	_put(Vector2(0, -300), Vector2(0, -200))
 	_game.rider.position = deck.centre + Vector3(90.0, 0.0, 0.0)
 	await _wait(8.0)
-	dip = before - deck.height(deck.centre)
+	dip = deck.dip[Bridge.LINKS / 2]
 	_check(absf(dip) < 0.02, "and rises again when you are gone (%.3f m)" % dip)
 
 
