@@ -1,0 +1,284 @@
+"""The shape of the mountain. All positions are metres: x east, z south, height up."""
+import numpy as np
+from scipy.interpolate import CubicSpline
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
+
+from noise import bilinear, erode, fbm, ridged, smoothstep
+
+HALF = 1024.0  # the playable square runs from -HALF to HALF
+CELL = 2.0
+N = 1025
+FAR_HALF = 6144.0  # the scenery around it
+FAR_CELL = 24.0
+FAR_N = 513
+
+# name: (x, z, height, radius)
+PEAKS = {
+    "crown": (-170, -640, 890, 690),
+    "highdeck": (-10, -340, 672, 400),
+    "raven": (-600, -430, 600, 440),
+    "sister": (590, -560, 715, 470),
+    "pine": (610, 60, 415, 400),
+    "hump": (-130, 190, 300, 380),
+    "west": (-930, -60, 480, 400),
+    "southeast": (980, 640, 320, 360),
+}
+VALLEY = 105.0
+
+# Runs: half width, how steep they like to be, and the places they pass. A planner finds the way between.
+PISTES = {
+    "Long Ribbon": (13, 0.25, [(-34, -318), (-330, -130), (-50, 50), (-330, 270), (-170, 590)]),
+    "Flag Run": (14, 0.24, [(565, 10), (420, 150), (610, 300), (425, 585)]),
+    "Moonlight": (9, 0.30, [(-185, -622), (-400, -420), (-640, -170), (-440, 60), (-470, 330)]),
+    "Sister's Way": (10, 0.28, [(570, -540), (400, -420), (640, -250), (590, -60)]),
+    "Valley Road": (9, 0.05, [(400, 610), (200, 700), (-20, 690), (-140, 625)]),
+}
+JUMPS = {"Long Ribbon": (0.16, 0.47, 0.8), "Flag Run": (0.5,), "Moonlight": (0.3, 0.7), "Sister's Way": (0.4, 0.75)}
+GORGE = [(330, -760), (300, -640), (205, -480), (225, -330), (300, -190), (250, -40), (180, 90), (240, 230),
+         (215, 370), (140, 480), (105, 600), (60, 760), (90, 900)]
+LAKE = (-600, 500, 150, 112.0)  # x, z, radius, water level
+
+# Flat places to build on: (x, z, radius, height or None to use the ground there)
+PADS = {
+    "highdeck": (0, -335, 30, None),
+    "base": (-170, 615, 44, None),
+    "midway": (-80, 110, 24, None),
+    "pine_top": (590, -30, 26, None),
+    "pine_base": (425, 615, 32, None),
+    "crown": (-170, -640, 9, None),
+    "sister": (590, -560, 12, None),
+    "raven": (-640, -440, 12, None),
+    "village": (-60, 800, 80, None),
+    "owl": (-800, 110, 14, None),
+    "saddle": (-385, -400, 12, None),
+    "lakeside": (-430, 440, 14, None),
+}
+
+
+def curve(points, step=4.0):
+    p = np.array(points, float)
+    t = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T) ** 0.5)])
+    fine = CubicSpline(t, p)(np.linspace(0, t[-1], 2000))
+    d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(fine, axis=0).T))])
+    s = np.linspace(0, d[-1], int(d[-1] / step) + 1)
+    return np.stack([np.interp(s, d, fine[:, 0]), np.interp(s, d, fine[:, 1])], 1)
+
+
+def macro(x, z):
+    """The big shapes, for both the playable mountain and the scenery."""
+    wx = x + 70 * fbm(x / 420, z / 420, 11, 3)
+    wz = z + 70 * fbm(x / 420, z / 420, 21, 3)
+    away = np.hypot(x * 0.9, z - 150)
+    # A valley leaves to the south-east and to the west, tall mountains close the rest.
+    axis = np.abs((z - 900) - 0.55 * (x - 300) - 500 * fbm(x / 3000, z / 3000, 5, 2))
+    open_valley = 1 - smoothstep(320, 1150, axis) * smoothstep(1000, 2000, away)
+    crest = ridged(wx / 2600, wz / 2600, 31, 6, 0.52)
+    ring = smoothstep(1050, 2700, away) * (1 - open_valley * smoothstep(-400, 900, z - 0.2 * x))
+    h = VALLEY + 26 * fbm(x / 500, z / 500, 41, 4) + ring * (300 + 1900 * crest**1.25)
+    total = np.zeros_like(h)
+    for px, pz, top, radius in PEAKS.values():
+        d = np.hypot(wx - px, wz - pz)
+        cone = (top - VALLEY) * np.exp(-((d / radius) ** 1.25))
+        k = 45.0  # soft union, so neighbouring peaks grow together
+        m = np.clip(0.5 + 0.5 * (cone - total) / k, 0, 1)
+        total = total * (1 - m) + cone * m + k * m * (1 - m)
+    fade = 1 - smoothstep(1100, 2000, np.maximum(np.abs(x), np.abs(z)))
+    crumple = ridged(wx / 460, wz / 460, 51, 4, 0.42) - 0.45
+    return h + total * fade * (1 + 0.40 * crumple)
+
+
+def path_distance(points, x, z, reach):
+    """Distance to a path, and the (fractional) index of the nearest point on it, for cells within reach."""
+    dist = np.full(x.shape, 1e9)
+    index = np.zeros(x.shape)
+    for i, ((ax, az), (bx, bz)) in enumerate(zip(points[:-1], points[1:])):
+        c0, c1 = (np.clip(int((min(v) + HALF - reach) / CELL), 0, N) for v in ((ax, bx), (az, bz)))
+        e0, e1 = (np.clip(int((max(v) + HALF + reach) / CELL) + 2, 0, N) for v in ((ax, bx), (az, bz)))
+        box = np.s_[c1:e1, c0:e0]
+        ux, uz = bx - ax, bz - az
+        t = np.clip(((x[box] - ax) * ux + (z[box] - az) * uz) / (ux * ux + uz * uz), 0, 1)
+        d = np.hypot(x[box] - ax - t * ux, z[box] - az - t * uz)
+        closer = d < dist[box]
+        dist[box] = np.where(closer, d, dist[box])
+        index[box] = np.where(closer, i + t, index[box])
+    return dist, index
+
+
+def along(values, index):
+    return np.interp(index, np.arange(len(values)), values)
+
+
+def plan_route(h, stops, grade, avoid):
+    """Find a winding way down that keeps close to the wanted steepness, like a real piste."""
+    skip = 8
+    g = gaussian_filter(h, 5)[::skip, ::skip]
+    block = avoid[::skip, ::skip]
+    n = g.shape[0]
+    ids = np.arange(n * n).reshape(n, n)
+    rows, cols, costs = [], [], []
+    for dx, dz in ((1, 0), (0, 1), (1, 1), (1, -1), (2, 1), (1, 2), (2, -1), (1, -2), (3, 1), (1, 3), (3, -1), (1, -3)):
+        for sx, sz in ((dx, dz), (-dx, -dz)):
+            z0, z1, x0, x1 = max(0, -sz), n - max(0, sz), max(0, -sx), n - max(0, sx)
+            here, there = np.s_[z0:z1, x0:x1], np.s_[z0 + sz : z1 + sz, x0 + sx : x1 + sx]
+            run = np.hypot(sx, sz) * skip * CELL
+            fall = (g[here] - g[there]) / run
+            off = np.where(fall < grade, (grade - fall) * 2.6, (fall - grade) * 9)
+            cost = run * (1 + off * off * 6 + np.where(fall < 0, 6 * -fall * 4, 0) + 14 * block[there])
+            rows.append(ids[here].ravel())
+            cols.append(ids[there].ravel())
+            costs.append(cost.ravel())
+    graph = coo_matrix((np.concatenate(costs), (np.concatenate(rows), np.concatenate(cols))), (n * n, n * n)).tocsr()
+
+    def node(p):
+        i, j = (int(round((v + HALF) / (CELL * skip))) for v in p)
+        return j * n + i
+
+    way = []
+    for start, end in zip(stops[:-1], stops[1:]):
+        before = dijkstra(graph, indices=node(start), return_predecessors=True)[1]
+        k, leg = node(end), []
+        while k != node(start):
+            leg.append(((k % n) * skip * CELL - HALF, (k // n) * skip * CELL - HALF))
+            k = before[k]
+        way += [start] + leg[::-1][:-1]
+    way = np.array(way + [stops[-1]], float)
+    line = curve(way, 4.0)
+    ramp = np.linspace(0, 1, len(line))[:, None]
+    ends = line[0] + (line[-1] - line[0]) * ramp
+    line = gaussian_filter1d(line - ends, 9, axis=0, mode="constant") + ends
+    return curve(line[::3], 4.0)
+
+
+def at(h, x, z):
+    return bilinear(h, (np.asarray(x, float) + HALF) / CELL, (np.asarray(z, float) + HALF) / CELL)
+
+
+def build():
+    axis = np.linspace(-FAR_HALF, FAR_HALF, FAR_N)
+    fx, fz = np.meshgrid(axis, axis)
+    far = erode(macro(fx, fz), FAR_CELL, 60000, 40, 1, 0.8, 6)
+
+    axis = np.linspace(-HALF, HALF, N)
+    x, z = np.meshgrid(axis, axis)
+    to_far = [(z + FAR_HALF) / FAR_CELL, (x + FAR_HALF) / FAR_CELL]
+    border = map_coordinates(far, to_far, order=3)
+    height_above = np.clip(border - VALLEY, 0, None)
+
+    # Rock bands: steps in the slope, only in some places, give real cliffs with ledges.
+    where = smoothstep(0.10, 0.34, fbm(x / 330, z / 330, 71, 3) + 0.06) * smoothstep(60, 170, height_above)
+    band = 64.0
+    level = (border + 30 * fbm(x / 190, z / 190, 81, 3)) / band
+    frac = level - np.floor(level)
+    h = border + where * band * (smoothstep(0.34, 0.66, frac) - frac) * 0.9
+    h = h + 0.05 * height_above * (ridged(x / 150, z / 150, 61, 3) - 0.5)
+    # Every cell drains a little, which gives soft gullies.
+    h = erode(h, CELL, 160000, 60, 2, 0.35, 8)
+
+    # The gorge.
+    line = curve(GORGE)
+    d, near = path_distance(line, x + 8 * fbm(x / 70, z / 70, 91, 3), z, 190)
+    t = near / len(line)
+    rim = gaussian_filter(h, 14)
+    lip = at(rim, line[:, 0], line[:, 1])
+    deep = np.interp(np.linspace(0, 1, len(line)), [0, 0.12, 0.45, 0.75, 0.93, 1], [6, 75, 105, 80, 26, 0])
+    bed = gaussian_filter1d(np.minimum.accumulate(lip - deep), 6)
+    floor = along(bed, near)
+    wide = 13 + 7 * np.sin(near * 0.045) + 5 * np.sin(near * 0.11 + 1) + 16 * smoothstep(0.75, 1, t)
+    wall = smoothstep(wide, wide + 30 + 14 * fbm(x / 45, z / 45, 95, 2), d + 6 * fbm(x / 26, z / 26, 93, 3))
+    wall = np.maximum(wall, smoothstep(0.93, 1.0, t))
+    h = np.where(d < 1e8, h * wall + np.minimum(floor, h) * (1 - wall), h)
+    gorge = (d < wide + 34) & (t < 0.95)
+
+    # Snow fills hollows and rounds gentle ground, rock faces stay sharp.
+    for _ in range(2):
+        soft = gaussian_filter(h, 3.0)
+        flat = smoothstep(0.62, 0.80, normals(gaussian_filter(h, 1.5), CELL)[..., 1])
+        h = h + (soft - h) * flat
+
+    # The frozen lake.
+    lx, lz, radius, water = LAKE
+    shore = np.hypot((x - lx) * 0.8, z - lz) + 34 * fbm(x / 120, z / 120, 101, 3)
+    bowl = smoothstep(radius, radius + 200, shore)
+    h = water * (1 - bowl) + h * bowl
+    ice = (shore < radius).astype(float)
+
+    # Flat pads for buildings.
+    pads = {}
+    for name, (px, pz, r, fixed) in PADS.items():
+        top = fixed if fixed is not None else float(at(gaussian_filter(h, 3), px, pz))
+        if name in ("crown", "sister", "raven"):
+            top += 4
+        blend = smoothstep(r, r * 1.9 + 8, np.hypot(x - px, z - pz))
+        h = top * (1 - blend) + h * blend
+        pads[name] = (px, top, pz, r)
+
+    # Runs: smooth ribbons cut into the slope.
+    piste = np.zeros_like(h)
+    runs = {}
+    avoid = np.maximum(gaussian_filter(gorge.astype(float), 6) * 2, ice)
+    for name, (width, grade, stops) in PISTES.items():
+        line = plan_route(h, stops, grade, avoid)
+        ground = at(gaussian_filter(h, 5), line[:, 0], line[:, 1])
+        ground[0], ground[-1] = at(h, *line[0]), at(h, *line[-1])
+        ramp = np.linspace(0, 1, len(line))
+        ends = ground[0] + (ground[-1] - ground[0]) * ramp
+        profile = gaussian_filter1d(ground - ends, 20, mode="constant") + ends
+        if grade > 0.1:
+            profile = gaussian_filter1d(np.minimum.accumulate(profile), 6, mode="nearest")
+        profile = profile + 0.5 * np.sin(np.arange(len(line)) * 4.0 / 19.0) * np.sin(np.pi * ramp)
+        d, near = path_distance(line, x, z, width + 80)
+        bed = along(profile, near)
+        # Shoulders spread further where the run cuts deep into the hill.
+        edge = smoothstep(width, width + 12 + np.clip(np.abs(h - bed) * 1.6, 0, 60), d)
+        carved = np.where(d < 1e8, bed * (1 - edge) + h * edge, h)
+        blend = smoothstep(width - 1, width + 8, d) * (1 - smoothstep(width + 40, width + 78, d))
+        h = carved + (gaussian_filter(carved, 3.5) - carved) * blend
+        piste = np.maximum(piste, 1 - smoothstep(width - 1.5, width + 2.5, d))
+        avoid = np.maximum(avoid, 1 - smoothstep(width + 10, width + 40, d))
+        # Jumps: a short ramp in the middle of the run.
+        for spot in JUMPS.get(name, ()):
+            s = (near - spot * len(line)) * 4.0
+            ramp_up = np.where(s <= 0, np.clip(1 + s / 15, 0, 1) ** 1.6, np.clip(1 - s / 3, 0, 1))
+            h = h + 2.7 * ramp_up * (1 - smoothstep(width * 0.45, width * 0.6, d))
+        runs[name] = np.column_stack([line[:, 0], profile, line[:, 1]])
+
+    # Meet the scenery exactly at the border.
+    rim = np.maximum(np.abs(x), np.abs(z))
+    h = h + (border - h) * smoothstep(880, 1016, rim)
+    h = np.round(h * 64) / 64
+    for name, run in runs.items():
+        run[:, 1] = at(h, run[:, 0], run[:, 2])
+    return {"h": h, "far": far, "x": x, "z": z, "piste": piste, "ice": ice, "gorge": gorge, "pads": pads, "runs": runs}
+
+
+def normals(h, cell):
+    gz, gx = np.gradient(h, cell)
+    n = np.stack([-gx, np.ones_like(h), -gz], -1)
+    return n / np.linalg.norm(n, axis=-1, keepdims=True)
+
+
+if __name__ == "__main__":  # quick look: python land.py out.png
+    import sys
+
+    from PIL import Image
+
+    w = build()
+    for key, cell in (("h", CELL), ("far", FAR_CELL)):
+        n = normals(w[key], cell)
+        light = np.clip(n @ np.array([-0.5, 0.62, -0.6]), 0, 1)
+        steep = n[..., 1] < 0.72
+        rgb = np.stack([light * 0.9 + 0.1, light * 0.85 + 0.15, light * 0.7 + 0.3], -1)
+        rgb[steep] *= 0.5
+        if key == "h":
+            rgb[w["piste"] > 0.5] *= [1, 0.8, 0.8]
+            rgb[w["ice"] > 0.5] *= [0.6, 0.9, 1]
+        Image.fromarray((rgb * 255).clip(0, 255).astype("uint8")).save(sys.argv[1].replace(".png", f"_{key}.png"))
+    h = w["h"]
+    print("height", h.min(), h.max(), "steep share", round(float((normals(h, CELL)[..., 1] < 0.72).mean()), 3))
+    for name, run in w["runs"].items():
+        s = np.hypot(*np.diff(run[:, [0, 2]], axis=0).T)
+        g = np.degrees(np.arctan(-np.diff(run[:, 1]) / s))
+        print(f"{name:14s} {s.sum():5.0f} m long, drop {run[0,1]-run[-1,1]:4.0f} m, slope {g.mean():4.1f} avg {g.min():5.1f}..{g.max():4.1f}")
+    print({k: round(v[1]) for k, v in w["pads"].items()})

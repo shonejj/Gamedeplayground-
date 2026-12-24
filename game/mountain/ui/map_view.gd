@@ -1,0 +1,134 @@
+class_name MapView
+extends Control
+## A painted map of the whole mountain. Tap a flag to make it the next goal.
+
+signal closed
+
+const PAPER := Color("eef4fb")
+const INK := Color("24385c")
+const LIFT := Color("d9573f")
+
+@export var rider: Rider
+
+var _picture: Texture2D = preload("res://mountain/world/map.webp")
+var _frame := Rect2()
+
+
+func _ready() -> void:
+	visible = false
+	set_anchors_preset(PRESET_FULL_RECT)
+	resized.connect(queue_redraw)
+	var button := Button.new()
+	button.text = "Close"
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(close)
+	add_child(button)
+	button.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 24)
+	button.grow_horizontal = GROW_DIRECTION_BEGIN
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("map") or event.is_action_pressed("pause")):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func open() -> void:
+	visible = true
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.18)
+	queue_redraw()
+
+
+func close() -> void:
+	visible = false
+	closed.emit()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if (
+		event is not InputEventMouseButton
+		or not event.pressed
+		or event.button_index != MOUSE_BUTTON_LEFT
+	):
+		return
+	var best := ""
+	var best_away := 34.0
+	for flag: Dictionary in Land.places.flags:
+		var away: float = (_at(Land.vec(flag.p)) + Vector2(4, -14)).distance_to(event.position)
+		if away < best_away:
+			best = flag.id
+			best_away = away
+	if best != "":
+		Journey.goal = "" if Journey.goal == best else best
+		Sfx.play("tap")
+	elif not _frame.has_point(event.position):
+		close()
+	accept_event()
+
+
+func _at(world: Vector3) -> Vector2:
+	return (
+		_frame.position
+		+ (Vector2(world.x, world.z) / (2.0 * Land.HALF) + Vector2.ONE * 0.5) * _frame.size
+	)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.17, 0.30, 0.55))
+	var side := minf(size.x, size.y) - 56.0
+	_frame = Rect2((size - Vector2.ONE * side) / 2.0, Vector2.ONE * side)
+	draw_style_box(_card(), _frame.grow(10.0))
+	draw_texture_rect(_picture, _frame, false)
+	var font := get_theme_default_font()
+	for lift: Dictionary in Land.places.lifts:
+		var a := _at(Land.vec(lift.supports[0].p))
+		var b := _at(Land.vec(lift.supports[-1].p))
+		draw_line(a, b, Color.WHITE, 5.0, true)
+		draw_line(a, b, LIFT, 2.5, true)
+		for stop: String in lift.stops:
+			var pad: Array = Land.places.pads[stop]
+			draw_circle(_at(Vector3(pad[0], 0, pad[2])), 6.0, Color.WHITE, true, -1.0, true)
+			draw_circle(_at(Vector3(pad[0], 0, pad[2])), 4.0, LIFT, true, -1.0, true)
+	for flag: Dictionary in Land.places.flags:
+		var at := _at(Land.vec(flag.p))
+		var is_up: bool = flag.id in Journey.flags
+		var is_goal: bool = flag.id == Journey.goal
+		if is_goal:
+			draw_circle(at + Vector2(4, -13), 21.0, Color(1, 1, 1, 0.85), true, -1.0, true)
+		var cloth := PackedVector2Array(
+			[at + Vector2(0, -26), at + Vector2(17, -20), at + Vector2(0, -13)]
+		)
+		draw_line(at, at + Vector2(0, -26), INK, 3.0, true)
+		draw_colored_polygon(cloth, LIFT if is_up else Color("fdfeff"))
+		draw_polyline(cloth, INK, 1.5, true)
+		var text: String = flag.name
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var spot := at + Vector2(-wide / 2.0, 16)
+		draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, PAPER)
+		draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
+	var here := _at(rider.position)
+	var way := Vector2(rider.forward().x, rider.forward().z)
+	var wing := way.orthogonal()
+	var arrow := PackedVector2Array(
+		[
+			here + way * 15.0,
+			here - way * 9.0 + wing * 9.0,
+			here - way * 4.0,
+			here - way * 9.0 - wing * 9.0
+		]
+	)
+	draw_circle(here, 19.0, Color(1, 1, 1, 0.9), true, -1.0, true)
+	draw_colored_polygon(arrow, Color("2f7fd1"))
+
+
+func _card() -> StyleBoxFlat:
+	var card := StyleBoxFlat.new()
+	card.bg_color = PAPER
+	card.set_corner_radius_all(16)
+	return card

@@ -1,0 +1,74 @@
+class_name Kit
+## The models from kit.glb and the materials they share.
+
+const WORLD := "res://mountain/world/"
+
+static var _meshes := {}
+static var _materials := {}
+
+
+static func mesh(id: String) -> Mesh:
+	if _meshes.is_empty():
+		var scene := (load(WORLD + "kit.glb") as PackedScene).instantiate()
+		for node in scene.find_children("*", "MeshInstance3D", true, false):
+			_meshes[String(node.name)] = (node as MeshInstance3D).mesh
+		scene.free()
+	return _meshes[id]
+
+
+## kind: "things" on the ground, "trees", "sky" for things in the air, "wing", "boulder".
+static func material(kind: String) -> ShaderMaterial:
+	if kind not in _materials:
+		var made := ShaderMaterial.new()
+		var is_rock := kind == "boulder"
+		made.shader = load("res://mountain/land/%s.gdshader" % ("boulder" if is_rock else "things"))
+		made.set_shader_parameter("surface_tex", load(WORLD + "surface.png"))
+		if is_rock:
+			made.set_shader_parameter("rock_tex", load(WORLD + "rock.png"))
+		else:
+			made.set_shader_parameter("sway", 1.0 if kind == "trees" else 0.0)
+			made.set_shader_parameter("see_through", kind in ["trees", "things"])
+			made.set_shader_parameter("on_ground", kind in ["trees", "things"])
+			made.set_shader_parameter("self_shadow", kind != "wing")
+			made.set_shader_parameter("glow", 0.55 if kind == "things" else 0.0)
+		_materials[kind] = made
+	return _materials[kind]
+
+
+static func set_focus(at: Vector3) -> void:
+	for kind: String in ["trees", "things"]:
+		material(kind).set_shader_parameter("focus", at)
+
+
+static func put(parent: Node3D, id: String, kind := "things") -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh(id)
+	node.material_override = material(kind)
+	parent.add_child(node)
+	return node
+
+
+## Many copies drawn at once. tints: optional colour per copy.
+static func many(
+	parent: Node3D,
+	id: String,
+	spots: Array[Transform3D],
+	kind := "things",
+	tints: Array[Color] = []
+) -> MultiMeshInstance3D:
+	var group := MultiMesh.new()
+	group.transform_format = MultiMesh.TRANSFORM_3D
+	group.use_colors = true
+	group.use_custom_data = not tints.is_empty()
+	group.mesh = mesh(id)
+	group.instance_count = spots.size()
+	for i in spots.size():
+		group.set_instance_transform(i, spots[i])
+		group.set_instance_color(i, Color.WHITE)
+		if group.use_custom_data:
+			group.set_instance_custom_data(i, tints[i % tints.size()].srgb_to_linear())
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = group
+	node.material_override = material(kind)
+	parent.add_child(node)
+	return node

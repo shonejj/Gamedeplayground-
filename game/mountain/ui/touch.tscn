@@ -1,0 +1,75 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://mountain/ui/icon_jump.png" id="1"]
+[ext_resource type="Texture2D" path="res://mountain/ui/icon_trick.png" id="2"]
+[ext_resource type="Texture2D" path="res://mountain/ui/icon_tuck.png" id="3"]
+[ext_resource type="Texture2D" path="res://mountain/ui/icon_map.png" id="4"]
+[ext_resource type="Texture2D" path="res://mountain/ui/icon_pause.png" id="5"]
+
+[node name="Controls" type="Control"]
+texture_filter = 4
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Stick" type="VirtualJoystick" parent="."]
+modulate = Color(1, 1, 1, 0.55)
+layout_mode = 1
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = -270.0
+offset_right = 316.0
+offset_bottom = -26.0
+joystick_size = 170.0
+tip_size = 78.0
+action_left = &"move_left"
+action_right = &"move_right"
+action_up = &"move_up"
+action_down = &"move_down"
+
+[node name="Right" type="Control" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Jump" type="TouchScreenButton" parent="Right"]
+position = Vector2(-156, -160)
+scale = Vector2(0.94, 0.94)
+texture_normal = ExtResource("1")
+action = "jump"
+
+[node name="Trick" type="TouchScreenButton" parent="Right"]
+position = Vector2(-272, -124)
+scale = Vector2(0.72, 0.72)
+texture_normal = ExtResource("2")
+action = "trick"
+
+[node name="Tuck" type="TouchScreenButton" parent="Right"]
+position = Vector2(-124, -272)
+scale = Vector2(0.72, 0.72)
+texture_normal = ExtResource("3")
+action = "tuck"
+
+[node name="Top" type="Control" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+mouse_filter = 2
+
+[node name="Map" type="TouchScreenButton" parent="Top"]
+position = Vector2(-146, 16)
+scale = Vector2(0.44, 0.44)
+texture_normal = ExtResource("4")
+action = "map"
+
+[node name="Pause" type="TouchScreenButton" parent="Top"]
+position = Vector2(-78, 16)
+scale = Vector2(0.44, 0.44)
+texture_normal = ExtResource("5")
+action = "pause"

@@ -1,0 +1,141 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://mountain/mountain.gd" id="1"]
+[ext_resource type="Script" path="res://mountain/land/land.gd" id="2"]
+[ext_resource type="Script" path="res://mountain/land/scenery.gd" id="3"]
+[ext_resource type="Script" path="res://mountain/land/weather.gd" id="4"]
+[ext_resource type="Script" path="res://mountain/rider/rider.gd" id="5"]
+[ext_resource type="Script" path="res://mountain/rider/body.gd" id="6"]
+[ext_resource type="Script" path="res://mountain/rider/trail.gd" id="7"]
+[ext_resource type="Script" path="res://mountain/rider/powder.gd" id="8"]
+[ext_resource type="Script" path="res://mountain/rider/rider_camera.gd" id="9"]
+[ext_resource type="Script" path="res://mountain/places/flags.gd" id="10"]
+[ext_resource type="Script" path="res://mountain/places/rings.gd" id="11"]
+[ext_resource type="Script" path="res://mountain/life/crowd.gd" id="12"]
+[ext_resource type="Script" path="res://mountain/ui/hud.gd" id="13"]
+[ext_resource type="Script" path="res://mountain/ui/goal_marker.gd" id="14"]
+[ext_resource type="Script" path="res://mountain/ui/map_view.gd" id="15"]
+[ext_resource type="Script" path="res://mountain/ui/menu.gd" id="16"]
+[ext_resource type="Theme" path="res://mountain/ui/soft_theme.tres" id="17"]
+[ext_resource type="Shader" path="res://mountain/ui/soft_edges.gdshader" id="18"]
+[ext_resource type="PackedScene" path="res://mountain/ui/touch.tscn" id="19"]
+[ext_resource type="AudioStream" path="res://assets/music/snow.ogg" id="20"]
+
+[sub_resource type="ShaderMaterial" id="soft"]
+shader = ExtResource("18")
+
+[node name="Mountain" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Land" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Scenery" type="Node3D" parent="." node_paths=PackedStringArray("land")]
+script = ExtResource("3")
+land = NodePath("../Land")
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("4")
+
+[node name="Rider" type="Node3D" parent="." node_paths=PackedStringArray("land")]
+script = ExtResource("5")
+land = NodePath("../Land")
+
+[node name="Body" type="Node3D" parent="." node_paths=PackedStringArray("rider")]
+script = ExtResource("6")
+rider = NodePath("../Rider")
+
+[node name="Trail" type="MeshInstance3D" parent="." node_paths=PackedStringArray("rider")]
+script = ExtResource("7")
+rider = NodePath("../Rider")
+
+[node name="Powder" type="Node3D" parent="." node_paths=PackedStringArray("rider")]
+script = ExtResource("8")
+rider = NodePath("../Rider")
+
+[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("rider")]
+current = true
+script = ExtResource("9")
+rider = NodePath("../Rider")
+
+[node name="Flags" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider")]
+script = ExtResource("10")
+land = NodePath("../Land")
+rider = NodePath("../Rider")
+
+[node name="Rings" type="Node3D" parent="." node_paths=PackedStringArray("rider")]
+script = ExtResource("11")
+rider = NodePath("../Rider")
+
+[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider")]
+script = ExtResource("12")
+land = NodePath("../Land")
+rider = NodePath("../Rider")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+stream = ExtResource("20")
+bus = &"Music"
+
+[node name="SoftEdges" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="Blur" type="ColorRect" parent="SoftEdges"]
+material = SubResource("soft")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("rider", "flags")]
+layer = 1
+script = ExtResource("13")
+rider = NodePath("../Rider")
+flags = NodePath("../Flags")
+
+[node name="Root" type="Control" parent="Hud"]
+texture_filter = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("17")
+
+[node name="Marker" type="Control" parent="Hud/Root" node_paths=PackedStringArray("rider")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("14")
+rider = NodePath("../../../Rider")
+
+[node name="Touch" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Controls" parent="Touch" instance=ExtResource("19")]
+
+[node name="MapLayer" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 3
+
+[node name="Map" type="Control" parent="MapLayer" node_paths=PackedStringArray("rider")]
+texture_filter = 4
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("17")
+script = ExtResource("15")
+rider = NodePath("../../Rider")
+
+[node name="Menu" type="CanvasLayer" parent="."]
+layer = 4
+script = ExtResource("16")
+
+[node name="Root" type="Control" parent="Menu"]
+texture_filter = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("17")

@@ -2,6 +2,7 @@
 bpy==5.3.1
 pillow==13.0.0
 numpy==2.5.5
+scipy==1.18.1
 gdtoolkit==4.8.0
 zensical==0.1.7
 git-cliff==2.14.2

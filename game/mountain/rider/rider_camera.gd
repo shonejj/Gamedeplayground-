@@ -1,0 +1,124 @@
+class_name RiderCamera
+extends Camera3D
+## Looks down on the rider from high up, like peering into a model landscape. Turns slowly to show
+## where you are heading, and never sinks into the mountain.
+
+const PITCH := 40.0
+const NEAR_BY := 40.0  # distance on foot
+const SKIING := 48.0
+const GLIDING := 70.0
+
+@export var rider: Rider
+
+var yaw := PI
+var zoom := 1.0
+## 0: the title view, circling the player from afar. 1: normal play.
+var closeness := 1.0
+
+var _pitch := deg_to_rad(PITCH)
+var _distance := NEAR_BY
+var _focus := Vector3.ZERO
+var _hands_off := 0.0  # seconds before the view turns by itself again
+var _turning := 0.0
+
+
+func _ready() -> void:
+	fov = 40.0
+	near = 1.0
+	far = 9000.0
+
+
+func snap() -> void:
+	yaw = rider.heading
+	rider.view_yaw = yaw
+	_focus = rider.position
+	_distance = NEAR_BY
+	_place(1.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+		yaw -= event.relative.x * 0.006
+		_hands_off = 3.0
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom = maxf(zoom * 0.92, 0.55)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = minf(zoom * 1.08, 1.9)
+	elif event is InputEventMagnifyGesture:
+		zoom = clampf(zoom / event.factor, 0.55, 1.9)
+
+
+func _process(delta: float) -> void:
+	var turn := Input.get_axis("camera_right", "camera_left")
+	if turn != 0.0:
+		_hands_off = 3.0
+	_turning = lerpf(_turning, turn * 1.9, 1.0 - exp(-8.0 * delta))
+	yaw += _turning * delta
+	_hands_off -= delta
+	if closeness < 0.5:
+		yaw += 0.03 * delta
+	elif _hands_off <= 0.0:
+		_follow_direction(delta)
+	rider.view_yaw = yaw
+	_place(1.0 - exp(-3.2 * delta))
+
+
+func _follow_direction(delta: float) -> void:
+	var flat := Vector2(rider.velocity.x, rider.velocity.z)
+	if rider.state == Rider.State.WALK or rider.state == Rider.State.WAIT or flat.length() < 5.0:
+		return
+	var goal := atan2(-flat.x, -flat.y)
+	var off := wrapf(goal - yaw, -PI, PI)
+	# Do not swing right round when the rider skis towards the viewer for a moment.
+	var rate := 0.75 * smoothstep(0.12, 0.7, absf(off)) * clampf(flat.length() / 14.0, 0.3, 1.0)
+	yaw += clampf(off, -1.0, 1.0) * rate * delta
+
+
+func _place(ease_in: float) -> void:
+	var away := SKIING
+	match rider.state:
+		Rider.State.WALK, Rider.State.WAIT:
+			away = NEAR_BY
+		Rider.State.GLIDE:
+			away = GLIDING
+		Rider.State.RIDE:
+			away = 62.0
+		Rider.State.AIR:
+			away = maxf(_distance, SKIING)
+	away += clampf(rider.speed() - 12.0, 0.0, 20.0) * 0.45
+	_distance = lerpf(_distance, away, ease_in * 0.5)
+	# Look a little ahead, and at the ground rather than at a high jump.
+	var ahead := Vector3(rider.velocity.x, 0.0, rider.velocity.z).limit_length(24.0) * 0.38
+	var goal := rider.visible_position + ahead + Vector3.UP * 1.2
+	if rider.state == Rider.State.GLIDE or rider.state == Rider.State.RIDE:
+		goal.y -= minf(rider.height * 0.18, 9.0)
+	_focus = goal if ease_in >= 1.0 else _focus.lerp(goal, ease_in)
+	_focus.y = lerpf(_focus.y, goal.y, ease_in)
+
+	# Lean over more when the ground falls away in front, so the slope stays visible.
+	var into := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var land := rider.land
+	var from := _focus + into * 14.0
+	var to := _focus - into * 14.0
+	var deck := land.deck_at(rider.position)
+	var fall := (
+		0.0
+		if deck and deck.is_bridge
+		else atan2(land.height_at(to.x, to.z) - land.height_at(from.x, from.z), 28.0)
+	)
+	var steep := deg_to_rad(PITCH) + clampf(fall * 0.55, -0.16, 0.30)
+	_pitch = lerpf(_pitch, steep, ease_in * 0.45)
+
+	var wide := lerpf(170.0, _distance * zoom, smoothstep(0.0, 1.0, closeness))
+	var tilt := lerpf(deg_to_rad(27.0), _pitch, smoothstep(0.0, 1.0, closeness))
+	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -tilt)
+	var spot := _focus + look.z * wide
+	# Stay above whatever is under or just in front of the camera.
+	var clear := -INF
+	for t: float in [1.0, 0.85, 0.7, 0.5]:
+		var p := _focus + look.z * wide * t
+		clear = maxf(clear, land.height_at(p.x, p.z) + 9.0 * t - (p.y - spot.y) / t)
+	spot.y = maxf(spot.y, clear)
+	position = spot
+	look_at(_focus, Vector3.UP)

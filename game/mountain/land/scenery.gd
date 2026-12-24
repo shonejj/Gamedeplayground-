@@ -1,0 +1,203 @@
+class_name Scenery
+extends Node3D
+## Plants the forests and puts up everything that stands still.
+
+const TILE := 128.0
+const TREE_NEAR := 230.0
+const RED := Color("d9573f")
+const BLUE := Color("3b6fd1")
+
+@export var land: Land
+
+
+func _ready() -> void:
+	_plant("trees.bin", ["tree_0", "tree_1", "tree_2"], "trees")
+	_plant("rocks.bin", ["rock_0", "rock_1", "rock_2"], "boulder")
+	_add_houses()
+	_add_stations()
+	_add_bridges()
+	_add_runs()
+	_add_details()
+
+
+func _plant(file: String, models: Array, kind: String) -> void:
+	var rows := Land.read_rows(file)
+	var tiles := {}
+	for i in range(0, rows.size(), 6):
+		var at := Vector3(rows[i], rows[i + 1], rows[i + 2])
+		var size := rows[i + 3]
+		var spot := Transform3D(Basis(Vector3.UP, rows[i + 4]).scaled(Vector3.ONE * size), at)
+		var key := Vector3i(floori(at.x / TILE), floori(at.z / TILE), int(rows[i + 5]))
+		if key not in tiles:
+			tiles[key] = [] as Array[Transform3D]
+		tiles[key].append(spot)
+		if kind == "trees":
+			land.add_solid(at, 0.55 * size, at.y + 6.5 * size)
+		else:
+			land.add_solid(at, 0.75 * size, at.y + 0.7 * size)
+	var woods := {}
+	for key: Vector3i in tiles:
+		var spots: Array[Transform3D] = tiles[key]
+		var near := Kit.many(self, models[key.z], spots, kind)
+		near.visibility_range_end = TREE_NEAR if kind == "trees" else 700.0
+		var tile := Vector2i(key.x, key.y)
+		if tile not in woods:
+			woods[tile] = [] as Array[Transform3D]
+		woods[tile].append_array(spots)
+	if kind == "trees":
+		for tile: Vector2i in woods:
+			var far := Kit.many(self, "tree_far", woods[tile], kind)
+			far.visibility_range_begin = TREE_NEAR
+			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _spot(at: Vector3, turn := 0.0, size := 1.0) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), at)
+
+
+func _on_ground(x: float, z: float) -> Vector3:
+	return Vector3(x, land.height_at(x, z), z)
+
+
+func _add_houses() -> void:
+	var spots: Array = [
+		[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]
+	]
+	var i := 0
+	for house: Dictionary in Land.places.houses:
+		var at := Land.vec(house.p)
+		var size: float = house.size
+		spots[i % 3].append(_spot(at, deg_to_rad(house.turn), size))
+		land.add_solid(at, 4.4 * size, at.y + 7.0 * size)
+		i += 1
+	for k in 3:
+		Kit.many(self, "house_%d" % k, spots[k])
+
+
+func _add_stations() -> void:
+	for lift: Dictionary in Land.places.lifts:
+		var first := Land.vec(lift.supports[0].p)
+		var last := Land.vec(lift.supports[-1].p)
+		var yaw := atan2(first.x - last.x, first.z - last.z)
+		for stop: String in lift.stops:
+			var pad: Array = Land.places.pads[stop]
+			var node := Kit.put(
+				self, "station_big" if stop in ["base", "highdeck"] else "station_small"
+			)
+			node.position = Vector3(pad[0], pad[1], pad[2])
+			node.rotation.y = yaw
+
+
+func _add_bridges() -> void:
+	var planks: Array[Transform3D] = []
+	var posts: Array[Transform3D] = []
+	for deck in land.decks:
+		if not deck.is_bridge:
+			continue
+		var count := int(deck.half.y * 2.0 / 0.75)
+		var ropes := [
+			PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()
+		]
+		for i in count + 1:
+			var z := (float(i) / count * 2.0 - 1.0) * deck.half.y * 0.999
+			var at := deck.centre + Vector3(0.0, 0.0, z).rotated(Vector3.UP, deck.yaw)
+			at.y = deck.height(at) - 0.07
+			planks.append(_spot(at, deck.yaw))
+			var side := Vector3(1.55, 0.0, 0.0).rotated(Vector3.UP, deck.yaw)
+			ropes[0].append(at + side)
+			ropes[1].append(at - side)
+			ropes[2].append(at + side + Vector3.UP * 1.45)
+			ropes[3].append(at - side + Vector3.UP * 1.45)
+		for end: int in [0, count]:
+			for k: int in [0, 1]:
+				posts.append(_spot(ropes[k][end]))
+		for rope: PackedVector3Array in ropes:
+			add_child(Cable.make(rope, 0.07, Color("7a5a40")))
+		for i in range(2, count, 3):
+			for k: int in [0, 1]:
+				add_child(Cable.make([ropes[k][i], ropes[k + 2][i]], 0.03, Color("8f6c4d")))
+	Kit.many(self, "plank", planks)
+	Kit.many(self, "bridge_post", posts)
+
+
+func _add_runs() -> void:
+	var gates: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	for flag: Array in Land.places.slalom:
+		gates.append(_spot(Land.vec(flag), deg_to_rad(flag[3]), 1.15))
+		colours.append(RED if flag[4] == 0 else BLUE)
+	Kit.many(self, "slalom", gates, "things", colours)
+	var arches: Array[Transform3D] = []
+	for arch: Array in Land.places.arches:
+		var at := Land.vec(arch)
+		var yaw := deg_to_rad(arch[3])
+		arches.append(_spot(at, yaw))
+		for side: float in [-6.0, 6.0]:
+			var post := at + Vector3(side, 0.0, 0.0).rotated(Vector3.UP, yaw)
+			land.add_solid(post, 0.5, at.y + 6.0)
+	Kit.many(self, "arch", arches)
+
+
+## Small things that make places feel lived in.
+func _add_details() -> void:
+	var nets: Array[Transform3D] = []
+	var lamps: Array[Transform3D] = []
+	var benches: Array[Transform3D] = []
+	var racks: Array[Transform3D] = []
+	var signs: Array[Transform3D] = []
+	var men: Array[Transform3D] = []
+	for lift: Dictionary in Land.places.lifts:
+		var first := Land.vec(lift.supports[0].p)
+		var last := Land.vec(lift.supports[-1].p)
+		var yaw := atan2(first.x - last.x, first.z - last.z)
+		for stop: String in lift.stops:
+			var pad: Array = Land.places.pads[stop]
+			var middle := Vector3(pad[0], 0.0, pad[2])
+			var right := 18.0 if stop in ["base", "highdeck"] else 11.0
+			var spots := {
+				racks: [right + 3.0, 7.0], signs: [right + 7.0, -5.0], benches: [right + 4.0, -9.0]
+			}
+			for list: Array in spots:
+				var p := (
+					middle + Vector3(spots[list][0], 0.0, spots[list][1]).rotated(Vector3.UP, yaw)
+				)
+				list.append(_spot(_on_ground(p.x, p.z), yaw + 0.3))
+			for side: float in [-4.6, 4.6]:
+				var p := middle + Vector3(right + 5.6, 0.0, side).rotated(Vector3.UP, yaw)
+				lamps.append(_spot(_on_ground(p.x, p.z)))
+	var square: Array = Land.places.pads.village
+	for i in 8:
+		var a := i * TAU / 8.0
+		lamps.append(_spot(_on_ground(square[0] + cos(a) * 21.0, square[2] + sin(a) * 15.0)))
+	for p: Vector2 in [
+		Vector2(-52, 806), Vector2(-440, 452), Vector2(-792, 118), Vector2(-96, 588)
+	]:
+		men.append(_spot(_on_ground(p.x, p.y), PI + p.x))
+	for p: Vector2 in [
+		Vector2(-66, 792), Vector2(-50, 795), Vector2(-436, 432), Vector2(-642, -432)
+	]:
+		benches.append(_spot(_on_ground(p.x, p.y), p.y))
+	# Netting where a run passes a drop.
+	for run: Array in Land.places.runs.values():
+		for i in range(2, run.size() - 2):
+			var at := Land.vec(run[i])
+			var way := (Land.vec(run[i + 1]) - Land.vec(run[i - 1])) * Vector3(1, 0, 1)
+			for side: float in [-1.0, 1.0]:
+				var out := way.normalized().cross(Vector3.UP) * side
+				var edge := at + out * 14.0
+				var drop := (
+					land.height_at(edge.x, edge.z)
+					- land.height_at(edge.x + out.x * 9.0, edge.z + out.z * 9.0)
+				)
+				if drop > 7.0 and land.cover_at(edge.x, edge.z).r < 0.1:
+					for k in 2:
+						var p := edge + way.normalized() * 6.0 * k
+						if land.cover_at(p.x, p.z).r > 0.1:
+							continue
+						nets.append(_spot(_on_ground(p.x, p.z), atan2(-way.z, way.x)))
+	Kit.many(self, "net", nets)
+	Kit.many(self, "lamp", lamps)
+	Kit.many(self, "bench", benches)
+	Kit.many(self, "ski_rack", racks)
+	Kit.many(self, "signpost", signs)
+	Kit.many(self, "snowman", men)

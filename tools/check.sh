@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Everything that must pass before a commit: code style, clean import, play tests. About 15 seconds.
-#   tools/check.sh [test name filter]
+# Everything that must pass before a commit: code style, clean import, play tests. About a minute.
+#   tools/check.sh [name...]   only the play tests whose name contains one of these
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-.tools/godot}"
@@ -16,6 +16,29 @@ BIN=""
 log="$("$GODOT" --headless --path game --import 2>&1)"
 if grep -E 'ERROR|WARNING' <<< "$log"; then exit 1; fi
 
-log="$("$GODOT" --headless --fixed-fps 60 --audio-driver Dummy --path game res://tests/play_test.tscn -- "${1:-}" 2>&1)" || { echo "$log"; exit 1; }
-grep 'PLAY_TEST' <<< "$log"
-if grep -E 'SCRIPT ERROR|FAILED' <<< "$log"; then exit 1; fi
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+
+play() { # scene, then the tests to run in it
+  local scene=$1 log
+  log="$(mktemp -p "$logs")"
+  shift
+  timeout 300 "$GODOT" --headless --fixed-fps 60 --audio-driver Dummy --path game "res://tests/$scene.tscn" -- "$@" > "$log" 2>&1 || { cat "$log"; return 1; }
+  if grep -E 'SCRIPT ERROR|FAILED' "$log"; then return 1; fi
+  grep 'PLAY_TEST' "$log"
+}
+
+if [ $# -gt 0 ]; then
+  play mountain_test "$@"
+  exit
+fi
+# The tests do not depend on each other, so they run side by side.
+jobs=()
+play mountain_test world trees people screens flags save run_sister & jobs+=($!)
+play mountain_test climb bridge walk skis run_flag & jobs+=($!)
+play mountain_test run_long run_moonlight trick & jobs+=($!)
+play mountain_test wing lift & jobs+=($!)
+play play_test & jobs+=($!)
+failed=0
+for job in "${jobs[@]}"; do wait "$job" || failed=1; done
+exit $failed

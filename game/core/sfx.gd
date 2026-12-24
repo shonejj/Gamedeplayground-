@@ -12,6 +12,7 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	for i in VOICES:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = &"Effects"
 		add_child(voice)
 		_players.append(voice)
 

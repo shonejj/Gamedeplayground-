@@ -12,6 +12,13 @@ sheet() { # model output [options]
   "$PY" tools/sprites/render_sprites.py "art/models/$model.glb" "game/assets/sprites/$out" "$@" | tail -1
 }
 
+# The mountain: land, models, surfaces, sounds and touch buttons. About a minute and a half.
+for script in make_world make_kit make_surfaces; do "$PY" "tools/world/$script.py" > /dev/null & done
+wait
+"$PY" tools/world/make_sounds.py game/mountain/sound game/assets/sfx
+"$PY" tools/world/make_icons.py game/mountain/ui
+
+# The earlier role-playing prototype.
 "$PY" $MODELS/hero.py art/models/hero.glb > /dev/null
 "$PY" $MODELS/slime.py art/models > /dev/null
 "$PY" $MODELS/props.py art/models > /dev/null

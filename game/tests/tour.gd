@@ -1,0 +1,223 @@
+extends Node
+## Plays short scenes of the real game and takes a picture of each:
+##   tests/tour.tscn -- <folder> [scene...]
+
+var _game: Mountain
+var _rider: Rider
+var _folder := ""
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	_folder = args[0]
+	Journey.save_path = "user://tour.json"
+	DirAccess.remove_absolute(Journey.save_path)
+	_game = (load("res://mountain/mountain.tscn") as PackedScene).instantiate()
+	add_child(_game)
+	_rider = _game.rider
+	seed(5)
+	RenderingServer.render_loop_enabled = false
+	var scenes := args.slice(1)
+	if scenes.is_empty():
+		scenes = [
+			"title",
+			"deck",
+			"ski",
+			"jump",
+			"glide",
+			"gondola",
+			"chair",
+			"climb",
+			"village",
+			"lake",
+			"gorge",
+			"map",
+			"pause"
+		]
+	for scene in scenes:
+		if scene != "title":
+			_quick_start()
+		await call("_" + scene)
+		print(
+			(
+				"%s: %d draws, %dk triangles, %s at %s"
+				% [
+					scene,
+					Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+					Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+					Rider.State.keys()[_rider.state],
+					Vector3i(_rider.position),
+				]
+			)
+		)
+		_release()
+	get_tree().quit()
+
+
+func _quick_start() -> void:
+	if _game.menu.on_title:
+		_game.menu._on_go()
+	for hint: String in ["walk", "ski", "tuck", "trick", "wing", "fold", "ride"]:
+		Journey.learned[hint] = true
+	_game.camera.closeness = 1.0
+
+
+func _wait(seconds: float) -> void:
+	for i in int(seconds * 60.0):
+		await get_tree().physics_frame
+
+
+func _press(action: String, seconds := 0.05) -> void:
+	Input.action_press(action)
+	await _wait(seconds)
+	Input.action_release(action)
+
+
+func _release() -> void:
+	for action: String in [
+		"move_up", "move_down", "move_left", "move_right", "jump", "trick", "tuck", "interact"
+	]:
+		Input.action_release(action)
+
+
+## Nothing is drawn while a scene plays, only the last moments before the picture.
+func _snap(shot: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_folder.path_join(shot + ".png"))
+	RenderingServer.render_loop_enabled = false
+
+
+func _put(at: Vector2, toward: Vector2, speed := 0.0, height := 0.0) -> void:
+	var way := (toward - at).normalized()
+	_rider.place(Vector3(at.x, _game.land.height_at(at.x, at.y), at.y), atan2(-way.x, -way.y))
+	if speed > 0.0:
+		_rider.state = Rider.State.SKI if height == 0.0 else Rider.State.AIR
+		_rider.velocity = Vector3(way.x, 0.0, way.y) * speed
+		_rider.position.y += height
+		_rider._before = _rider.position
+	_rider._physics_process(1.0 / 60.0)
+	_rider._process(0.0)
+	_game.camera.snap()
+	_game.land.refresh(_game.camera.position)
+
+
+## A point on a run, and the next one along it.
+func _on_run(run: String, at: float) -> Array[Vector2]:
+	var line: Array = Land.places.runs[run]
+	var i := int(at * (line.size() - 3))
+	return [Vector2(line[i][0], line[i][2]), Vector2(line[i + 2][0], line[i + 2][2])]
+
+
+func _title() -> void:
+	await _wait(1.0)
+	await _snap("title")
+
+
+func _deck() -> void:
+	_game.put_at_flag("highdeck")
+	await _wait(1.0)
+	await _snap("deck")
+
+
+func _ski() -> void:
+	var spot := _on_run("Long Ribbon", 0.30)
+	_put(spot[0], spot[1], 15.0)
+	Input.action_press("move_up")
+	await _wait(2.4)
+	Input.action_press("trick")
+	Input.action_press("move_right")
+	await _wait(0.9)
+	await _snap("ski")
+
+
+func _jump() -> void:
+	var spot := _on_run("Moonlight", 0.35)
+	_put(spot[0], spot[1], 20.0)
+	Input.action_press("move_up")
+	await _wait(1.0)
+	await _press("jump")
+	Input.action_release("move_up")
+	Input.action_press("trick")
+	await _wait(0.45)
+	await _snap("jump")
+
+
+func _glide() -> void:
+	_put(Vector2(60, -300), Vector2(140, 100), 15.0, 60.0)
+	await _press("jump")
+	await _wait(0.5)
+	Input.action_press("move_up")
+	await _wait(2.6)
+	Input.action_press("move_right")
+	await _wait(0.8)
+	await _snap("glide")
+
+
+func _gondola() -> void:
+	_put(Vector2(-150, 617), Vector2(-170, 500))
+	_rider.place(_game.lifts[0]._stop_spots[0], 0.0)
+	await _wait(0.5)
+	await _snap("station")
+	_game.hud.ride_wanted.emit(true)
+	Input.action_press("tuck")
+	for i in 100:
+		await _wait(0.5)
+		if _rider.position.y > 250.0:
+			break
+	await _snap("gondola")
+
+
+func _chair() -> void:
+	_rider.place(_game.lifts[1]._stop_spots[0], 0.0)
+	_game.camera.snap()
+	_game.hud.ride_wanted.emit(true)
+	for i in 60:
+		await _wait(0.5)
+		if _rider.position.y > 250.0:
+			break
+	await _snap("chair")
+
+
+func _climb() -> void:
+	_put(Vector2(-60, -420), Vector2(-170, -640))
+	Input.action_press("move_up")
+	await _wait(3.0)
+	await _snap("climb")
+
+
+func _village() -> void:
+	_put(Vector2(-60, 780), Vector2(-60, 900))
+	Input.action_press("move_up")
+	await _wait(1.5)
+	await _snap("village")
+
+
+func _lake() -> void:
+	_put(Vector2(-450, 440), Vector2(-600, 520), 9.0)
+	Input.action_press("move_up")
+	await _wait(2.0)
+	await _snap("lake")
+
+
+func _gorge() -> void:
+	_put(Vector2(259, 158), Vector2(188.7, 196.6))
+	Input.action_press("move_up")
+	await _wait(5.0)
+	await _snap("gorge")
+
+
+func _map() -> void:
+	Journey.flags = {"highdeck": true, "midway": true, "lake": true}
+	_game._open_map()
+	await get_tree().create_timer(0.4).timeout
+	await _snap("map")
+	_game.map.close()
+
+
+func _pause() -> void:
+	_game.menu.open()
+	await get_tree().create_timer(0.4).timeout
+	await _snap("pause")
+	_game.menu.close()

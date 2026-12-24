@@ -1,0 +1,56 @@
+[gd_resource type="Theme" load_steps=7 format=3]
+
+[ext_resource type="FontFile" path="res://mountain/ui/Fredoka.ttf" id="1"]
+
+[sub_resource type="FontVariation" id="font"]
+base_font = ExtResource("1")
+variation_opentype = { "weight": 500 }
+
+[sub_resource type="StyleBoxFlat" id="pill"]
+content_margin_left = 18.0
+content_margin_top = 7.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0.09, 0.16, 0.29, 0.62)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[sub_resource type="StyleBoxFlat" id="button"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 11.0
+bg_color = Color(0.09, 0.16, 0.29, 0.66)
+corner_radius_top_left = 26
+corner_radius_top_right = 26
+corner_radius_bottom_right = 26
+corner_radius_bottom_left = 26
+
+[sub_resource type="StyleBoxFlat" id="bright"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 11.0
+bg_color = Color(0.93, 0.96, 1, 0.95)
+corner_radius_top_left = 26
+corner_radius_top_right = 26
+corner_radius_bottom_right = 26
+corner_radius_bottom_left = 26
+
+[sub_resource type="StyleBoxEmpty" id="none"]
+
+[resource]
+default_font = SubResource("font")
+default_font_size = 22
+Button/colors/font_color = Color(1, 1, 1, 1)
+Button/colors/font_focus_color = Color(0.09, 0.16, 0.29, 1)
+Button/colors/font_hover_color = Color(0.09, 0.16, 0.29, 1)
+Button/colors/font_hover_pressed_color = Color(0.09, 0.16, 0.29, 1)
+Button/colors/font_pressed_color = Color(0.09, 0.16, 0.29, 1)
+Button/styles/focus = SubResource("none")
+Button/styles/hover = SubResource("bright")
+Button/styles/normal = SubResource("button")
+Button/styles/pressed = SubResource("bright")
+PanelContainer/styles/panel = SubResource("pill")
