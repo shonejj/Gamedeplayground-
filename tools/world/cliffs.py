@@ -31,6 +31,10 @@ def cells(low, high, step, seed, dip=12.0, jitter=0.36):
         region = v.regions[v.point_region[i]]
         if -1 in region or not f:
             continue
+        # Blocks at the rim can have a corner very far away.
+        corners = v.vertices[region]
+        if (corners < low - (high - low) * 0.3 - 1).any() or (corners > high + (high - low) * 0.3 + 1).any():
+            continue
         out.append((p[i], v.vertices, f))
     return out
 

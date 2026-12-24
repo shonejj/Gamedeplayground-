@@ -147,7 +147,7 @@ func _on_wing() -> void:
 		_wing.text = "%d flags for a new wing" % (4 if Journey.flags.size() < 4 else 8)
 		return
 	Journey.settings.wing = next
-	Sfx.play("wing")
+	Sfx.play("tap")
 	settings_changed.emit()
 	_wing.text = "Wing: %s" % WINGS[next]
 

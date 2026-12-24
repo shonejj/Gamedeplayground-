@@ -1,13 +1,22 @@
 class_name Cable
-## A thin rope through a list of points.
+## Ropes and wires. Collect as many as you like, then make one object of them.
+
+var _verts := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _spots := PackedVector2Array()
+var _order := PackedInt32Array()
 
 
-static func make(
-	points: PackedVector3Array, radius: float, color: Color, sides := 4
-) -> MeshInstance3D:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var order := PackedInt32Array()
+## A single rope through a list of points.
+static func make(points: PackedVector3Array, radius: float, color: Color) -> MeshInstance3D:
+	var cable := Cable.new()
+	cable.add(points, radius)
+	return cable.node(color)
+
+
+## from, to: how far along the whole thing (0 to 1) this rope begins and ends, for shaders.
+func add(points: PackedVector3Array, radius: float, from := 0.0, to := 1.0, sides := 5) -> void:
+	var first := _verts.size()
 	for i in points.size():
 		var way := points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]
 		var side := (
@@ -17,26 +26,36 @@ static func make(
 		for k in sides:
 			var a := TAU * k / sides
 			var out := side * cos(a) + up * sin(a)
-			verts.append(points[i] + out * radius)
-			normals.append(out)
+			_verts.append(points[i] + out * radius)
+			_normals.append(out)
+			_spots.append(
+				Vector2(lerpf(from, to, float(i) / (points.size() - 1)), float(k) / sides)
+			)
 			if i > 0:
-				var here := i * sides + k
-				var beside := i * sides + (k + 1) % sides
-				order.append_array(
+				var here := first + i * sides + k
+				var beside := first + i * sides + (k + 1) % sides
+				_order.append_array(
 					[here - sides, here, beside - sides, beside - sides, here, beside]
 				)
+
+
+func node(color: Color, material: Material = null) -> MeshInstance3D:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = order
+	arrays[Mesh.ARRAY_VERTEX] = _verts
+	arrays[Mesh.ARRAY_NORMAL] = _normals
+	arrays[Mesh.ARRAY_TEX_UV] = _spots
+	arrays[Mesh.ARRAY_INDEX] = _order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # too thin: it would only flicker
-	return node
+	if material == null:
+		var plain := StandardMaterial3D.new()
+		plain.albedo_color = color
+		plain.roughness = 0.7
+		plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material = plain
+	var made := MeshInstance3D.new()
+	made.mesh = mesh
+	made.material_override = material
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # too thin: it would flicker
+	return made

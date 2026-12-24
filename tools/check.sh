@@ -39,7 +39,7 @@ fi
 # The tests do not depend on each other, so they run side by side.
 jobs=()
 play mountain_test world trees people screens flags save run_sister & jobs+=($!)
-play mountain_test climb bridge walk skis run_flag & jobs+=($!)
+play mountain_test climb bridge physics walk skis run_flag & jobs+=($!)
 play mountain_test run_long run_moonlight trick body & jobs+=($!)
 play mountain_test wing lift & jobs+=($!)
 play play_test & jobs+=($!)

@@ -8,6 +8,7 @@ const RED := Color("d9573f")
 const BLUE := Color("3b6fd1")
 
 @export var land: Land
+@export var rider: Rider
 
 
 func _ready() -> void:
@@ -91,35 +92,12 @@ func _add_stations() -> void:
 
 
 func _add_bridges() -> void:
-	var planks: Array[Transform3D] = []
-	var posts: Array[Transform3D] = []
 	for deck in land.decks:
-		if not deck.is_bridge:
-			continue
-		var count := int(deck.half.y * 2.0 / 0.75)
-		var ropes := [
-			PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()
-		]
-		for i in count + 1:
-			var z := (float(i) / count * 2.0 - 1.0) * deck.half.y * 0.999
-			var at := deck.centre + Vector3(0.0, 0.0, z).rotated(Vector3.UP, deck.yaw)
-			at.y = deck.height(at) - 0.07
-			planks.append(_spot(at, deck.yaw))
-			var side := Vector3(1.55, 0.0, 0.0).rotated(Vector3.UP, deck.yaw)
-			ropes[0].append(at + side)
-			ropes[1].append(at - side)
-			ropes[2].append(at + side + Vector3.UP * 1.45)
-			ropes[3].append(at - side + Vector3.UP * 1.45)
-		for end: int in [0, count]:
-			for k: int in [0, 1]:
-				posts.append(_spot(ropes[k][end]))
-		for rope: PackedVector3Array in ropes:
-			add_child(Cable.make(rope, 0.07, Color("7a5a40")))
-		for i in range(2, count, 3):
-			for k: int in [0, 1]:
-				add_child(Cable.make([ropes[k][i], ropes[k + 2][i]], 0.03, Color("8f6c4d")))
-	Kit.many(self, "plank", planks)
-	Kit.many(self, "bridge_post", posts)
+		if deck.is_bridge:
+			var bridge := Bridge.new()
+			bridge.deck = deck
+			bridge.rider = rider
+			add_child(bridge)
 
 
 func _add_runs() -> void:
@@ -128,7 +106,11 @@ func _add_runs() -> void:
 	for flag: Array in Land.places.slalom:
 		gates.append(_spot(Land.vec(flag), deg_to_rad(flag[3]), 1.15))
 		colours.append(RED if flag[4] == 0 else BLUE)
-	Kit.many(self, "slalom", gates, "things", colours)
+	var slalom := Gates.new()
+	slalom.rider = rider
+	slalom.spots = gates
+	slalom.colours = colours
+	add_child(slalom)
 	var arches: Array[Transform3D] = []
 	for arch: Array in Land.places.arches:
 		var at := Land.vec(arch)

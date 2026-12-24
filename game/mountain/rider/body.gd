@@ -6,6 +6,11 @@ extends Node3D
 ## back and arms follow a moment later, and legs and arms bend to fit. A hard crash lets go of all
 ## that and the body tumbles, see Tumble.
 
+## A boot has come down on the ground.
+signal stepped(at: Vector3)
+## Both poles push into the snow.
+signal poled
+
 ## Numbers that make up a pose, in metres and radians. Hands are measured from the shoulders.
 enum {
 	HEIGHT,
@@ -85,8 +90,10 @@ var _turned := 0.0
 var _air := 0.0  # 0 standing on the feet, 1 hanging from the hips
 var _hang := 0.90  # height of the hips when they are not carried by the feet
 var _stride := 0.0
+var _push_before := 0.0
 var _planted: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _is_planted: Array[bool] = [false, false]
+var _is_down := [false, false]
 var _old: Array[Transform3D] = []  # the pose before the last change, fading out
 var _fade := 0.0
 var _fade_time := 0.3
@@ -137,6 +144,13 @@ func skis_on_snow() -> Array[Transform3D]:
 		for foot in figure.feet:
 			out.append(_frame.global_transform * foot)
 	return out
+
+
+## Where a boot stands right now, or null while it is lifted.
+func boot_on_ground(i: int) -> Variant:
+	if _state != Rider.State.WALK or not _is_down[i]:
+		return null
+	return Transform3D(_frame.global_basis.orthonormalized(), _planted[i])
 
 
 func _process(delta: float) -> void:
@@ -369,8 +383,12 @@ func _walk(delta: float) -> float:
 			var goal := _on_floor(home)
 			_planted[i] = _planted[i].lerp(goal, 1.0 - exp(-8.0 * delta))
 			at = _planted[i]
+			_is_down[i] = true
 		else:
 			var phase := fposmod(_stride * 0.5 + 0.5 * i, 1.0)
+			if phase < stays and not _is_down[i]:
+				stepped.emit(_planted[i])
+			_is_down[i] = phase < stays
 			if phase < stays:
 				at = _planted[i]
 				pitch = -smoothstep(stays * 0.55, stays, phase) * 0.55
@@ -434,6 +452,10 @@ func _hold_hands() -> void:
 		elif _state == Rider.State.SKI and rider.is_pushing:
 			# Push off with both poles.
 			var t := fposmod(_time * 1.05, 1.0)
+			if i == 0 and t < _push_before:
+				poled.emit()
+			if i == 0:
+				_push_before = t
 			var reach := cos(t * TAU)
 			hand += Vector3(-side * 0.06, 0.10 + reach * 0.14, 0.12 - reach * 0.26)
 			pole = Vector3(side * 0.05, -1.0, 0.35 - reach * 0.35)

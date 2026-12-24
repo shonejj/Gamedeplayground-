@@ -147,6 +147,17 @@ func set_focus(at: Vector3) -> void:
 		look.set_shader_parameter("focus", at)
 
 
+## 0 in the open, 1 in thick forest.
+func density_at(at: Vector3) -> float:
+	var count := 0
+	var middle := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+	for z in range(-1, 2):
+		for x in range(-1, 2):
+			for kind: PackedFloat32Array in _cells.get(middle + Vector2i(x, z), []):
+				count += kind.size() / 16
+	return clampf(count / 22.0, 0.0, 1.0)
+
+
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:

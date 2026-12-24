@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://mountain/mountain.gd" id="1"]
 [ext_resource type="Script" path="res://mountain/land/land.gd" id="2"]
@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://mountain/land/weather.gd" id="4"]
 [ext_resource type="Script" path="res://mountain/rider/rider.gd" id="5"]
 [ext_resource type="Script" path="res://mountain/rider/body.gd" id="6"]
-[ext_resource type="Script" path="res://mountain/rider/trail.gd" id="7"]
+[ext_resource type="Script" path="res://mountain/land/snow_marks.gd" id="7"]
 [ext_resource type="Script" path="res://mountain/rider/powder.gd" id="8"]
 [ext_resource type="Script" path="res://mountain/rider/rider_camera.gd" id="9"]
 [ext_resource type="Script" path="res://mountain/places/flags.gd" id="10"]
@@ -23,6 +23,7 @@
 [ext_resource type="AudioStream" path="res://assets/music/snow.ogg" id="20"]
 
 [ext_resource type="Script" path="res://mountain/land/forest.gd" id="22"]
+[ext_resource type="Script" path="res://mountain/life/soundscape.gd" id="23"]
 
 [sub_resource type="ShaderMaterial" id="soft"]
 shader = ExtResource("18")
@@ -33,9 +34,10 @@ script = ExtResource("1")
 [node name="Land" type="Node3D" parent="."]
 script = ExtResource("2")
 
-[node name="Scenery" type="Node3D" parent="." node_paths=PackedStringArray("land")]
+[node name="Scenery" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider")]
 script = ExtResource("3")
 land = NodePath("../Land")
+rider = NodePath("../Rider")
 
 [node name="Forest" type="Node3D" parent="." node_paths=PackedStringArray("land")]
 script = ExtResource("22")
@@ -52,13 +54,15 @@ land = NodePath("../Land")
 script = ExtResource("6")
 rider = NodePath("../Rider")
 
-[node name="Trail" type="MeshInstance3D" parent="." node_paths=PackedStringArray("rider")]
+[node name="SnowMarks" type="SubViewport" parent="." node_paths=PackedStringArray("rider", "body")]
 script = ExtResource("7")
 rider = NodePath("../Rider")
+body = NodePath("../Body")
 
-[node name="Powder" type="Node3D" parent="." node_paths=PackedStringArray("rider")]
+[node name="Powder" type="Node3D" parent="." node_paths=PackedStringArray("rider", "body")]
 script = ExtResource("8")
 rider = NodePath("../Rider")
+body = NodePath("../Body")
 
 [node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("rider")]
 current = true
@@ -74,10 +78,18 @@ rider = NodePath("../Rider")
 script = ExtResource("11")
 rider = NodePath("../Rider")
 
-[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider")]
+[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider", "marks")]
 script = ExtResource("12")
 land = NodePath("../Land")
 rider = NodePath("../Rider")
+marks = NodePath("../SnowMarks")
+
+[node name="Soundscape" type="Node3D" parent="." node_paths=PackedStringArray("rider", "body", "forest", "crowd")]
+script = ExtResource("23")
+rider = NodePath("../Rider")
+body = NodePath("../Body")
+forest = NodePath("../Forest")
+crowd = NodePath("../Crowd")
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
 process_mode = 3

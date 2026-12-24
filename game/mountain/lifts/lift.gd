@@ -7,8 +7,9 @@ const SPEED := 6.5
 const RIDE_SPEED := 15.0
 const HURRY_SPEED := 30.0
 const SPACING := {"cabin": 78.0, "chair": 34.0}
-const TOWERS: Array[float] = [9.0, 14.0, 20.0, 28.0]  # as in tools/world/make_kit.py
+const TOWERS: Array[float] = [9.0, 14.0, 20.0, 28.0, 40.0, 56.0]  # as in tools/world/make_kit.py
 const POSTS: Array[float] = [9.0, 14.0, 20.0]
+const HIGHEST_POST := 26.0  # beyond this the chairs need a lattice tower too
 const FLOOR := {"cabin": 5.37, "chair": 5.35}  # from the cable to the passenger's feet
 
 @export var land: Land
@@ -30,6 +31,7 @@ var _cars: MultiMesh
 var _guests: Throng
 var _towers: Array[float] = []  # how far along the line each one stands
 var _swings: Array[Spring] = []  # x: nose up, z: to the side
+var _on_wheels := PackedByteArray()  # which cars are passing a tower
 var _car := -1
 var _goal := 0
 var _stops: Array[float] = []
@@ -54,6 +56,7 @@ func _ready() -> void:
 	_count = int(2.0 * _length / gap)
 	var spots: Array[Transform3D] = []
 	spots.resize(_count)
+	_on_wheels.resize(_count)
 	_cars = Kit.many(self, plan.kind, spots, "sky").multimesh
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(plan.name)
@@ -116,10 +119,15 @@ func _sway(i: int, delta: float, time: float, pulled: float) -> void:
 	var place := _place_of(i)
 	var push := Vector3(clampf(pulled, -9.0, 9.0) * -0.045, 0.0, 0.0)
 	push.z += (sin(time * 0.35 + i * 0.5) + sin(time * 0.93 + i * 1.3) * 0.6) * 0.035
+	var on_wheels := false
 	for tower in _towers:
 		var away := (place.x - tower) * place.y
 		if away > 0.0 and away < _speed * 0.25:
 			push += Vector3(0.22, 0.0, 0.10 if i % 2 else -0.10) * _speed / RIDE_SPEED
+			on_wheels = true
+	if on_wheels and _on_wheels[i] == 0:
+		Soundscape.hit("clack", car_transform(i).origin, 0.9 if i == _car else 0.5)
+	_on_wheels[i] = int(on_wheels)
 	_swings[i].step(minf(delta, 0.05), push)
 
 
@@ -238,30 +246,28 @@ func _string_cables(supports: Array) -> void:
 ## stretched a little to fit.
 func _put_up_pylons(supports: Array) -> void:
 	var is_chair: bool = plan.kind == "chair"
-	var sizes := POSTS if is_chair else TOWERS
-	var spots: Array = []
-	for size in sizes:
-		spots.append([] as Array[Transform3D])
+	var spots := {}
 	var heads: Array[Transform3D] = []
 	var turn := Basis.looking_at(_along, Vector3.UP)
 	for support: Dictionary in supports:
 		if support.station != "":
 			continue
 		var top := Land.vec(support.p)
-		var ground: float = support.ground
-		var tall := top.y - 1.05 - ground
+		var foot := Vector3(top.x, support.ground, top.z)
+		var tall := top.y - 1.05 - foot.y
+		var is_post := is_chair and tall < HIGHEST_POST
+		var sizes := POSTS if is_post else TOWERS
 		var best := 0
 		for i in sizes.size():
 			if absf(log(tall / sizes[i])) < absf(log(tall / sizes[best])):
 				best = i
-		var foot := Vector3(top.x, ground, top.z)
-		spots[best].append(
-			Transform3D(turn.scaled_local(Vector3(1.0, tall / sizes[best], 1.0)), foot)
-		)
+		var id := ("post_%d" if is_post else "tower_%d") % best
+		var stretched := turn.scaled_local(Vector3(1.0, tall / sizes[best], 1.0))
+		var kind: Array[Transform3D] = spots.get_or_add(id, [] as Array[Transform3D])
+		kind.append(Transform3D(stretched, foot))
 		heads.append(Transform3D(turn, top))
 		_towers.append((top - Land.vec(supports[0].p)).dot(_along))
-		land.add_solid(foot, 0.9 if is_chair else 1.9, top.y)
-	for i in sizes.size():
-		if not spots[i].is_empty():
-			Kit.many(self, ("post_%d" if is_chair else "tower_%d") % i, spots[i])
+		land.add_solid(foot, 0.9 if is_post else 1.9, top.y)
+	for id: String in spots:
+		Kit.many(self, id, spots[id])
 	Kit.many(self, "head_chair" if is_chair else "head", heads, "sky")

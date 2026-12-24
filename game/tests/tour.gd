@@ -3,6 +3,8 @@ extends Node
 ##   tests/tour.tscn -- <folder> [scene...]
 ## Add @ and a distance to a scene to see the rider from close by, as in ski@6.
 
+const PARTICLE_FRAMES := 36
+
 var _game: Mountain
 var _rider: Rider
 var _folder := ""
@@ -88,20 +90,33 @@ func _release() -> void:
 
 ## Nothing is drawn while a scene plays, only the last moments before the picture.
 func _snap(shot: String) -> void:
-	get_viewport().disable_3d = false
-	_game.camera.set_process(_near == 0.0)
+	var view := get_viewport()
+	view.disable_3d = false
+	# Particles only move while pictures are drawn. Pictures of nothing else are quick.
+	var sun: DirectionalLight3D = _game.find_children("*", "DirectionalLight3D", true, false)[0]
+	for snow: Node in _game.find_children("*", "GPUParticles3D", true, false):
+		snow.layers = 3
+	sun.shadow_enabled = false
+	_game.camera.cull_mask = 2
+	view.scaling_3d_scale = 0.25
+	for i in PARTICLE_FRAMES:
+		await RenderingServer.frame_post_draw
+	get_tree().paused = true
+	sun.shadow_enabled = true
+	_game.camera.cull_mask = 0xFFFFF
+	view.scaling_3d_scale = 1.0
 	if _near > 0.0:
 		var middle := _rider.visible_position + Vector3.UP * 1.1
 		var from := Basis(Vector3.UP, _rider.heading + 2.5) * Vector3(0.0, 0.32, -1.0)
+		_game.camera.set_process(false)
 		_game.camera.position = middle + from * _near
 		_game.camera.look_at(middle)
-		get_tree().paused = true
-	for i in 4:
+	for i in 3:
 		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(
+	view.get_texture().get_image().save_png(
 		_folder.path_join(shot + ("_near" if _near > 0.0 else "") + ".png")
 	)
-	get_viewport().disable_3d = true
+	view.disable_3d = true
 	get_tree().paused = false
 	_game.camera.set_process(true)
 
@@ -217,6 +232,17 @@ func _tuck() -> void:
 	Input.action_press("tuck")
 	await _wait(1.5)
 	await _snap("tuck")
+
+
+## Hard turns in deep snow beside the run.
+func _drift() -> void:
+	var spot := _on_run("Moonlight", 0.55)
+	_put(spot[0] - Vector2(28, 0), spot[1] - Vector2(28, 0), 17.0)
+	Input.action_press("move_up")
+	await _wait(1.3)
+	Input.action_press("move_right")
+	await _wait(0.75)
+	await _snap("drift")
 
 
 func _cruise() -> void:

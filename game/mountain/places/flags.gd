@@ -30,6 +30,8 @@ func _ready() -> void:
 		var look := ShaderMaterial.new()
 		look.shader = preload("res://mountain/places/cloth.gdshader")
 		look.set_shader_parameter("tint", GREY)
+		for part: String in ["stuff_tex", "shape_tex"]:
+			look.set_shader_parameter(part, Kit.material("sky").get_shader_parameter(part))
 		cloth.material_override = look
 		cloth.position = at + Vector3.UP * LOW
 		add_child(cloth)

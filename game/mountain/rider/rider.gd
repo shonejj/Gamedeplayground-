@@ -4,6 +4,8 @@ extends Node3D
 ## Movement follows the mountain's height data directly instead of using physics bodies, because
 ## snow needs edge grip, glide and natural take-offs.
 
+signal jumped
+signal boarded
 signal bumped
 signal landed(hard: float)
 signal wing_opened
@@ -22,6 +24,8 @@ const RUN_SPEED := 8.6
 const CLIMB_SPEED := 2.4
 const JUMP := 7.2
 const FASTEST := 34.0
+const DRAG := 0.0066  # of the air, on the snow as well as in a jump
+const DRAG_TUCKED := 0.0032
 
 const WING_ROOM := 2.6  # height needed to open the paraglider
 const GLIDE_SPEED := 14.5
@@ -65,6 +69,7 @@ var _coyote := 0.0
 var _jump_wish := 0.0
 var _wing_rest := 0.0
 var _downhill_time := 0.0
+var _climb_rest := 0.0  # no skis for a moment after climbing
 var _bump_rest := 0.0
 var _down := 0.0  # seconds left lying in the snow
 var _steer := Vector3.ZERO
@@ -157,8 +162,13 @@ func _walk(delta: float) -> void:
 		if rise > 0.85:
 			# Too steep to walk: climb, slowly but surely.
 			climbing = true
+			_climb_rest = 1.2
 			want = dir * CLIMB_SPEED / sqrt(1.0 + rise * rise) * (1.4 if tucked else 1.0)
-		_downhill_time = _downhill_time + delta if rise < -0.10 else 0.0
+		# Nobody puts skis on halfway up a rock face.
+		var on_rock := land.cover_at(position.x, position.z).r > 0.5
+		_climb_rest -= delta
+		var skiable := rise < -0.10 and not on_rock and _climb_rest <= 0.0
+		_downhill_time = _downhill_time + delta if skiable else 0.0
 		if _downhill_time > 0.12:
 			_start_skiing(dir)
 			return
@@ -234,7 +244,7 @@ func _ski(delta: float) -> void:
 	# Snow and air slow you down.
 	var rub := lerpf(0.090, 0.042, cover.g)
 	rub = lerpf(rub, 0.015, cover.b)
-	var drag := 0.0032 if tucked else 0.0066
+	var drag := DRAG_TUCKED if tucked else DRAG
 	fast = move_toward(
 		fast, 0.0, (rub * GRAVITY + brake) * delta + drag * fast * absf(fast) * signf(fast) * delta
 	)
@@ -310,7 +320,7 @@ func _jump(power: float) -> void:
 	_jump_wish = 0.0
 	velocity.y = maxf(velocity.y, 0.0) + power
 	position.y += 0.15
-	Sfx.play("hop")
+	jumped.emit()
 	_leave_ground()
 
 
@@ -330,7 +340,7 @@ func _leave_ground() -> void:
 func _fall(delta: float) -> void:
 	_air_time += delta
 	velocity.y -= GRAVITY * delta
-	velocity.y = maxf(velocity.y, -46.0)
+	velocity -= velocity * velocity.length() * (DRAG_TUCKED if tucked else DRAG) * delta
 	var trick := Input.is_action_pressed("trick")
 	var stick := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	grabbing = false
@@ -391,7 +401,6 @@ func _land() -> void:
 	flip = 0.0
 	grabbing = false
 	landed.emit(hit)
-	Sfx.play("puff")
 	var is_slow := Vector2(velocity.x, velocity.z).length() < 3.0
 	state = State.WALK if deck != null or (is_slow and ground.y > 0.97) else State.SKI
 	if state == State.SKI and hit > 17.0:
@@ -406,7 +415,6 @@ func _fall_over(push: Vector3) -> void:
 	combo.drop()
 	bumped.emit()
 	fell.emit(push.limit_length(16.0))
-	Sfx.play("bump")
 
 
 func _slide_to_rest(delta: float) -> void:
@@ -439,7 +447,6 @@ func _open_wing() -> void:
 	if flat.length() > 3.0:
 		heading = atan2(-flat.x, -flat.z)
 	wing_opened.emit()
-	Sfx.play("wing")
 
 
 func close_wing() -> void:
@@ -448,7 +455,6 @@ func close_wing() -> void:
 	_air_time = 0.0
 	_trick_time = 0.0
 	wing_closed.emit()
-	Sfx.play("fold")
 
 
 func _glide(delta: float) -> void:
@@ -522,7 +528,7 @@ func board(which: Lift) -> void:
 	_boarding = 0.0
 	_board_from = position
 	combo.finish()
-	Sfx.play("hop")
+	boarded.emit()
 
 
 func _ride(delta: float) -> void:
@@ -591,7 +597,6 @@ func _bump_into_things() -> void:
 		velocity *= 0.55
 		combo.drop()
 		bumped.emit()
-		Sfx.play("bump")
 
 
 ## Things worth a point when you go past or through them.

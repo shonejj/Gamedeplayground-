@@ -23,6 +23,7 @@ var ground: ShaderMaterial
 var _solids := {}
 var _heights: PackedFloat32Array  # including the tops of rocks
 var _ground: PackedFloat32Array
+var _ways: Image
 var _cover: Image
 var _chunks: Array[MeshInstance3D] = []
 var _meshes: Array[ArrayMesh] = []
@@ -38,13 +39,19 @@ class Deck:
 	var sag := 0.0
 	var step := 3.0  # how far below the floor you can be and still step up onto it
 	var is_bridge := false
+	var dip := PackedFloat32Array()  # how far a bridge hangs through, from end to end
 
 	func height(at: Vector3) -> float:
 		var p := (at - centre).rotated(Vector3.UP, -yaw)
 		if absf(p.x) > half.x or absf(p.z) > half.y:
 			return -INF
 		var t := p.z / half.y
-		return centre.y + slope * p.z - sag * (1.0 - t * t)
+		var floor_y := centre.y + slope * p.z - sag * (1.0 - t * t)
+		if not dip.is_empty():
+			var k := (t * 0.5 + 0.5) * (dip.size() - 1)
+			var i := mini(int(k), dip.size() - 2)
+			floor_y -= lerpf(dip[i], dip[i + 1], k - i)
+		return floor_y
 
 	## The same point, kept between the railings.
 	func between_rails(at: Vector3) -> Vector3:
@@ -98,7 +105,9 @@ func _ready() -> void:
 	ground.set_shader_parameter("surface_tex", surface)
 	ground.set_shader_parameter("cover_tex", load(WORLD + "cover.png"))
 	ground.set_shader_parameter("path_tex", load(WORLD + "path.png"))
-	ground.set_shader_parameter("path_way_tex", load(WORLD + "path_way.png"))
+	var ways: Texture2D = load(WORLD + "path_way.png")
+	_ways = ways.get_image()
+	ground.set_shader_parameter("path_way_tex", ways)
 	ground.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
 	ground.set_shader_parameter("spark_tex", load(WORLD + "snow.png"))
 	ground.set_shader_parameter("tracks_tex", load(WORLD + "tracks.png"))
@@ -165,6 +174,15 @@ func height_at(x: float, z: float) -> float:
 
 
 ## Which way the ground faces, averaged over a small area so skis run smoothly.
+## Whether this spot lies on a prepared run, where the snow is firm.
+func is_groomed(at: Vector3) -> bool:
+	var spot := Vector2i(((Vector2(at.x, at.z) + Vector2.ONE * HALF) / CELL).round())
+	if not Rect2i(Vector2i.ZERO, _ways.get_size()).has_point(spot):
+		return false
+	var way := _ways.get_pixelv(spot)
+	return roundi(way.g * 2.55) == 1 and way.b > 0.5
+
+
 func normal_at(x: float, z: float, reach := 1.5) -> Vector3:
 	var dx := height_at(x - reach, z) - height_at(x + reach, z)
 	var dz := height_at(x, z - reach) - height_at(x, z + reach)
@@ -343,5 +361,5 @@ func _add_decks() -> void:
 		deck.half = Vector2(1.9, length / 2.0)
 		deck.slope = way.y / length
 		deck.sag = length * 0.045
-		deck.centre = (a + b) / 2.0
+		deck.centre = (a + b) / 2.0 + Vector3.UP * 0.35
 		decks.append(deck)

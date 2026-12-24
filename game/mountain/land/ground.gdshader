@@ -92,15 +92,22 @@ void fragment() {
 	bump += (wide.yx * 2.0 - 1.0) * 0.95 * wild + (broad.xy * 2.0 - 1.0) * 0.70 * (1.0 - on_run * 0.5);
 	float dent = mix(0.5, fine.b, wild) * 0.45 + wide.b * 0.35 + broad.b * 0.20;
 	float loose = 0.0;
-	if (way.z > 0.02) {
+	if (way.z > 0.02 && close > 0.0) {
+		// In sharp bends the printed tracks would be squeezed or pulled apart. Leave them out there.
+		mat2 step_world = mat2(dFdx(world.xz), dFdy(world.xz));
+		mat2 step_path = mat2(dFdx(path), dFdy(path));
+		mat2 bend = step_path * inverse(step_world);
+		vec2 size = vec2(length(vec2(bend[0][0], bend[1][0])), length(vec2(bend[0][1], bend[1][1])));
+		vec2 wrong = abs(size - 1.0);
+		float even = 1.0 - smoothstep(0.12, 0.45, max(wrong.x, wrong.y));
 		vec4 t = on_run > 0.0 ? texture(tracks_tex, vec2(path.x / 39.0 + 0.5, path.y / 80.0))
 				: texture(lines_tex, vec2(path.x / 18.0 + 0.5, path.y / 80.0));
 		vec2 slope = t.xy * 2.0 - 1.0;
 		vec2 along = normalize(way.xy + 1e-4);
 		vec2 across = vec2(-along.y, along.x);
-		bump += (across * slope.x + along * slope.y) * way.z * 1.15;
-		dent = mix(dent, t.b, 0.6 * way.z);
-		loose = t.a * way.z;
+		bump += (across * slope.x + along * slope.y) * way.z * even * mix(0.62, 0.85, on_line);
+		dent = mix(dent, t.b, 0.6 * way.z * even);
+		loose = t.a * way.z * even;
 	}
 
 	// Fresh marks, pressed in by everyone skiing or walking close by.

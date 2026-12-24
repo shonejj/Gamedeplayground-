@@ -1,0 +1,205 @@
+class_name SnowMarks
+extends SubViewport
+## Remembers how the snow around the rider was pressed down and pushed aside: a picture painted
+## from above that the ground shader turns into grooves and ridges. Red is depth, green is
+## thrown-up snow.
+## The picture wraps around, so nothing has to move when the rider does; only the strip that comes
+## into reach is wiped.
+
+const AREA := 144.0  # metres across
+const LANES := 32  # different things that can leave a line at the same time
+
+@export var rider: Rider
+@export var body: RiderBody
+
+var middle := Vector2.ZERO
+
+var _pixels := 2048
+var _brush := Node2D.new()
+var _wipe: Array[Rect2] = []
+var _quads: Array[PackedVector2Array] = []
+var _inks: Array[Color] = []
+var _last: Array[PackedVector2Array] = []  # left and right end of the newest mark in every lane
+var _is_fresh := true
+var _steps := [Vector3.INF, Vector3.INF]
+
+
+func _ready() -> void:
+	if RenderingServer.get_current_rendering_method() != "forward_plus":
+		_pixels = 1024
+	size = Vector2i.ONE * _pixels
+	disable_3d = true
+	transparent_bg = false
+	render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://mountain/land/snow_marks.gdshader")
+	_brush.material = look
+	_brush.draw.connect(_paint)
+	add_child(_brush)
+	_last.resize(LANES)
+	var ground := rider.land.ground
+	ground.set_shader_parameter("trail_map", get_texture())
+	rider.landed.connect(_on_landed)
+	rider.fell.connect(func(_push: Vector3) -> void: _dent(rider.position, 1.1, 0.8))
+
+
+func _physics_process(_delta: float) -> void:
+	_follow(Vector2(rider.position.x, rider.position.z))
+	_mark_skis()
+	_mark_boots()
+	if rider.state == Rider.State.FALL and rider.speed() > 1.0:
+		var side := rider.velocity.cross(Vector3.UP).normalized() * 0.55
+		line(2, rider.position - side, rider.position + side, 0.65, 0.8)
+	else:
+		lift(2)
+	if not _quads.is_empty() or not _wipe.is_empty():
+		_brush.queue_redraw()
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## One more piece of the line in this lane, from its left to its right edge.
+func line(lane: int, left: Vector3, right: Vector3, depth: float, pushed: float) -> void:
+	var ends := PackedVector2Array([Vector2(left.x, left.z), Vector2(right.x, right.z)])
+	var before := _last[lane]
+	if before.is_empty():
+		_last[lane] = ends
+		return
+	var moved := maxf(before[0].distance_to(ends[0]), before[1].distance_to(ends[1]))
+	if moved < 0.12:
+		return
+	_last[lane] = ends
+	if moved < 6.0:
+		_add(PackedVector2Array([before[0], before[1], ends[1], ends[0]]), depth, pushed, 0.0)
+
+
+func lift(lane: int) -> void:
+	if not _last[lane].is_empty():
+		_last[lane] = PackedVector2Array()
+
+
+## A single print. to: half its length, and its direction.
+func print_at(
+	at: Vector3, to: Vector3, half_width: float, depth: float, pushed: float, shape := 0.7
+) -> void:
+	var c := Vector2(at.x, at.z)
+	var a := Vector2(to.x, to.z)
+	var b := a.orthogonal().normalized() * half_width
+	_add(PackedVector2Array([c - a - b, c - a + b, c + a + b, c + a - b]), depth, pushed, shape)
+
+
+func _dent(at: Vector3, wide: float, depth: float) -> void:
+	print_at(at, Vector3(0.0, 0.0, wide * 1.2), wide, depth, 1.0, 1.0)
+
+
+func _on_landed(hard: float) -> void:
+	if hard > 2.0 and rider.land.deck_at(rider.position) == null:
+		_dent(rider.position, clampf(0.5 + hard * 0.07, 0.5, 1.4), clampf(hard * 0.1, 0.3, 1.0))
+
+
+func _softness(at: Vector3) -> float:
+	return 0.42 if rider.land.is_groomed(at) else 1.0
+
+
+func _mark_skis() -> void:
+	var skis := body.skis_on_snow()
+	for i in 2:
+		if skis.is_empty():
+			lift(i)
+			continue
+		var ski := skis[i]
+		var way := rider.velocity
+		if way.length() < 0.6:
+			way = -ski.basis.z
+		way = way.normalized()
+		var side := way.cross(Vector3.UP).normalized()
+		var along := -ski.basis.z.normalized()
+		# A ski turned across its path scrapes a band as wide as it is long.
+		var across := absf(along.dot(side))
+		var half := maxf(0.12, AREA / _pixels * 1.8) + 0.85 * across
+		var soft := _softness(ski.origin)
+		var depth := lerpf(0.85, 0.45, minf(across * 1.6, 1.0)) * soft
+		var pushed := (0.40 + 0.6 * minf(across * 2.0, 1.0)) * soft
+		line(i, ski.origin - side * half, ski.origin + side * half, depth, pushed)
+
+
+func _mark_boots() -> void:
+	if rider.state != Rider.State.WALK or rider.land.deck_at(rider.position) != null:
+		return
+	for i in 2:
+		var boot: Variant = body.boot_on_ground(i)
+		if boot == null:
+			_steps[i] = Vector3.INF
+		elif _steps[i] == Vector3.INF:
+			var at: Transform3D = boot
+			_steps[i] = at.origin
+			var soft := _softness(at.origin)
+			print_at(at.origin, -at.basis.z.normalized() * 0.25, 0.13, 0.75 * soft, 0.55 * soft)
+
+
+func _add(corners: PackedVector2Array, depth: float, pushed: float, is_print: float) -> void:
+	var is_near := corners[0].distance_squared_to(middle) < AREA * AREA * 0.2
+	if is_near and _quads.size() < 600:  # nothing is painted while the game is hidden
+		_quads.append(corners)
+		_inks.append(Color(depth, pushed, is_print))
+
+
+## Wipes what comes into reach: it still holds the marks from the other side.
+func _follow(at: Vector2) -> void:
+	at = at.snapped(Vector2.ONE * 2.0)
+	if at == middle and not _is_fresh:
+		return
+	var moved := at - middle
+	var half := AREA / 2.0
+	if _is_fresh or maxf(absf(moved.x), absf(moved.y)) >= AREA:
+		_wipe.assign([Rect2(at - Vector2.ONE * half, Vector2.ONE * AREA)])
+		for i in LANES:
+			lift(i)
+	else:
+		if moved.x != 0.0:
+			var x := middle.x + half if moved.x > 0.0 else at.x - half
+			_wipe.append(Rect2(x, at.y - half, absf(moved.x), AREA))
+		if moved.y != 0.0:
+			var y := middle.y + half if moved.y > 0.0 else at.y - half
+			_wipe.append(Rect2(at.x - half, y, AREA, absf(moved.y)))
+	_is_fresh = false
+	middle = at
+	rider.land.ground.set_shader_parameter("trail_area", Vector4(at.x, at.y, half, AREA / _pixels))
+
+
+func _paint() -> void:
+	var scale := _pixels / AREA
+	for area in _wipe:
+		var from := area.position.posmod(AREA)
+		for x: float in [0.0, -AREA]:
+			for y: float in [0.0, -AREA]:
+				var there := Rect2((from + Vector2(x, y)) * scale, area.size * scale)
+				_brush.draw_rect(there, Color(0.0, 0.0, 0.0, 0.0))
+	_wipe.clear()
+	var spread := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	for i in _quads.size():
+		var quad := _quads[i]
+		var base := quad[0].posmod(AREA) - quad[0]
+		# Room beside the groove for the ridges.
+		var reach := maxf(quad[0].distance_to(quad[1]) * 0.32, AREA / _pixels * 2.4)
+		var a := (quad[0] - quad[1]).normalized() * reach
+		var b := (quad[3] - quad[2]).normalized() * reach
+		var shape := PackedVector2Array([quad[0] + a, quad[1] - a, quad[2] - b, quad[3] + b])
+		if _inks[i].b > 0.5:
+			var ahead := (quad[3] - quad[0]).normalized() * reach
+			shape[0] -= ahead
+			shape[1] -= ahead
+			shape[2] += ahead
+			shape[3] += ahead
+		var edge := reach / (quad[0].distance_to(quad[1]) + 2.0 * reach)
+		var ink := Color(_inks[i].r, _inks[i].g, _inks[i].b, 0.02 + edge * 0.96)
+		var inks := PackedColorArray([ink, ink, ink, ink])
+		for x: float in [0.0, -AREA, AREA]:
+			for y: float in [0.0, -AREA, AREA]:
+				var off := base + Vector2(x, y)
+				var first := quad[0] + off
+				if Rect2(-4.0, -4.0, AREA + 8.0, AREA + 8.0).has_point(first):
+					var there := Transform2D(0.0, Vector2.ONE * scale, 0.0, off * scale) * shape
+					_brush.draw_primitive(there, inks, spread)
+	_quads.clear()
+	_inks.clear()

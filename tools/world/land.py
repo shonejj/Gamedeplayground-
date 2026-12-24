@@ -106,6 +106,22 @@ def path_distance(points, x, z, reach):
     return dist, index
 
 
+def soft_bed(points, heights, d, x, z):
+    """The height of a run beside its line. Inside a bend two parts of the line are equally near: they are mixed,
+    so the ground has no step there. On the line itself a run keeps its own height."""
+    total, weight = np.zeros_like(x), np.zeros_like(x)
+    use = d < 1e8
+    px, pz, dd = x[use], z[use], d[use] ** 2
+    t, w = np.zeros_like(px), np.zeros_like(px)
+    soft = 2 * (2.0 + np.sqrt(dd) * 0.55) ** 2
+    for (a, b), h in zip(points, heights):
+        share = np.exp(-np.minimum(((px - a) ** 2 + (pz - b) ** 2 - dd) / soft, 60.0))
+        t += share * h
+        w += share
+    total[use], weight[use] = t, w
+    return total / np.maximum(weight, 1e-20)
+
+
 def ribbon(field, line, x, z, reach, kind):
     """Write (across, along, direction, kind) of a path into the field, where it is nearer than what is there."""
     d, near = path_distance(line, x, z, reach)
@@ -279,7 +295,7 @@ def build():
             profile = gaussian_filter1d(np.minimum.accumulate(profile), 6, mode="nearest")
         profile = profile + 0.5 * np.sin(np.arange(len(line)) * 4.0 / 19.0) * np.sin(np.pi * ramp)
         d, near = path_distance(line, x, z, width + 80)
-        bed = along(profile, near)
+        bed = soft_bed(line, profile, d, x, z)
         # Shoulders spread further where the run cuts deep into the hill.
         edge = smoothstep(width, width + 12 + np.clip(np.abs(h - bed) * 1.6, 0, 60), d)
         carved = np.where(d < 1e8, bed * (1 - edge) + h * edge, h)

@@ -33,7 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (see_through) {
+	if (see_through && !IN_SHADOW_PASS) {
 		vec3 target = (VIEW_MATRIX * vec4(focus, 1.0)).xyz;
 		float far = length(target);
 		vec3 dir = target / far;

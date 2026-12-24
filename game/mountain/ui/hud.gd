@@ -11,8 +11,7 @@ signal ride_wanted(up: bool)
 var _place := VBoxContainer.new()
 var _place_name := Label.new()
 var _place_note := Label.new()
-var _tag := PanelContainer.new()
-var _tag_text := Label.new()
+var _tag := ComboTag.new()
 var _gain := Label.new()
 var _hint := PanelContainer.new()
 var _hint_text := Label.new()
@@ -36,7 +35,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_follow_rider()
+	_follow_rider(delta)
 	_choose_hint(delta)
 
 
@@ -73,16 +72,7 @@ func _on_combo_changed() -> void:
 	var combo := rider.combo
 	if combo.chain == 0:
 		return
-	_tag_text.text = combo.latest if combo.chain == 1 else "%s  ×%d" % [combo.latest, combo.chain]
-	_tag.reset_size()
-	_tag.pivot_offset = Vector2(0.0, _tag.size.y / 2.0)
-	_tag.scale = Vector2.ONE * 1.18
-	(
-		create_tween()
-		. tween_property(_tag, "scale", Vector2.ONE, 0.25)
-		. set_trans(Tween.TRANS_BACK)
-		. set_ease(Tween.EASE_OUT)
-	)
+	_tag.say(combo.latest, combo.chain)
 
 
 func _on_banked(points: int, chain: int) -> void:
@@ -96,16 +86,15 @@ func _on_banked(points: int, chain: int) -> void:
 	tween.tween_property(_gain, "modulate:a", 0.0, 1.3).set_ease(Tween.EASE_IN)
 
 
-func _follow_rider() -> void:
+func _follow_rider(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var spot := camera.unproject_position(rider.visible_position + Vector3.UP * 2.0)
-	spot += Vector2(30, 30) if rider.state == Rider.State.GLIDE else Vector2(38, -58)
-	var room := _root.size - _tag.size - Vector2(20, 20)
-	_tag.position = spot.clamp(Vector2(20, 20), room.max(Vector2(20, 20)))
+	var spot := camera.unproject_position(rider.visible_position + Vector3.UP * 1.3)
+	var aside := Vector2(64, 34) if rider.state == Rider.State.GLIDE else Vector2(58, -44)
+	_tag.follow(spot + Vector2(14.0, 0.0), aside, delta)
 	var seen := smoothstep(0.0, 0.18, rider.combo.freshness()) if rider.combo.chain > 0 else 0.0
-	_tag.modulate.a = move_toward(_tag.modulate.a, seen, 0.12)
+	_tag.modulate.a = move_toward(_tag.modulate.a, seen, delta * 7.0)
 
 
 ## Teaches one thing at a time, and never again once the player has done it.
@@ -184,9 +173,6 @@ func _build() -> void:
 		label.add_theme_constant_override("shadow_offset_y", 2)
 		label.add_theme_constant_override("shadow_outline_size", 10)
 		_place.add_child(label)
-	_tag.modulate.a = 0.0
-	_tag.add_child(_tag_text)
-	_tag_text.add_theme_font_size_override("font_size", 19)
 	_root.add_child(_tag)
 	_gain.modulate.a = 0.0
 	_gain.add_theme_color_override("font_shadow_color", Color(0.09, 0.16, 0.29, 0.6))

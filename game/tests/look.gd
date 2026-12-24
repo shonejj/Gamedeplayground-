@@ -37,7 +37,8 @@ func _ready() -> void:
 	if names.is_empty():
 		names = PackedStringArray(VIEWS.keys())
 	for id in names:
-		var view: Array = VIEWS[id]
+		# A name from the list, or six numbers: -90,20,30,0,0,0
+		var view: Array = VIEWS[id] if id in VIEWS else Array(id.split_floats(","))
 		_game.camera.position = _spot(view[0], view[1], view[2])
 		_game.camera.look_at(_spot(view[3], view[4], view[5]))
 		_game.camera.fov = 58.0

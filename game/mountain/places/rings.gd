@@ -10,11 +10,9 @@ var _pulse: Array[float] = []
 
 
 func _ready() -> void:
-	var ring := TorusMesh.new()
-	ring.inner_radius = 5.5
-	ring.outer_radius = 6.0
-	ring.rings = 48
-	ring.ring_segments = 6
+	var ring := QuadMesh.new()
+	ring.size = Vector2.ONE * 14.5
+	ring.orientation = PlaneMesh.FACE_Y
 	for line: Array in Land.places.rings:
 		for spot: Array in line:
 			var turn := Basis(Vector3.UP, deg_to_rad(spot[3])) * Basis(Vector3.RIGHT, PI / 2.0)
@@ -30,6 +28,7 @@ func _ready() -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://mountain/places/ring.gdshader")
+	look.set_shader_parameter("puff", load("res://mountain/world/cloud.png"))
 	node.material_override = look
 	add_child(node)
 

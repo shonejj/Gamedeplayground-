@@ -1,12 +1,12 @@
 class_name RiderCamera
 extends Camera3D
-## Looks down on the rider from high up, like peering into a model landscape. Turns slowly to show
-## where you are heading, and never sinks into the mountain.
+## Follows the rider from above and behind, with the valley ahead always in view. Turns slowly to
+## show where you are heading, and never sinks into the mountain.
 
-const PITCH := 40.0
-const NEAR_BY := 40.0  # distance on foot
-const SKIING := 48.0
-const GLIDING := 70.0
+const PITCH := 27.0
+const NEAR_BY := 24.0  # distance on foot
+const SKIING := 29.0
+const GLIDING := 40.0
 
 @export var rider: Rider
 
@@ -18,12 +18,13 @@ var closeness := 1.0
 var _pitch := deg_to_rad(PITCH)
 var _distance := NEAR_BY
 var _focus := Vector3.ZERO
+var _aim := Vector3.ZERO
 var _hands_off := 0.0  # seconds before the view turns by itself again
 var _turning := 0.0
 
 
 func _ready() -> void:
-	fov = 40.0
+	fov = 52.0
 	near = 1.0
 	far = 9000.0
 
@@ -83,10 +84,10 @@ func _place(ease_in: float) -> void:
 		Rider.State.GLIDE:
 			away = GLIDING
 		Rider.State.RIDE:
-			away = 62.0
+			away = 40.0
 		Rider.State.AIR:
 			away = maxf(_distance, SKIING)
-	away += clampf(rider.speed() - 12.0, 0.0, 20.0) * 0.45
+	away += clampf(rider.speed() - 12.0, 0.0, 20.0) * 0.35
 	_distance = lerpf(_distance, away, ease_in * 0.5)
 	# Look a little ahead, and at the ground rather than at a high jump.
 	var ahead := Vector3(rider.velocity.x, 0.0, rider.velocity.z).limit_length(24.0) * 0.38
@@ -118,7 +119,13 @@ func _place(ease_in: float) -> void:
 	var clear := -INF
 	for t: float in [1.0, 0.85, 0.7, 0.5]:
 		var p := _focus + look.z * wide * t
-		clear = maxf(clear, land.height_at(p.x, p.z) + 9.0 * t - (p.y - spot.y) / t)
+		clear = maxf(clear, land.height_at(p.x, p.z) + 5.0 * t - (p.y - spot.y) / t)
 	spot.y = maxf(spot.y, clear)
 	position = spot
-	look_at(_focus, Vector3.UP)
+	# Aim past the rider, along the slope: more view, less ground.
+	var past := into * wide * 0.30
+	past.y = -tan(clampf(fall, -0.5, 0.6)) * wide * 0.20
+	if rider.state == Rider.State.GLIDE:
+		past = into * wide * 0.10 + Vector3.UP * 3.5
+	_aim = past if ease_in >= 1.0 else _aim.lerp(past, ease_in * 0.5)
+	look_at(_focus + _aim * smoothstep(0.0, 1.0, closeness), Vector3.UP)

@@ -19,6 +19,9 @@ const SKATERS := 9
 
 @export var land: Land
 @export var rider: Rider
+@export var marks: SnowMarks
+
+var nearest := Vector3.INF  # the skier closest to the player
 
 var _skiers: Array[Skier] = []
 var _idlers: Array[Idler] = []
@@ -71,9 +74,16 @@ func _process(delta: float) -> void:
 	var time := Time.get_ticks_msec() * 0.001
 	var n := 0
 	_throng.begin()
+	nearest = Vector3.INF
 	for skier in _skiers:
 		var place := _move_skier(skier, delta)
+		if (
+			place.origin.distance_squared_to(rider.position)
+			< nearest.distance_squared_to(rider.position)
+		):
+			nearest = place.origin
 		_throng.put(n, place, "carve", (skier.along * WIGGLE + skier.phase) / TAU)
+		_leave_tracks(n, skier, place)
 		n += 1
 	for idler in _idlers:
 		_throng.put(n, idler.place, idler.move, time * idler.pace + idler.phase)
@@ -105,6 +115,19 @@ func _process(delta: float) -> void:
 		var below := flyer.node.transform.translated_local(Vector3.DOWN * 1.35 * People.SIZE)
 		_throng.put(n, below, "hang", time * 0.2 + flyer.phase)
 		n += 1
+
+
+## Only close to the rider: nobody sees the others.
+func _leave_tracks(i: int, skier: Skier, place: Transform3D) -> void:
+	var lane := 3 + i % 14 * 2
+	var is_near := place.origin.distance_squared_to(rider.position) < 65.0 * 65.0
+	for k in 2:
+		if not is_near or skier.hop > 0.0:
+			marks.lift(lane + k)
+			continue
+		var side := place.basis.x.normalized()
+		var at := place.origin + side * (k * 0.44 - 0.22)
+		marks.line(lane + k, at - side * 0.17, at + side * 0.17, 0.30, 0.35)
 
 
 func _move_skier(skier: Skier, delta: float) -> Transform3D:

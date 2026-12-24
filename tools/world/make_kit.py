@@ -106,10 +106,10 @@ def chair(_):
     return p
 
 
-TOWERS = (9.0, 14.0, 20.0, 28.0)
+TOWERS = (9.0, 14.0, 20.0, 28.0, 40.0, 56.0)
 
 
-@model(*[f"tower_{i}" for i in range(4)])
+@model(*[f"tower_{i}" for i in range(6)])
 def tower(k):
     """A lattice tower, wider at its foot. The top is where the head sits."""
     p, tall = Part(k), TOWERS[k]

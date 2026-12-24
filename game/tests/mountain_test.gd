@@ -464,12 +464,12 @@ func test_screens_starting_over_asks_first() -> void:
 
 
 func test_screens_slow_picture_keeps_sound_sane() -> void:
-	var powder: Powder = _game.get_node("Powder")
+	var sound: Soundscape = _game.get_node("Soundscape")
 	_put(Vector2(-60, 770), Vector2(-60, 700))
-	powder._hiss.volume_linear = 0.5
-	powder._process(0.2)
-	var volume := powder._hiss.volume_linear
-	_check(volume >= 0.0 and volume < 0.2, "the ski sound fades out (%.2f)" % volume)
+	sound.level.glide = 0.5
+	sound._process(0.2)
+	var loud: float = sound.level.glide
+	_check(loud >= 0.0 and loud < 0.2, "the ski sound fades out (%.2f)" % loud)
 
 
 func test_screens_quality_steps() -> void:
@@ -575,6 +575,69 @@ func test_body_tumbles_and_gets_up() -> void:
 	_check(_rider.state == Rider.State.SKI, "then you are back on your skis")
 	var stretch := _bone_stretch(body.figure)
 	_check(stretch.x > 0.97 and stretch.y < 1.03, "in one piece")
+
+
+func test_physics_gate_bends_and_springs_back() -> void:
+	var gates: Gates = _game.find_children("*", "Gates", true, false)[0]
+	var at := gates.spots[0].translated_local(Vector3(0.55, 0.0, 0.0)).origin
+	var way := Vector2(gates.spots[0].basis.z.x, gates.spots[0].basis.z.z).normalized()
+	var from := Vector2(at.x, at.z) - way * 4.0
+	_put(from, from + way * 10.0, 12.0)
+	var most := 0.0
+	for i in 60:
+		await _wait(1.0 / FPS)
+		most = maxf(most, gates._bend[0].at.length())
+	_check(most > 0.6, "a pole you ski into goes down (%.2f rad)" % most)
+	_check(most < 1.6, "but not into the snow (%.2f rad)" % most)
+	_put(from + Vector2(60, 0), from + Vector2(70, 0))
+	await _wait(6.0)
+	_check(gates._bend[0].at.length() < 0.02, "and stands up again")
+	_check(gates._awake.is_empty(), "poles at rest cost nothing")
+
+
+func test_physics_bridge_gives_way() -> void:
+	var bridge: Bridge = _game.find_children("*", "Bridge", true, false)[0]
+	var deck := bridge.deck
+	var before := deck.height(deck.centre)
+	var along := Vector3.BACK.rotated(Vector3.UP, deck.yaw)
+	_put(Vector2(deck.centre.x, deck.centre.z), Vector2(along.x, along.z) * 9.0)
+	_game.rider.position = Vector3(deck.centre.x, before, deck.centre.z)
+	_game.rider.state = Rider.State.WALK
+	_game.rider.velocity = Vector3.ZERO
+	await _wait(3.0)
+	var dip := before - deck.height(deck.centre)
+	_check(dip > 0.10 and dip < 0.8, "the bridge sinks under your weight (%.2f m)" % dip)
+	var gap := absf(_game.rider.position.y - deck.height(_game.rider.position))
+	_check(gap < 0.05, "you go down with it (%.2f m apart)" % gap)
+	_put(Vector2(0, -300), Vector2(0, -200))
+	_game.rider.position = deck.centre + Vector3(90.0, 0.0, 0.0)
+	await _wait(8.0)
+	dip = before - deck.height(deck.centre)
+	_check(absf(dip) < 0.02, "and rises again when you are gone (%.3f m)" % dip)
+
+
+func test_physics_cabins_swing_and_settle() -> void:
+	var lift := _game.lifts[0]
+	var most := 0.0
+	for i in 600:
+		await _wait(1.0 / FPS)
+		for swing in lift._swings:
+			most = maxf(most, maxf(absf(swing.at.x), absf(swing.at.z)))
+	_check(most > 0.01, "cabins move in the wind and over the towers (%.3f rad)" % most)
+	_check(most < 0.35, "but never swing wildly (%.3f rad)" % most)
+
+
+func test_physics_snow_remembers_skis() -> void:
+	var marks: SnowMarks = _game.get_node("SnowMarks")
+	var spot := _on_run("Moonlight", 0.4)
+	_put(spot[0], spot[1], 12.0)
+	await _wait(0.5)
+	_check(not marks._last[0].is_empty(), "both skis draw a line")
+	_check(marks.middle.distance_to(_flat()) < 4.0, "the picture of the snow follows the rider")
+	_check(marks._quads.size() < 700, "marks do not pile up")
+	_tap("jump")
+	await _wait(0.25)
+	_check(marks._last[0].is_empty(), "no line while in the air")
 
 
 func test_people_ski_the_runs() -> void:
