@@ -8,6 +8,7 @@ A cozy open-world game on one huge snowy mountain, seen from above like a tiny m
 |---|---|
 | ![Skiing past other skiers](docs/images/ski.jpg) | ![Paraglider above the trees](docs/images/glide.jpg) |
 | ![The gondola station](docs/images/station.jpg) | ![Cable cars over the slope](docs/images/gondola.jpg) |
+| ![Hollow Village, with lights and people out for a walk](docs/images/village.jpg) | ![Skaters on Mirror Lake](docs/images/lake.jpg) |
 
 One project builds for Windows, Linux, macOS, web, Android and iOS.
 

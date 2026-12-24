@@ -115,6 +115,8 @@ func _snap(shot: String) -> void:
 		var from := Basis(Vector3.UP, _rider.heading + 2.5) * Vector3(0.0, 0.32, -1.0)
 		_game.camera.set_process(false)
 		_game.camera.position = middle + from * _near
+		var at := _game.camera.position
+		_game.camera.position.y = maxf(at.y, _game.land.height_at(at.x, at.z) + 1.5)
 		_game.camera.look_at(middle)
 	for i in 3:
 		await RenderingServer.frame_post_draw
