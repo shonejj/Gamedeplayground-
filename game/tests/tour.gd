@@ -318,6 +318,8 @@ func _map() -> void:
 
 
 func _pause() -> void:
+	if OS.has_environment("TOUCH"):
+		Keys.device = Keys.Device.TOUCH
 	_game.menu.open()
 	await get_tree().create_timer(0.4).timeout
 	await _snap("pause")

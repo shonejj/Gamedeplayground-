@@ -143,6 +143,23 @@ func test_touch_drag_looks_around() -> void:
 	await _finger(2, Vector2(1100, 300), false)
 
 
+func test_touch_menu_fits_fingers() -> void:
+	var before: int = Keys.device
+	Keys.device = Keys.Device.TOUCH
+	_game.menu.open()
+	await get_tree().process_frame
+	var shown := 0
+	for button: Button in _game.menu._box.get_children():
+		if button.visible:
+			shown += 1
+			_check(button.size.y >= 80.0, "%s is big enough for a finger" % button.text)
+	_check(shown >= 8, "all buttons are there (%d)" % shown)
+	var box: Vector2 = _game.menu._box.size
+	_check(box.y < 640.0 and box.x < 1000.0, "and fit on a phone (%s)" % box)
+	_game.menu.close()
+	Keys.device = before
+
+
 func test_touch_flicks_jump_fly_and_spin() -> void:
 	var spot := _on_run("Moonlight", 0.4)
 	_put(spot[0], spot[1], 14.0)

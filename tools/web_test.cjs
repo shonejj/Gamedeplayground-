@@ -8,6 +8,7 @@ const fs = require("fs"), http = require("http"), path = require("path");
 
 const [root, shots, ...only] = process.argv.slice(2);
 const PATIENCE = 180; // seconds until the game has to be ready
+const LONGEST = 420; // seconds for one device; a page too busy to answer would otherwise hold everything up
 const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".png": "image/png" };
 const server = http.createServer((req, res) => {
   const file = path.join(root, path.normalize(req.url.split("?")[0]).replace(/\/$/, "/index.html"));
@@ -78,9 +79,9 @@ async function dragStick(context, page) {
 server.listen(0, async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
-  // Drawn without a graphics card, so at one pixel per point instead of the phone's three.
-  const { defaultBrowserType, ...phone } = { ...devices["iPhone 13 landscape"], deviceScaleFactor: 1 };
-  const { defaultBrowserType: _, ...upright } = { ...devices["iPhone 13"], deviceScaleFactor: 1 };
+  // Drawn without a graphics card, so with few pixels: newer browsers take seconds for a big picture.
+  const { defaultBrowserType, ...phone } = { ...devices["iPhone 13 landscape"], deviceScaleFactor: 0.6 };
+  const { defaultBrowserType: _, ...upright } = { ...devices["iPhone 13"], deviceScaleFactor: 0.6 };
   const wanted = (name) => !only.length || only.includes(name);
   const byKey = async (_context, page) => {
     await page.keyboard.down("d");
@@ -88,13 +89,17 @@ server.listen(0, async () => {
     await page.keyboard.up("d");
   };
   const tests = [
-    ["desktop", { viewport: { width: 960, height: 540 } }, (page) => page.keyboard.press("Enter"), byKey],
+    ["desktop", { viewport: { width: 960, height: 540 }, deviceScaleFactor: 0.5 }, (page) => page.keyboard.press("Enter"), byKey],
     ["phone", phone, tapStart, dragStick],
     ["upright", upright, tapStart, dragStick],
   ].filter(([name]) => wanted(name));
-  // Two at a time: more would only wait for each other.
-  const results = await Promise.all(tests.slice(0, 2).map((t) => run(browser, url + "?look=3", ...t)));
-  for (const t of tests.slice(2)) results.push(await run(browser, url + "?look=3", ...t));
+  const inTime = (t) => Promise.race([
+    run(browser, url + "?look=3", ...t).catch((e) => console.log(`FAIL ${t[0]}: ${e.message}`)),
+    new Promise((done) => setTimeout(() => done(console.log(`FAIL ${t[0]}: not done after ${LONGEST} s`)), LONGEST * 1000)),
+  ]);
+  // One after the other: drawing takes every core already.
+  const results = [];
+  for (const t of tests) results.push(await inTime(t));
   await browser.close();
   server.close();
   process.exit(results.every(Boolean) ? 0 : 1);

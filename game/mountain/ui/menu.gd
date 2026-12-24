@@ -11,11 +11,12 @@ signal settings_changed
 const WINGS: Array[String] = ["Dawn", "Sunset", "Glacier"]
 ## Flags needed for each wing colour.
 const WING_FLAGS: Array[int] = [0, 4, 8]
+const FINGER := Vector2(330.0, 82.0)  # buttons on phones: 44 points high on the smallest ones
 
 var on_title := true
 
 var _title := VBoxContainer.new()
-var _box := VBoxContainer.new()
+var _box := GridContainer.new()
 var _shade := ColorRect.new()
 var _go := Button.new()
 var _wing := Button.new()
@@ -50,7 +51,8 @@ func _ready() -> void:
 		Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 84
 	)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_box.add_theme_constant_override("separation", 10)
+	_box.add_theme_constant_override("v_separation", 10)
+	_box.add_theme_constant_override("h_separation", 14)
 	_root.add_child(_box)
 	for pair: Array in [
 		[_go, _on_go],
@@ -64,7 +66,6 @@ func _ready() -> void:
 		[_again, _on_again],
 	]:
 		var button: Button = pair[0]
-		button.custom_minimum_size.x = 270.0
 		button.pressed.connect(pair[1])
 		button.focus_entered.connect(
 			func() -> void:
@@ -118,13 +119,17 @@ func _refresh() -> void:
 	_music.text = "Music: %s" % _on_off("music")
 	_blur.text = "Soft edges: %s" % _on_off("blur")
 	_again.text = "Really start over?" if _sure else "Start over"
+	var touch := Keys.device == Keys.Device.TOUCH
+	for button: Button in _box.get_children():
+		button.custom_minimum_size = FINGER if touch else Vector2(270.0, 0.0)
+	_box.columns = 2 if touch and not on_title else 1
 	_box.reset_size()
 	_box.set_anchors_and_offsets_preset(
 		Control.PRESET_CENTER_BOTTOM if on_title else Control.PRESET_CENTER
 	)
 	if on_title:
 		_box.position.y -= 70.0
-	if Keys.device != Keys.Device.TOUCH:
+	if not touch:
 		_go.grab_focus()
 
 
