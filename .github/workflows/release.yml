@@ -50,6 +50,8 @@ jobs:
 
   publish:
     needs: [prepare, build]
+    # GitHub sometimes has no free Mac and cancels the iPhone step. Everything else still goes out.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -62,6 +64,8 @@ jobs:
         with: { ref: "${{ needs.prepare.outputs.tag }}", fetch-depth: 0 }
       - uses: actions/download-artifact@v8
         with: { path: dist, merge-multiple: true }
+      - name: Stop if any other build is missing
+        run: cd dist && ls -l gamedeplayground-{windows.zip,linux.tar.gz,macos.zip,web.zip,android.apk,ios-xcode.zip}
       - name: Keep a copy of the docs as they were for this release
         run: |
           pipx install "$(grep zensical tools/requirements.txt)"
