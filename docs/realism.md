@@ -11,7 +11,7 @@ What makes the picture look real, how this project does it, and which tools can 
 | Snow that is not just white | Wind ripples, blue shade, light thrown back from sunny slopes, grains that flash as you pass | [Detailed snow shader](https://80.lv/articles/setting-up-a-detailed-snow-shader-in-unreal-engine-5) |
 | Tracks that stay | Every ski and boot presses into a hidden picture of the ground, 144 m wide. The ground turns it into grooves with ridges | [Batman: Arkham Origins talk](https://www.gdcvault.com/play/1020177/Deformable-Snow-Rendering-in-Batman), [Rise of the Tomb Raider chapter](https://www.taylorfrancis.com/books/9780203705179/chapters/10.1201/b22483-18) |
 | Nearly 37,000 firs with needles | Branches are photographed from modelled needles. Far trees are pictures taken from 32 directions | [GPU Gems 3, chapter 4](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch04.html), [forest of impostors](https://discourse.threejs.org/t/a-forest-of-octahedral-impostors/85735) |
-| Cliffs with ledges | Five modelled cliffs of upright blocks and four boulders, turned and mixed, placed by script where the ground is steep. Every face knows how far away its edge is, so edges are worn and snow lies thick in the middle and thin at the rim | |
+| Cliffs with ledges | Eight modelled cliffs of upright blocks and four boulders, turned and mixed, placed by script where the ground is steep: a few great buttresses first, then smaller walls between them. Their cracks and grain come from scans of a real cliff. Every face knows how far away its edge is, so edges are worn and snow lies thick in the middle and thin at the rim | |
 | Snow on roofs, rails and rocks | Each surface knows how open it is to the sky, and collects snow there | |
 
 ### People
@@ -35,7 +35,7 @@ Nobody plays a recorded animation. Each picture, the code asks: where are the sk
 
 ### Sound
 
-There are no recordings. `tools/world/make_sounds.py` builds 55 sounds from numbers.
+There are no recordings yet ([how to add some](#real-recordings)). `tools/world/make_sounds.py` builds 55 sounds from numbers.
 
 - Snow is thousands of ice bridges breaking one after another, so a ski or a boot is made from thousands of tiny knocks (Perry Cook, *Modeling Bill's Gait*, 2002).
 - Eleven sounds run all the time: gliding, deep snow, carving, scraping on ice, wind, rushing air, whistle, flutter of the wing, motor, forest, village. Only their loudness and pitch change, so nothing ever cuts in. Racing games use the same method, and so did the skiing game [SNOW](https://gameinformer.com/games/snow/b/playstation4/archive/2014/10/09/poppermost-wants-its-skiing-game-snow-to-sound-like-cutting-through-fresh-powder-.aspx).
@@ -68,7 +68,27 @@ Compared by [cinevva](https://app.cinevva.com/guides/ai-3d-model-generators), [o
 
 ### Real recordings
 
-Real sound and photographed surfaces would be the next step up. These sites give them away for any use, including sale, or mark which ones are: [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) for surfaces, [Freesound](https://freesound.org) (choose the CC0 filter) and [BigSoundBank](https://bigsoundbank.com) for sound.
+**Surfaces: done.** Rock, timber, stone walls, concrete, steel, paint and shingles are scans of the real thing from [Poly Haven](https://polyhaven.com), free for any use ([credits](credits.md)). [ambientCG](https://ambientcg.com) has more.
+
+**Sound: the next step, and it needs you.** [BigSoundBank](https://bigsoundbank.com) gives its recordings away for any use, including sale (CC0). It asks that people download them, not programs. So:
+
+1. Make a free account there and press the heart on each page below.
+2. In your account, choose *Download favorites* and WAV. You get one zip.
+3. Give the zip to Claude, or put the files into the game yourself.
+
+| For | Recordings (each page checked: free, CC0) |
+|---|---|
+| Boots in snow | [1](https://bigsoundbank.com/s0208.html), [2](https://bigsoundbank.com/s2890.html), [3](https://bigsoundbank.com/s3363.html) |
+| Boots on station decks and bridges | [1](https://bigsoundbank.com/s1515.html), [2](https://bigsoundbank.com/s1516.html), [3](https://bigsoundbank.com/s1517.html) |
+| Wind, and its whistle at the summit | [strong 1](https://bigsoundbank.com/s0152.html), [strong 2](https://bigsoundbank.com/s0153.html), [whistle 1](https://bigsoundbank.com/s0147.html), [whistle 2](https://bigsoundbank.com/s0155.html) |
+| Forest | [wind in the trees](https://bigsoundbank.com/s0904.html), [stronger](https://bigsoundbank.com/s1450.html) |
+| Quiet mountain air | [mountain in the evening](https://bigsoundbank.com/s3203.html) |
+| People at the stations | [1](https://bigsoundbank.com/s3515.html), [2](https://bigsoundbank.com/s3516.html) |
+| Cloth of the wing and the flags | [1](https://bigsoundbank.com/s1632.html), [2](https://bigsoundbank.com/s1633.html) |
+| Lift motor | [electric winch](https://bigsoundbank.com/s0708.html) |
+| Black birds of the summit | [1](https://bigsoundbank.com/s3461.html), [2](https://bigsoundbank.com/s3463.html) |
+
+It has no recording of skis. [Freesound](https://freesound.org) has some: search for *ski*, choose the licence *Creative Commons 0*. That site needs a free account too, and also does not want programs to download.
 
 ### Rules of the stores
 
@@ -80,7 +100,7 @@ Closer than before, but a picture that took a computer a minute to paint will al
 
 | In the pictures | In the game |
 |---|---|
-| Photographed rock, wood and cloth | Painted by formulas. Photographed surfaces would help most here |
+| Photographed everything | Rock, timber and stone are scans of real ones. Snow, trees and clothes are painted by formulas |
 | Every fold of a jacket | Folds up to about 1 cm |
 
 ## More to read

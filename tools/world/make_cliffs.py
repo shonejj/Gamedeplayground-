@@ -39,8 +39,9 @@ def to_edge(verts):
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    pieces = {f"cliff_{k}": (cliffs.cliff(100 + k), 7.0) for k in range(5)}
-    pieces |= {f"cliff_far_{k}": (cliffs.cliff(100 + k, 1.7), 9.0) for k in range(5)}
+    kinds = range(len(cliffs.BLOCKS))
+    pieces = {f"cliff_{k}": (cliffs.wall(k), 7.0) for k in kinds}
+    pieces |= {f"cliff_far_{k}": (cliffs.wall(k, afar=True), 9.0) for k in kinds}
     pieces |= {f"rock_{k}": (cliffs.boulder(200 + k), 0.9) for k in range(4)}
     for name, ((verts, normals), reach) in pieces.items():
         light = shade(verts, normals, reach)

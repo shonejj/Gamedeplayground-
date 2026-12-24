@@ -189,7 +189,7 @@ void fragment() {
 	// --- Rock ---
 	float bared = 0.0;
 	if (cover.r > 0.02) {
-		vec3 rn = n;
+		vec3 rn = flat_n; // not n: the bumps of the snow would smear the stone
 		float white;
 		vec3 rock = rock_color(world, rn, (0.5 - cover.r) * 0.9, white);
 		bared = smoothstep(0.12, 0.45, cover.r) * (1.0 - white);

@@ -9,6 +9,8 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 
+from scans import scan
+
 OUT = Path(__file__).parents[2] / "game/mountain/world"
 
 
@@ -31,16 +33,6 @@ def tile_noise(cells, seed, size):
 
 def layers(cells, seed, count, size, gain=0.5):
     return sum(gain**k * tile_noise(np.array(cells) * 2**k, seed + k, size) for k in range(count))
-
-
-def ridges(cells, seed, count, size, gain=0.55):
-    """Sharp crests with worn gullies between them."""
-    out, weight = 0, 1
-    for k in range(count):
-        crest = (1 - np.abs(tile_noise(np.array(cells) * 2**k, seed + k, size)) * 1.6) ** 2
-        out = out + gain**k * crest * weight
-        weight = np.clip(crest * 1.4, 0, 1)
-    return out
 
 
 def bend(h, dx, dy):
@@ -121,45 +113,19 @@ def skiers(size, metres, count, swings, spread, seed, groomed):
     return gaussian_filter(h, 0.6, mode="wrap"), soft, px
 
 
-def blocks(size, count, seed, stretch):
-    """Broken stone: every piece has its own flat, tilted face. Returns height and distance to the nearest crack."""
-    rng = np.random.default_rng(seed)
-    rows, cols = size
-    p = rng.random((count, 2))
-    q = np.concatenate([p + [i, j] for i in (-1, 0, 1) for j in (-1, 0, 1)])
-    scale = np.array([1.0, stretch])
-    y, x = np.mgrid[0:rows, 0:cols]
-    at = np.stack([(x + 0.5) / cols, (y + 0.5) / rows], -1)
-    warp = layers((4, 4), seed + 3, 4, size, 0.6)[..., None] * [0.045, 0.03]
-    d, i = cKDTree(q * scale).query(((at + warp) * scale).reshape(-1, 2), 2, workers=-1)
-    i0 = i[:, 0]
-    tilt = rng.normal(0, 1.0, (count, 2))
-    level = rng.random(count)
-    off = at.reshape(-1, 2) - q[i0]
-    h = level[i0 % count] + (off * tilt[i0 % count]).sum(1) * np.sqrt(count) * 0.55
-    return h.reshape(size), (d[:, 1] - d[:, 0]).reshape(size) * np.sqrt(count)
-
-
 def rock():
-    """12 m of cliff: beds of stone, broken into blocks, with cracks and a rough skin."""
-    size = (1024, 1024)
-    big, crack = blocks(size, 46, 3, 1.5)
-    mid, crack2 = blocks(size, 420, 5, 1.7)
-    y = np.mgrid[0:1024, 0:1024][0] / 1024
-    beds = (y * 6 + layers((2, 2), 23, 4, size) * 0.8 + big * 0.25) % 1
-    shelf = np.where(beds < 0.12, beds / 0.12, 1 - (beds - 0.12) / 0.88 * 0.7)
-    skin = ridges((14, 11), 41, 5, size, 0.62)
-    h = big * 0.50 + mid * 0.17 + shelf * 0.20 + skin * 0.085
-    h -= 0.30 * np.exp(-((crack / 0.055) ** 2)) + 0.10 * np.exp(-((crack2 / 0.10) ** 2))
-    h = gaussian_filter(h, 0.7, mode="wrap")
-    stain = layers((5, 3), 81, 5, size, 0.6)
-    tone = 0.42 + 0.20 * (big - big.mean()) + 0.13 * (mid - mid.mean()) + 0.20 * (skin - skin.mean()) + 0.16 * stain
-    tone *= 0.45 + 0.55 * np.clip(crack / 0.12, 0, 1) ** 0.7
-    tone *= 0.72 + 0.28 * np.clip(crack2 / 0.16, 0, 1)
-    tone *= 0.62 + 0.62 * hollow(h, 9)
-    form = gaussian_filter(h, 5, mode="wrap")
+    """A real cliff: its cracks and ledges from one scan, the grain between them from another."""
+    cliff, slab = scan("cliff"), scan("slab")
+    grey, fine = cliff.color.mean(-1), slab.color.mean(-1)
+    grey = grey / gaussian_filter(grey, 120, mode="wrap")  # no patch may be brighter than the next: it would show as a grid
+    fine = fine / gaussian_filter(fine, 40, mode="wrap")
+    open_ = hollow(cliff.height, 12)
+    tone = 0.40 * grey**1.15 * fine**0.8 * (0.55 + 0.75 * open_)
+    nx = 0.5 + (cliff.nx - 0.5) * 1.5 + (slab.nx - 0.5) * 0.6
+    ny = 0.5 + (cliff.ny - 0.5) * 1.5 + (slab.ny - 0.5) * 0.6
+    form = gaussian_filter(cliff.height, 4, mode="wrap")
     ledge = np.roll(form, 9, 0) - np.roll(form, -9, 0)  # faces that look up catch snow
-    save("rock.png", *slopes(h, 20), tone, 0.5 - ledge * 1.1)
+    save("rock.png", nx, ny, tone, 0.5 - ledge * 1.8)
 
 
 def plates(size, count, seed):

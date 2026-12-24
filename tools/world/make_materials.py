@@ -6,17 +6,18 @@ materials.png: colour, and how rough in alpha. materials_n.png: slope (red, gree
 """
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, gaussian_filter1d
+from scipy.ndimage import gaussian_filter
 
 from make_surfaces import OUT, hollow, layers, slopes
+from scans import scan
 
 N = 512
 S = (N, N)
 Y, X = (np.mgrid[0:N, 0:N] + 0.5) / N
 # Which square is which, and how many metres it covers. parts.py reads this too.
 LAYERS = {
-    "planks": 2.4, "beam": 2.0, "logs": 2.4, "steel": 2.0, "iron": 2.0, "concrete": 4.0, "stone": 3.0, "snow": 3.0,
-    "glass": 2.0, "roof": 2.4, "paint": 2.0, "window": 1.0, "cloth": 2.0, "rope": 0.5, "shingle": 2.4, "grate": 1.0,
+    "planks": 2.4, "beam": 1.0, "logs": 2.4, "steel": 2.0, "iron": 2.0, "concrete": 3.0, "stone": 2.6, "snow": 3.0,
+    "glass": 2.0, "roof": 2.4, "paint": 2.0, "window": 1.0, "cloth": 2.0, "rope": 0.5, "shingle": 4.5, "grate": 1.0,
 }
 
 
@@ -33,19 +34,6 @@ def spread(x):
     return x / (x.std() * 2 + 1e-9)
 
 
-def grain(seed, fine=70):
-    """Wood fibres along x."""
-    wave = spread(layers((2, 14), seed, 3, S))
-    lines = spread(layers((3, fine), seed + 5, 3, S, 0.7))
-    return gaussian_filter1d(lines + 0.6 * wave, 2.0, axis=1, mode="wrap")
-
-
-def cracks(seed, many=26):
-    """Long dark splits along the fibres."""
-    n = spread(layers((3, many), seed, 2, S))
-    return np.clip(1 - np.abs(n - 0.75) / 0.05, 0, 1) * np.clip(spread(layers((4, 4), seed + 1, 2, S)) + 0.2, 0, 1)
-
-
 def boards(rows, joints, seed):
     """Board number, distance to the board's long edges (0..0.5) and whether a joint is here."""
     rng = np.random.default_rng(seed)
@@ -57,35 +45,44 @@ def boards(rows, joints, seed):
     return r * joints + piece, edge, away.min(-1)
 
 
+def photo(name, mean, contrast=1.0, own=0.35, times=1, turn=False):
+    """A scanned surface in our own colour. own: how much of its colour changes to keep. Ends with its height and slopes."""
+    s = scan(name, N // times)
+    grey = s.color.mean(-1)
+    even = grey / gaussian_filter(grey, N // times // 6, mode="wrap") ** 0.6  # soften patches: they would show as a grid
+    even = (even / even.mean()) ** contrast
+    hue = s.color / (grey[..., None] + 1e-3)
+    hue = 1 + (hue / hue.mean((0, 1)) - 1) * own
+    parts = np.asarray(mean) * even[..., None] * hue, s.rough, s.height, s.nx - 0.5, s.ny - 0.5
+    if turn:  # a quarter turn, so the fibres run along x
+        c, rough, h, nx, ny = parts
+        parts = c.swapaxes(0, 1), rough.T, h.T, ny.T, nx.T
+    c, rough, h, nx, ny = (np.tile(i, (times, times) + (1,) * (i.ndim - 2)) for i in parts)
+    return c, rough, (h, nx, ny)
+
+
 def planks():
+    """Every board is cut from another place of the scanned timber, then laid with gaps and nailed."""
     rows = 12
     which, edge, joint = boards(rows, 2, 4)
     rng = np.random.default_rng(2)
     tone, warm = rng.normal(0, 1, rows * 2)[which], rng.random(rows * 2)[which]
-    shift = (rng.random(rows * 2) * N).astype(int)[which]
-    g = grain(10)[np.mgrid[0:N, 0:N][0], (np.mgrid[0:N, 0:N][1] + shift) % N]
-    split = cracks(31)
-    c = blend(color("#8d7a68"), color("#a5835f"), warm * 0.9)
-    c = c * (1 + 0.10 * tone + 0.10 * g)[..., None]
-    c = blend(c, color("#6d6a68"), np.clip(spread(layers((3, 5), 77, 4, S)) * 0.4 + 0.15, 0, 0.6))  # weathered grey
-    gap = np.clip(1 - edge / 0.045, 0, 1) + np.clip(1 - joint / 0.0035, 0, 1)
-    nails = sum(np.exp(-(((np.abs(joint - 0.018)) / 0.0035) ** 2 + ((edge - 0.22) / 0.035) ** 2)) for _ in (0,))
-    h = np.minimum(edge / 0.12, 1) * 0.6 + tone * 0.12 + g * 0.05 - split * 0.25 - np.clip(gap, 0, 1) * 1.2 - nails * 0.2
-    c = c * (1 - 0.82 * np.clip(gap, 0, 1) - 0.45 * split - 0.6 * nails)[..., None]
-    return c, 0.80 - 0.05 * g, h, 5
+    down, along = (rng.random((2, rows * 2)) * N).astype(int)
+    wood, rough, (h, nx, ny) = photo("timber", np.ones(3), 0.9, 0.2, times=2, turn=True)
+    ys, xs = np.mgrid[0:N, 0:N]
+    at = (ys + down[which]) % N, (xs + along[which]) % N
+    c = wood[at] * blend(color("#8d7a68"), color("#a5835f"), warm * 0.9) * (1 + 0.10 * tone)[..., None]
+    gap = np.clip(np.clip(1 - edge / 0.045, 0, 1) + np.clip(1 - joint / 0.0035, 0, 1), 0, 1)
+    nails = np.exp(-(((np.abs(joint - 0.018)) / 0.0035) ** 2 + ((edge - 0.22) / 0.035) ** 2))
+    laid = np.minimum(edge / 0.12, 1) * 0.6 + tone * 0.12 - gap * 1.2 - nails * 0.2
+    sx, sy = (i - 0.5 for i in slopes(gaussian_filter(laid, 0.6, mode="wrap"), 2.5))
+    c = c * (1 - 0.82 * gap - 0.6 * nails)[..., None]
+    return c, rough[at] + 0.28, (laid + h[at] * 0.4, nx[at] + sx, ny[at] + sy), 1.0
 
 
 def beam():
-    g, split = grain(40, 46), cracks(51, 14)
-    knots = np.zeros(S)
-    rng = np.random.default_rng(8)
-    for x, y in rng.random((7, 2)):
-        d = np.hypot(((X - x + 0.5) % 1 - 0.5) * 0.6, (Y - y + 0.5) % 1 - 0.5)
-        knots = np.maximum(knots, np.exp(-((d / 0.014) ** 2)) + 0.35 * np.exp(-(((d - 0.03) / 0.012) ** 2)))
-    c = blend(color("#7d5a3f"), color("#a37850"), 0.5 + 0.35 * g)
-    c = blend(c, color("#5a4334"), np.clip(spread(layers((2, 6), 61, 4, S)) * 0.5, 0, 0.7))
-    c = c * (1 - 0.6 * split - 0.5 * knots)[..., None]
-    return c, 0.78, g * 0.10 - split * 0.5 + knots * 0.12, 4
+    c, rough, lean = photo("timber", color("#8f6a4a"), 1.1, turn=True)
+    return c, rough + 0.26, lean, 1.3
 
 
 def logs():
@@ -94,13 +91,13 @@ def logs():
     t = (Y * rows % 1) * 2 - 1
     rng = np.random.default_rng(5)
     round_ = np.sqrt(np.clip(1 - t * t, 0, 1))
-    shift = (rng.random(rows) * N).astype(int)[r]
-    g = grain(70, 60)[np.mgrid[0:N, 0:N][0], (np.mgrid[0:N, 0:N][1] + shift) % N]
-    split = cracks(81, 18)
-    c = blend(color("#7a5136"), color("#9c6d45"), 0.5 + 0.3 * g + 0.25 * rng.normal(0, 1, rows)[r])
-    c = c * (0.42 + 0.58 * round_**0.7)[..., None] * (1 - 0.5 * split)[..., None]
+    wood, rough, (h, nx, ny) = photo("timber", color("#8b6040"), 1.1, times=2, turn=True)
+    ys, xs = np.mgrid[0:N, 0:N]
+    at = (ys, (xs + (rng.random(rows) * N).astype(int)[r]) % N)  # every log is cut from another place
+    c = wood[at] * (1 + 0.10 * rng.normal(0, 1, rows)[r])[..., None] * (0.42 + 0.58 * round_**0.7)[..., None]
     c = blend(c, color("#cfd3d4") * 0.75, np.clip((np.abs(t) - 0.93) / 0.04, 0, 1) * 0.55)  # packing between logs
-    return c, 0.80, round_ * 3.2 + g * 0.08 - split * 0.4, 9
+    bend = slopes(round_ * 3.2, 4.5)[1] - 0.5
+    return c, rough[at] + 0.28, (round_ + h[at] * 0.2, nx[at], ny[at] * (0.4 + 0.6 * round_) + bend), 1.0
 
 
 def steel():
@@ -111,37 +108,20 @@ def steel():
 
 
 def iron():
-    m, rust = spread(layers((6, 6), 101, 5, S, 0.65)), spread(layers((4, 4), 105, 5, S, 0.6))
-    c = blend(color("#3a4048"), color("#4b525b"), 0.5 + 0.4 * m)
-    c = blend(c, color("#5b4436"), np.clip(rust * 1.2 - 0.9, 0, 0.6))
-    return c, 0.50 + 0.10 * m, m * 0.05, 2
+    """Dark paint on old steel plate."""
+    c, rough, lean = photo("plate", color("#424951"), 1.0, 0.5)
+    return c, 0.25 + 0.4 * rough, lean, 0.8
 
 
 def concrete():
-    m, big = spread(layers((8, 8), 111, 5, S, 0.62)), spread(layers((2, 2), 115, 4, S))
-    c = color("#8c8d8c") * (1 + 0.05 * m + 0.05 * big)[..., None]
-    seam = np.clip(1 - np.abs((Y * 4) % 1 - 0.5) / 0.010, 0, 1) + np.clip(1 - np.abs((X * 2) % 1 - 0.5) / 0.005, 0, 1)
-    drip = np.clip(spread(gaussian_filter1d(layers((22, 2), 117, 3, S), 3, axis=0, mode="wrap")) * 0.6 - 0.15, 0, 0.5)
-    c = c * (1 - 0.25 * drip - 0.30 * np.clip(seam, 0, 1))[..., None]
-    holes = np.clip(spread(layers((40, 40), 119, 2, S)) - 1.15, 0, 1)
-    return c * (1 - 0.5 * holes)[..., None], 0.88, m * 0.06 - seam * 0.3 - holes * 0.8, 3
+    c, rough, lean = photo("concrete", color("#8c8d8c"), 1.0, 0.25)
+    seam = np.clip(1 - np.abs((Y * 2) % 1 - 0.5) / 0.007, 0, 1) + np.clip(1 - np.abs(X - 0.5) / 0.004, 0, 1)  # its mould
+    return c * (1 - 0.35 * np.clip(seam, 0, 1))[..., None], rough + 0.10, lean, 1.0
 
 
 def stone():
-    """Field stones laid in mortar."""
-    from scipy.spatial import cKDTree
-
-    rng = np.random.default_rng(9)
-    p = np.array([[(i + 0.5 * (j % 2) + rng.uniform(-0.28, 0.28)) / 6, (j + rng.uniform(-0.25, 0.25) + 0.5) / 9] for j in range(9) for i in range(6)]) % 1
-    q = np.concatenate([p + [i, j] for i in (-1, 0, 1) for j in (-1, 0, 1)])
-    wob = layers((6, 6), 131, 3, S)[..., None] * [0.014, 0.012]
-    d, i = cKDTree(q * [1, 1.5]).query(((np.stack([X, Y], -1) + wob) * [1, 1.5]).reshape(-1, 2), 2)
-    crack = (d[:, 1] - d[:, 0]).reshape(S)
-    tone = rng.normal(0, 1, len(p))[i[:, 0] % len(p)].reshape(S)
-    m = spread(layers((14, 14), 135, 4, S, 0.65))
-    c = blend(color("#7f7c78"), color("#948a7c"), 0.5 + 0.3 * tone) * (1 + 0.10 * m + 0.08 * tone)[..., None]
-    c = blend(c, color("#6d6c6b") * 0.8, 1 - np.clip(crack / 0.022, 0, 1))
-    return c, 0.86, np.minimum(crack / 0.05, 1) ** 0.6 * 1.6 + m * 0.10 + tone * 0.1, 6
+    c, rough, lean = photo("wall", color("#837f79"), 1.1, 0.5)
+    return c, rough + 0.06, lean, 1.3
 
 
 def snow():
@@ -164,10 +144,9 @@ def roof():
 
 
 def paint():
-    m, dirt = spread(layers((4, 4), 171, 4, S)), spread(layers((3, 5), 175, 5, S, 0.65))
-    c = np.ones((*S, 3)) * 0.86 * (1 + 0.012 * m)[..., None]
-    c = blend(c, color("#8a8580"), np.clip(dirt * 0.4 - 0.32, 0, 0.35))
-    return c, 0.35 + 0.08 * np.clip(dirt, 0, 1), m * 0.01, 1
+    """Coated metal, white: the model gives it its colour. Its scars are pale in the photograph, so turn them dark."""
+    c, rough, lean = photo("coat", np.full(3, 0.86), -0.8, 0.10)
+    return c, 0.33 + 0.3 * (rough - rough.mean()), lean, 1.0
 
 
 def window():
@@ -196,17 +175,8 @@ def rope():
 
 
 def shingle():
-    rows, cols = 8, 12
-    j = np.floor(Y * rows).astype(int)
-    x = X * cols + 0.5 * (j % 2)
-    i = np.floor(x).astype(int) % cols
-    rng = np.random.default_rng(6)
-    tone = rng.normal(0, 1, (rows, cols))[j, i]
-    down = Y * rows % 1
-    gap = np.clip(1 - (0.5 - np.abs(x % 1 - 0.5)) / 0.05, 0, 1)
-    c = blend(color("#5d4a3c"), color("#77604c"), 0.5 + 0.3 * tone) * (1 + 0.12 * grain(199, 40))[..., None]
-    c = c * (1 - 0.55 * gap - 0.45 * np.clip(1 - down / 0.12, 0, 1))[..., None]
-    return c, 0.85, down * 1.5 - gap, 5
+    c, rough, lean = photo("shakes", color("#6f5a48"), 1.0, 0.4)
+    return c, rough + 0.02, lean, 1.6
 
 
 def grate():
@@ -221,7 +191,10 @@ def main():
     for k, name in enumerate(LAYERS):
         c, rough, h, strength = globals()[name]()
         here = np.s_[(k // 4) * N : (k // 4 + 1) * N, (k % 4) * N : (k % 4 + 1) * N]
-        nx, ny = slopes(gaussian_filter(h, 0.6, mode="wrap"), strength * 0.5)
+        if isinstance(h, tuple):  # measured, not worked out
+            h, nx, ny = h[0], 0.5 + h[1] * strength, 0.5 + h[2] * strength
+        else:
+            nx, ny = slopes(gaussian_filter(h, 0.6, mode="wrap"), strength * 0.5)
         sheet[here] = np.dstack([np.clip(c, 0, 1), np.clip(np.broadcast_to(rough, S), 0.02, 1)])
         bumps[here] = np.stack([nx, ny, 0.35 + 0.65 * np.clip(hollow(h, 6) * 1.5, 0, 1)], -1)
     for name, data in (("materials.png", sheet), ("materials_n.png", bumps)):

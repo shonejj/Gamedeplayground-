@@ -6,6 +6,10 @@ import numpy as np
 from scipy.spatial import Voronoi
 
 WALL = (24.0, 26.0, 9.0)  # width, height and depth of a cliff piece
+# How big the blocks of each piece are. The last three are for great buttresses, which are drawn two to three times
+# as large: they need smaller blocks, or they would look like crystals.
+BLOCKS = [1.0] * 5 + [0.55] * 3
+GREAT = 5
 
 
 def cells(low, high, step, seed, dip=12.0, jitter=0.36):
@@ -81,11 +85,15 @@ def collect(blocks, rng, shrink, shift, keep):
     return np.array(verts), np.array(normals)
 
 
+def wall(kind, afar=False):
+    return cliff(100 + kind, BLOCKS[kind] * (1.7 if afar else 1.0))
+
+
 def cliff(seed, coarse=1.0):
-    """coarse: bigger blocks for the version seen from afar. A piece of wall. Its sides and foot run back into the hill, so pieces join without gaps."""
+    """A piece of wall. Its sides and foot run back into the hill, so pieces join without gaps. coarse: how big its blocks are."""
     rng = np.random.default_rng(seed)
     w, h, d = WALL
-    step = np.array([2.9, 6.6, 2.8]) * rng.uniform(0.9, 1.15) * np.array([coarse, coarse**0.2, coarse])
+    step = np.array([2.9, 6.6, 2.8]) * rng.uniform(0.9, 1.15) * np.array([coarse, coarse ** (0.2 if coarse > 1 else 0.7), coarse])
 
     def front(x, y):
         """How far the wall sticks out here."""

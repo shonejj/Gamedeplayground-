@@ -7,7 +7,8 @@ Every asset and library in the game. **Add a line here whenever you add somethin
 | What | Made by | Licence | Notes |
 |---|---|---|---|
 | Bodies and joints of the people | [MakeHuman](https://github.com/makehumancommunity/mpfb2) community | CC0 1.0 | Read by `tools/world/make_people.py`. Clothes are original |
-| The mountain, all other models, surfaces, touch buttons | This project, with `tools/world` | Same as the project | Original |
+| Rock, timber, stone walls, concrete, steel, paint and roof shingles | [Poly Haven](https://polyhaven.com): Amal Kumar ([1](https://polyhaven.com/a/marble_cliff_06), [2](https://polyhaven.com/a/marble_cliff_05)), Rob Tuytel ([1](https://polyhaven.com/a/rough_wood), [2](https://polyhaven.com/a/metal_plate_02), [3](https://polyhaven.com/a/green_metal_rust), [4](https://polyhaven.com/a/roof_slates_02)), Rico Cilliers, Charlotte Baglioni and Dario Barresi ([1](https://polyhaven.com/a/japanese_stone_wall), [2](https://polyhaven.com/a/concrete_wall_006)) | CC0 1.0 | Scans of real surfaces, downloaded 2026-12-24, recoloured by `tools/world`. Read by `scans.py` |
+| The mountain, all other models and surfaces, touch buttons | This project, with `tools/world` | Same as the project | Original |
 | All sounds of the mountain | This project, with `tools/world/make_sounds.py` | Same as the project | Original |
 | Sound effects of the earlier prototype | This project, with jsfxr | Same as the project | Original |
 | Snow theme, and the earlier camp theme | This project, played with the FluidR3 GM soundfont | Music: the project's. Soundfont: MIT | Composed in `tools/music` |

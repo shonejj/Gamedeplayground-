@@ -29,7 +29,7 @@ Run `tools/check.sh` afterwards. The play tests walk, ski, climb and ride throug
 | `make_people.py` | One skier with 23 bones and clothes, and a light version for everyone else |
 | `make_kit.py` | Stations, cable cars, chairs, pylons, cabins, bridges, gates, lamps, benches, snowman, wing, skis |
 | `make_trees.py` | Firs: branches with modelled needles, whole trees, and pictures of them for far away |
-| `make_cliffs.py` | Broken rock: five cliffs and four boulders |
+| `make_cliffs.py` | Broken rock: five cliffs, three great buttresses and four boulders |
 
 `make_people.py` reads the human body from MakeHuman. Get it once with `git clone https://github.com/makehumancommunity/mpfb2 ~/makehumancommunity/mpfb2`. Without it, the rebuild leaves the people as they are.
 
@@ -42,7 +42,7 @@ To use a building made elsewhere, for example in [Blender](https://www.blender.o
 | `make_surfaces.py` | Snow, ski tracks, rock, cracked ice, clouds, snowflakes, powder |
 | `make_materials.py` | 16 materials for buildings and gear: planks, logs, steel, stone, glass, cloth and so on |
 
-All of them repeat without a seam.
+All of them repeat without a seam. Rock, wood, stone, concrete, steel, paint and shingles start from scans of real surfaces. `scans.py` fetches them from Poly Haven the first time, about 30 MB, and checks that they are the same files as before. To use another one, look it up on [polyhaven.com](https://polyhaven.com/textures), and put its name and the four MD5 sums from `https://api.polyhaven.com/files/<name>` into the list there.
 
 ## Sound
 

@@ -134,15 +134,17 @@ def set_cliffs(w, keep_clear, rng):
     flat = np.maximum(np.hypot(nx, nz), 1e-6)
     wx, wz = nx / flat, nz / flat
     # The wall reaches as far up and down the slope as it stays steep.
-    reach = np.arange(2, 40, 2.0)[:, None]
+    reach = np.arange(2, 80, 2.0)[:, None]
     ends = []
     for sign in (-1, 1):
         bad = at(steep, px + sign * wx * reach, pz + sign * wz * reach) <= 0.3
-        far = np.where(bad.any(0), reach[np.argmax(bad, 0), 0], 40) * 0.8
+        far = np.where(bad.any(0), reach[np.argmax(bad, 0), 0], 80) * 0.8
         ends.append(at(h, px + sign * wx * far, pz + sign * wz * far))
     tall = np.maximum(ends[0] - ends[1], 6)
     lean = np.clip(np.pi / 2 - np.arccos(np.clip(up, 0, 1)), 0, 0.9) * 0.85
-    size = np.clip(tall / 25, 0.30, 1.15) * rng.uniform(0.72, 0.98, len(px))
+    # High faces carry a few great buttresses with ledges and small walls between them, not one size of stone.
+    size = np.clip(tall / 25, 0.30, 2.6) * rng.choice([0.92, 0.65, 0.42, 0.28], len(px), p=[0.35, 0.25, 0.25, 0.15])
+    size = np.maximum(size, 0.24) * rng.uniform(0.85, 1.06, len(px))
     here = at(h, px, pz)
     half = 13 * size * np.cos(lean)
     fits = (here + half < ends[0] + 0.6) & (here - half > ends[1] - 5 * size)  # never above the brink
@@ -152,17 +154,18 @@ def set_cliffs(w, keep_clear, rng):
         for out_by in (-2, 5, 10):
             fits &= at(keep_clear, px + (np.cos(yaw) * across + np.sin(yaw) * out_by) * size, pz + (np.cos(yaw) * out_by - np.sin(yaw) * across) * size) > 0.5
     taken, out = {}, []
-    for a, b, y, s, t, l, f, fit in zip(px, pz, here, size, yaw, lean, flat, fits):
+    for a, b, y, s, t, l, f, fit in np.column_stack([px, pz, here, size, yaw, lean, flat, fits])[np.argsort(-size)]:
         if f < 0.35 or not fit:
             continue
-        key, room = (int(a // 16), int(b // 16)), 12.5 * s
+        key, room = (int(a // 36), int(b // 36)), 12.5 * s
         near = [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in taken.get((key[0] + i, key[1] + j), ())]
         if any((q[0] - a) ** 2 + (q[1] - b) ** 2 + ((q[3] - y) * 0.5) ** 2 < max(room, q[2]) ** 2 for q in near):
             continue
         taken.setdefault(key, []).append((a, b, room, y))
         # Middle of the wall on the slope, its back buried.
         wall = cliffs.turned(t, l) @ np.array([0, 12.0, 1.6]) * s
-        out.append([a - wall[0], y - wall[1], b - wall[2], s, t, l, rng.integers(0, 5)])
+        kind = rng.integers(0, cliffs.GREAT) if s < 1.3 else rng.integers(cliffs.GREAT, len(cliffs.BLOCKS))
+        out.append([a - wall[0], y - wall[1], b - wall[2], s, t, l, kind])
     return np.array(out)
 
 
@@ -370,7 +373,7 @@ def main():
     for bx, bz, r in blocks:
         room = np.where(np.hypot(x - bx, z - bz) < r + 4, 0, room)
     walls = set_cliffs(w, room, rng)
-    pieces = [cliffs.cliff(100 + k) for k in range(5)]
+    pieces = [cliffs.wall(k) for k in range(len(cliffs.BLOCKS))]
     ways = [(q["a"], q["b"], 3.5, 2.0) for q in bridges]  # from, to, room to each side, room below
     ways += [(p["p"], q["p"], 6, 10) for lift in lifts for p, q in zip(lift["supports"], lift["supports"][1:])]
     walls = keep_open(walls, [v for v, _ in pieces], ways)
