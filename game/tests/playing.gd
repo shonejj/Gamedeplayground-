@@ -23,6 +23,8 @@ func _ready() -> void:
 	_land = _game.land
 	_check(_game.menu.visible and not _rider.is_physics_processing(), "opens on the title screen")
 	_game.menu._on_go()
+	for i in 2:
+		await get_tree().process_frame  # nothing has its place before the first picture
 	for method: Dictionary in get_method_list():
 		var test: String = method["name"]
 		if not test.begins_with("test_"):

@@ -84,6 +84,7 @@ var _shaken := Vector3.ZERO
 var _hips := Spring.new(13.0, 0.42)
 var _arms := Spring.new(10.0, 0.30)
 var _swing := Spring.new(1.7, 0.24)  # hanging under the wing
+var _whirled := Vector2.ZERO  # spin and flip as drawn
 var _roll := 0.0
 var _skid := 0.0
 var _turned := 0.0
@@ -219,11 +220,20 @@ func _turn(delta: float) -> void:
 	var turned := Basis.IDENTITY
 	var middle := Vector3.ZERO
 	if _state == Rider.State.AIR:
-		turned = Basis(Vector3.UP, -rider.spin) * Basis(Vector3.RIGHT, rider.flip)
+		_whirled = Vector2(rider.spin, rider.flip)
+	else:
+		# What was left of a trick on landing is turned back quickly, but not at once.
+		_whirled.x = wrapf(_whirled.x, -PI, PI)
+		_whirled.y = wrapf(_whirled.y, -PI, PI)
+		_whirled *= exp(-9.0 * delta)
+	if _state != Rider.State.GLIDE:
+		turned = Basis(Vector3.UP, -_whirled.x) * Basis(Vector3.RIGHT, _whirled.y)
 		middle = Vector3(0.0, 0.95 * SIZE, 0.0)
-	elif _state == Rider.State.GLIDE:
+	else:
 		turned = (
-			Basis(Vector3.BACK, -_roll * 0.75 + _swing.at.z) * Basis(Vector3.RIGHT, _swing.at.x)
+			Basis(Vector3.UP, -_whirled.x)
+			* Basis(Vector3.BACK, -_roll * 0.75 + _swing.at.z)
+			* Basis(Vector3.RIGHT, _swing.at.x + _whirled.y)
 		)
 		middle = Vector3(0.0, 1.35 * SIZE, 0.0)
 	_frame.transform = Transform3D(

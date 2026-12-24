@@ -130,17 +130,19 @@ func _watch(what: String, seconds: float, pilot: Callable) -> void:
 	var far := 0.0
 	var last := _rider.position
 	var step := get_process_delta_time()
-	var t := 0.0
+	var t := -1.2
 	while t < seconds:
 		pilot.call(t)
 		await get_tree().process_frame
 		t += step
+		if t < 0.0:
+			continue  # the camera is still on its way to where the rider was put
 		var view := _game.camera.global_transform.affine_inverse()
 		var p := view * _rider.visible_position
 		var size := SCREEN.y / 2.0 / tan(deg_to_rad(_game.camera.fov / 2.0))
 		spots.append(Vector2(p.x, -p.y) / maxf(-p.z, 1.0) * size)
 		views.append(-_game.camera.global_transform.basis.z)
-		turns.append(_rider.heading)
+		turns.append(_game.body._frame.global_basis.get_euler().y)
 		far += Vector2(_rider.position.x - last.x, _rider.position.z - last.z).length()
 		last = _rider.position
 		if _rider.state == Rider.State.AIR:

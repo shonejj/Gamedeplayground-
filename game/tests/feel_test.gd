@@ -143,6 +143,29 @@ func test_touch_drag_looks_around() -> void:
 	await _finger(2, Vector2(1100, 300), false)
 
 
+func test_landing_backwards_swings_around() -> void:
+	var spot := _on_run("Long Ribbon", 0.3)
+	_put(spot[0], spot[1], 14.0)
+	await _wait(0.4)
+	await _tap("jump")
+	await _wait(0.1)
+	_check(_rider.state == Rider.State.AIR, "jumped")
+	_rider.spin = PI * 0.9
+	_rider._whirl.x = PI * 0.9
+	var most := 0.0
+	await _wait(0.1)
+	var before := _game.body._frame.global_basis.get_euler().y
+	for i in 150:
+		await get_tree().process_frame
+		var now := _game.body._frame.global_basis.get_euler().y
+		most = maxf(most, absf(wrapf(now - before, -PI, PI)))
+		before = now
+	_check(_rider.state == Rider.State.SKI, "landed and skis on")
+	_check(most < 0.7, "the body never flips around in one picture (%.2f)" % most)
+	var off := wrapf(_rider.visible_heading - _rider.heading, -PI, PI)
+	_check(absf(off) < 0.1, "and ends up facing where it goes (%.2f)" % off)
+
+
 func test_touch_menu_fits_fingers() -> void:
 	var before: int = Keys.device
 	Keys.device = Keys.Device.TOUCH

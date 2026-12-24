@@ -73,6 +73,8 @@ var _heading_before := PI
 var _up_before := Vector3.UP
 var _soft := 0.0  # metres the picture still lags behind after a step up or down
 var _soft_before := 0.0
+var _twist := 0.0  # radians the picture still has to turn after facing another way at once
+var _twist_before := 0.0
 
 var _stick := Vector2.ZERO
 var _steer := Vector3.ZERO  # the stick, turned to where the camera looks
@@ -136,9 +138,21 @@ func cut() -> void:
 	_up_before = up
 	_soft = 0.0
 	_soft_before = 0.0
+	_twist = 0.0
+	_twist_before = 0.0
 	visible_position = position
 	visible_heading = heading
 	visible_up = up
+
+
+## Face this way from now on. The body swings around to it, however far that is.
+func _face(way: Vector3) -> void:
+	var from := heading
+	heading = atan2(-way.x, -way.z)
+	var by := wrapf(from - heading, -PI, PI)
+	_twist = wrapf(_twist + by, -PI, PI)
+	_twist_before = wrapf(_twist_before + by, -PI, PI)
+	_heading_before = heading
 
 
 func forward() -> Vector3:
@@ -158,7 +172,7 @@ func _process(_delta: float) -> void:
 	var t := Engine.get_physics_interpolation_fraction()
 	visible_position = _before.lerp(position, t)
 	visible_position.y += lerpf(_soft_before, _soft, t)
-	visible_heading = lerp_angle(_heading_before, heading, t)
+	visible_heading = lerp_angle(_heading_before, heading, t) + lerpf(_twist_before, _twist, t)
 	visible_up = _up_before.lerp(up, t).normalized()
 	if state == State.RIDE and _boarding >= 1.0:
 		visible_position = lift.seat().origin
@@ -170,6 +184,8 @@ func _physics_process(delta: float) -> void:
 	_up_before = up
 	_soft_before = _soft
 	_soft *= exp(-11.0 * delta)
+	_twist_before = _twist
+	_twist *= exp(-8.0 * delta)
 	_stick = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_steer = Vector3(_stick.x, 0.0, _stick.y).rotated(Vector3.UP, view_yaw)
 	tucked = Input.is_action_pressed("tuck")
@@ -262,7 +278,7 @@ func _start_skiing(dir: Vector3) -> void:
 	state = State.SKI
 	_downhill_time = 0.0
 	_turning = 0.0
-	heading = atan2(-dir.x, -dir.z)
+	_face(dir)
 	velocity = dir * maxf(3.0, velocity.length())
 
 
@@ -541,7 +557,7 @@ func _land() -> void:
 		if hit > 17.0:
 			velocity *= 0.65
 		if flat.length() > 5.0 and flat.normalized().dot(forward()) < -0.2:
-			heading = atan2(-flat.x, -flat.z)
+			_face(flat)
 
 
 ## Thrown off the feet. The body tumbles by itself for a moment, then you get up again.
@@ -570,7 +586,7 @@ func _slide_to_rest(delta: float) -> void:
 			return
 		# Back on the skis, facing down the hill.
 		state = State.SKI
-		heading = atan2(-ground.x, -ground.z)
+		_face(ground)
 		velocity = forward() * 2.0
 
 
@@ -586,7 +602,7 @@ func _open_wing() -> void:
 	flip = 0.0
 	grabbing = false
 	if Vector2(velocity.x, velocity.z).length() > 3.0:
-		heading = atan2(-velocity.x, -velocity.z)
+		_face(velocity)
 	flight.begin(velocity)
 	wing_opened.emit()
 
@@ -751,7 +767,7 @@ func hop_off() -> void:
 		# Hop onto the platform, towards the stairs.
 		var time := 0.75
 		velocity = (stop - position) / time + Vector3.UP * GRAVITY * time / 2.0
-		heading = atan2(-out.x, -out.z)
+		_face(out)
 		_leave_ground()
 		_has_jumped = true
 		return
