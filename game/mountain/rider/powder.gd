@@ -72,10 +72,12 @@ func _process(delta: float) -> void:
 		)
 
 	var gust := 0.05 + clampf(speed / 30.0, 0.0, 1.0) * (0.55 if flying else 0.32)
-	_wind.volume_linear = lerpf(_wind.volume_linear, gust, 3.0 * delta)
-	_wind.pitch_scale = lerpf(_wind.pitch_scale, 0.85 + clampf(speed / 40.0, 0.0, 0.6), 2.0 * delta)
+	_wind.volume_linear = lerpf(_wind.volume_linear, gust, 1.0 - exp(-3.0 * delta))
+	_wind.pitch_scale = lerpf(
+		_wind.pitch_scale, 0.85 + clampf(speed / 40.0, 0.0, 0.6), 1.0 - exp(-2.0 * delta)
+	)
 	var hiss := clampf(speed / 22.0, 0.0, 1.0) * (0.18 + push * 0.4) if on_skis else 0.0
-	_hiss.volume_linear = lerpf(_hiss.volume_linear, hiss, 10.0 * delta)
+	_hiss.volume_linear = lerpf(_hiss.volume_linear, hiss, 1.0 - exp(-10.0 * delta))
 
 
 func _on_landed(hard: float) -> void:

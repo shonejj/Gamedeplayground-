@@ -118,7 +118,7 @@ func _film_glide() -> void:
 	_action()
 	await _wait(0.9)
 	await _press("jump")
-	for ring: Array in line:
+	for ring: Array in line.slice(0, 6):
 		var spot := Land.vec(ring)
 		for i in 40:
 			_steer_to(Vector2(spot.x, spot.z))

@@ -462,6 +462,15 @@ func test_screens_starting_over_asks_first() -> void:
 	_check(_flat().distance_to(Vector2(14, -309)) < 12.0, "and puts you back on Highdeck")
 
 
+func test_screens_slow_picture_keeps_sound_sane() -> void:
+	var powder: Powder = _game.get_node("Powder")
+	_put(Vector2(-60, 770), Vector2(-60, 700))
+	powder._hiss.volume_linear = 0.5
+	powder._process(0.2)
+	var volume := powder._hiss.volume_linear
+	_check(volume >= 0.0 and volume < 0.2, "the ski sound fades out (%.2f)" % volume)
+
+
 func test_screens_quality_steps() -> void:
 	var quality: Quality = _game.get_node("Quality")
 	var sun: DirectionalLight3D = _game.get_node("Weather")._sun
