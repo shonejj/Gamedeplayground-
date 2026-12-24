@@ -154,7 +154,7 @@ func _film_summit() -> void:
 	var flag := Vector2(-170, -640)
 	_put(flag + Vector2(-14, 22), flag)
 	_action()
-	for i in 42:
+	for i in 64:
 		if _rider.position.distance_to(Vector3(flag.x, _rider.position.y, flag.y)) > 3.0:
 			_steer_to(flag)
 		else:
