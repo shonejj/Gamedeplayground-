@@ -681,6 +681,21 @@ func test_people_ski_the_runs() -> void:
 		_check(absf(at.y - _land.height_at(at.x, at.z)) < 1.6, "every skier is on the snow")
 
 
+func test_only_people_in_view_are_drawn() -> void:
+	var crowd: Crowd = _game.get_node("Crowd")
+	await _wait(0.5)
+	var camera := get_viewport().get_camera_3d()
+	var seen := 0
+	for idler in crowd._idlers:
+		var is_near := idler.place.origin.distance_to(camera.global_position) < Throng.FAR
+		seen += int(is_near and camera.is_position_in_frustum(idler.place.origin))
+	var drawn := crowd._throng.shown()
+	var all := drawn.x + drawn.y
+	_check(seen > 0 and all >= seen, "everyone in view is drawn (%d of %d)" % [all, seen])
+	_check(all < crowd.count() / 2.0, "and few others (%d of %d)" % [all, crowd.count()])
+	_check(crowd._throng._groups[0].visible_instance_count == drawn.x, "no body is left over")
+
+
 # --- Helpers -------------------------------------------------------------------------------------
 
 

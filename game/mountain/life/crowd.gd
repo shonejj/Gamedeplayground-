@@ -126,6 +126,7 @@ func _process(delta: float) -> void:
 		var below := flyer.node.transform.translated_local(Vector3.DOWN * 1.35 * People.SIZE)
 		_throng.put(n, below, "hang", time * 0.2 + flyer.phase)
 		n += 1
+	_throng.finish()
 
 
 ## Only close to the rider: nobody sees the others.

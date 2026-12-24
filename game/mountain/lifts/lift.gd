@@ -111,6 +111,8 @@ func _process(delta: float) -> void:
 			for k in 2 if i % 3 != 0 and i != _car else 0:
 				var seat_at := at.translated_local(Vector3([-1.29, 0.43][k], -5.12, -0.02))
 				_guests.put(i * 2 + k, seat_at, "sit", time * 0.13 + i * 0.37 + k * 0.5)
+	if _guests:
+		_guests.finish()
 
 
 ## Cars are weights on a rod: they lag behind when the cable speeds up, knock on the wheels of every
