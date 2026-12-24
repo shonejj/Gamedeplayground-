@@ -49,7 +49,7 @@ Menu buttons are at least as big as a fingertip. The game always lies on its sid
 - Walk near a station and press one button: you go to the platform and step into the next car by yourself.
 - If you push for seven seconds and get nowhere, a button offers to take you back to the last flag.
 - On the map, tap any flag you have reached to go there.
-- A program walks to 1,681 places on the mountain and tries to leave each one. It fails at three, all at the outermost edge.
+- A program walks to 1,681 places on the mountain and tries to leave each one. It fails at one, at the outermost edge, and there the button helps.
 
 ## Other people
 
