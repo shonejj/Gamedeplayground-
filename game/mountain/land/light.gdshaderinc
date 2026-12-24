@@ -8,7 +8,7 @@
 global uniform vec3 air_light; // light from the sky, reaching every place
 global uniform float two_passes; // 1 when the sun is added in a second pass
 
-const vec3 SNOW = vec3(0.885, 0.905, 0.935);
+const vec3 SNOW = vec3(0.850, 0.872, 0.908);
 
 // The film curve of the other renderers, which the web version does not have: it lifts dark things and
 // keeps detail in bright snow. (Hable, as in Godot, for exposure 0.98 and white 2.)

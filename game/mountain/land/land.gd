@@ -174,7 +174,6 @@ func height_at(x: float, z: float) -> float:
 	return top * (1.0 - b) + bottom * b
 
 
-## Which way the ground faces, averaged over a small area so skis run smoothly.
 ## Whether this spot lies on a prepared run, where the snow is firm.
 func is_groomed(at: Vector3) -> bool:
 	var spot := Vector2i(((Vector2(at.x, at.z) + Vector2.ONE * HALF) / CELL).round())
@@ -184,6 +183,7 @@ func is_groomed(at: Vector3) -> bool:
 	return roundi(way.g * 2.55) == 1 and way.b > 0.5
 
 
+## Which way the ground faces, averaged over a small area so skis run smoothly.
 func normal_at(x: float, z: float, reach := 1.5) -> Vector3:
 	var dx := height_at(x - reach, z) - height_at(x + reach, z)
 	var dz := height_at(x, z - reach) - height_at(x, z + reach)

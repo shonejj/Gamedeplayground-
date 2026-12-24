@@ -102,12 +102,17 @@ void fragment() {
 	vec4 fine = texture(snow_tex, world.xz / 12.0);
 	vec4 wide = texture(snow_tex, world.zx / 61.0 + 0.37);
 	vec4 broad = texture(snow_tex, world.xz / 290.0 + 0.11);
+	vec4 drift = texture(snow_tex, vec2(world.x * 0.8 + world.z * 0.6, world.z * 0.8 - world.x * 0.6) / vec2(24.0, 33.0));
+	float distant = smoothstep(45.0, 170.0, away);
 	float wild = 1.0 - on_run * 0.90;
 	vec2 bump = (fine.xy * 2.0 - 1.0) * 0.95 * wild * mix(0.35, 1.0, close);
-	bump += (wide.yx * 2.0 - 1.0) * 0.95 * wild + (broad.xy * 2.0 - 1.0) * 0.70 * (1.0 - on_run * 0.5);
-	float dent = mix(0.5, fine.b, wild) * 0.45 + wide.b * 0.35 + broad.b * 0.20;
+	bump += (wide.yx * 2.0 - 1.0) * 1.25 * wild + (broad.xy * 2.0 - 1.0) * 0.95 * (1.0 - on_run * 0.5);
+	vec2 drifted = drift.xy * 2.0 - 1.0;
+	bump += vec2(drifted.x * 0.8 - drifted.y * 0.6, drifted.x * 0.6 + drifted.y * 0.8) * mix(0.9, 1.5, distant) * wild;
+	float dent = mix(0.5, fine.b, wild) * 0.30 + mix(0.5, drift.b, wild) * 0.30 + wide.b * 0.25 + broad.b * 0.15;
+	dent = 0.5 + (dent - 0.5) * 1.5;
 	float loose = 0.0;
-	if (way.z > 0.02 && close > 0.0) {
+	if (way.z > 0.02) {
 		vec4 t = on_run > 0.0 ? texture(tracks_tex, vec2(path.x / 39.0 + 0.5, path.y / 80.0))
 				: texture(lines_tex, vec2(path.x / 18.0 + 0.5, path.y / 80.0));
 		vec2 slope = t.xy * 2.0 - 1.0;
@@ -116,6 +121,13 @@ void fragment() {
 		bump += (across * slope.x + along * slope.y) * way.z * even * mix(0.62, 0.85, on_line);
 		dent = mix(dent, t.b, 0.6 * way.z * even);
 		loose = t.a * way.z * even;
+		if (on_run > 0.0 && distant > 0.0) {
+			// Single tracks melt together far away. Broader ones take over, as the eye picks them out.
+			vec4 d = texture(tracks_tex, vec2(path.x / 39.0 + 0.5, path.y / 80.0) * 0.42 + 0.17);
+			slope = (d.xy * 2.0 - 1.0) * distant * way.z;
+			bump += (across * slope.x + along * slope.y) * 0.7;
+			dent += (d.b - 0.5) * 0.9 * distant * way.z;
+		}
 	}
 
 	// Fresh marks, pressed in by everyone skiing or walking close by.
@@ -138,7 +150,7 @@ void fragment() {
 		loose = max(loose, here.g * covered);
 	}
 	vec3 sn = normalize(n + vec3(bump.x, 0.0, bump.y));
-	vec3 snow = SNOW * (0.86 + 0.20 * dent);
+	vec3 snow = SNOW * (0.80 + 0.30 * clamp(dent, 0.0, 1.0));
 	snow *= mix(vec3(1.0), vec3(0.965, 0.98, 1.0), on_run * (1.0 - loose));
 
 	// --- Ice: grey-green and clear, with long white cracks, trapped bubbles and blown snow ---

@@ -12,10 +12,12 @@ const JACKETS: Array[Color] = [
 	Color("4f9d5c"),
 	Color("f2efe6"),
 ]
-const SKIERS_PER_KM := 11.0
+const SKIERS_PER_KM := 24.0
 const GREETING := 4.2
 const WIGGLE := 0.085  # radians of a turn for each metre downhill
-const SKATERS := 9
+const SKATERS := 16
+const FAR_OFF := 260.0  # beyond this, people move more simply
+const LANES := 14  # how many skiers can leave tracks at the same time
 
 @export var land: Land
 @export var rider: Rider
@@ -27,6 +29,7 @@ var _skiers: Array[Skier] = []
 var _idlers: Array[Idler] = []
 var _flyers: Array[Flyer] = []
 var _throng := Throng.new()
+var _free_lanes: Array[int] = []
 
 
 class Skier:
@@ -38,6 +41,7 @@ class Skier:
 	var phase: float
 	var hop := 0.0
 	var greeted := 0.0
+	var lane := -1  # where its tracks are drawn, or -1
 
 
 class Idler:
@@ -61,6 +65,7 @@ func _ready() -> void:
 	_add_skiers(random)
 	_add_idlers(random)
 	_add_flyers(random)
+	_free_lanes.assign(range(LANES))
 	add_child(_throng)
 	_throng.setup(_tints(count(), random), random)
 
@@ -83,7 +88,7 @@ func _process(delta: float) -> void:
 		):
 			nearest = place.origin
 		_throng.put(n, place, "carve", (skier.along * WIGGLE + skier.phase) / TAU)
-		_leave_tracks(n, skier, place)
+		_leave_tracks(skier, place)
 		n += 1
 	for idler in _idlers:
 		_throng.put(n, idler.place, idler.move, time * idler.pace + idler.phase)
@@ -118,9 +123,16 @@ func _process(delta: float) -> void:
 
 
 ## Only close to the rider: nobody sees the others.
-func _leave_tracks(i: int, skier: Skier, place: Transform3D) -> void:
-	var lane := 3 + i % 14 * 2
+func _leave_tracks(skier: Skier, place: Transform3D) -> void:
 	var is_near := place.origin.distance_squared_to(rider.position) < 65.0 * 65.0
+	if is_near and skier.lane < 0 and not _free_lanes.is_empty():
+		skier.lane = _free_lanes.pop_back()
+	if skier.lane < 0:
+		return
+	var lane := 3 + skier.lane * 2
+	if not is_near:
+		_free_lanes.append(skier.lane)
+		skier.lane = -1
 	for k in 2:
 		if not is_near or skier.hop > 0.0:
 			marks.lift(lane + k)
@@ -146,9 +158,14 @@ func _move_skier(skier: Skier, delta: float) -> Transform3D:
 	var at := here + side * sin(swing) * skier.sway
 	at.y = land.height_at(at.x, at.z)
 	var facing := (way + side * cos(swing) * skier.sway * WIGGLE).normalized()
+	# People ski in and out of view at the ends of a run instead of popping up.
+	var size := clampf(minf(skier.along, skier.length - 4.0 - skier.along) / 10.0, 0.001, 1.0)
+	var away := at.distance_squared_to(rider.position)
+	if away > FAR_OFF * FAR_OFF:
+		return Transform3D(Basis.looking_at(facing).scaled_local(Vector3.ONE * size), at)
 	skier.greeted -= delta
 	skier.hop = maxf(skier.hop - delta, 0.0)
-	if skier.greeted <= 0.0 and at.distance_squared_to(rider.position) < GREETING * GREETING:
+	if skier.greeted <= 0.0 and away < GREETING * GREETING:
 		skier.greeted = 12.0
 		skier.hop = 0.6
 		if rider.speed() > 7.0:
@@ -157,8 +174,6 @@ func _move_skier(skier: Skier, delta: float) -> Transform3D:
 	at.y += sin(skier.hop / 0.6 * PI) * 1.3
 	var up := land.normal_at(at.x, at.z, 2.0)
 	var ahead := (facing - up * facing.dot(up)).normalized()
-	# People ski in and out of view at the ends of a run instead of popping up.
-	var size := clampf(minf(skier.along, skier.length - 4.0 - skier.along) / 10.0, 0.001, 1.0)
 	var turn := Basis.looking_at(ahead, up)
 	return Transform3D(turn.scaled_local(Vector3.ONE * size), at)
 
@@ -193,18 +208,25 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 	for deck in land.decks:
 		if deck.is_bridge or deck.half.x < 6.0:
 			continue
-		for i in 4:
+		var taken: Array[Vector3] = []
+		for i in 60:
 			var p := Vector3(
-				random.randf_range(0.35, 0.85) * deck.half.x,
+				random.randf_range(0.30, 0.88) * deck.half.x,
 				0.0,
-				random.randf_range(-0.8, 0.8) * deck.half.y
+				random.randf_range(-0.85, 0.85) * deck.half.y
 			)
-			var at := deck.centre + p.rotated(Vector3.UP, deck.yaw)
-			_stand(at, random.randf() * TAU, ["stand", "ready", "stand"][i % 3], random)
+			if taken.size() < (16 if deck.half.x > 10.0 else 9) and _has_room(p, taken, 1.3):
+				taken.append(p)
+				var at := deck.centre + p.rotated(Vector3.UP, deck.yaw)
+				_stand(at, random.randf() * TAU, ["stand", "ready", "stand"][i % 3], random)
+		# More of them gather in the snow at the foot of the stairs.
+		var door := (
+			deck.centre + Vector3(deck.half.x + 13.0, 0.0, 0.0).rotated(Vector3.UP, deck.yaw)
+		)
+		_gather(door, 9.0, 22, random)
 	# Small groups in the village and by the flags.
-	var groups: Array[Vector3] = [
-		Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-48, 0, 812), Vector3(-436, 0, 446)
-	]
+	var groups: Array[Vector3] = [Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-436, 0, 446)]
+	_gather(Vector3(-60, 0, 786), 24.0, 22, random)
 	for flag: Dictionary in Land.places.flags:
 		groups.append(Land.vec(flag.p) + Vector3(6, 0, 5))
 	for middle in groups:
@@ -215,6 +237,35 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 			var at := middle + Vector3(cos(a), 0.0, sin(a)) * (1.0 if many > 1 else 0.0)
 			at.y = land.height_at(at.x, at.z)
 			_stand(at, PI / 2.0 - a, "talk" if many > 1 else "stand", random)
+
+
+## Scatters people around a place, alone and in talking pairs, never two on one spot.
+func _gather(middle: Vector3, reach: float, many: int, random: RandomNumberGenerator) -> void:
+	var taken: Array[Vector3] = []
+	for i in many * 3:
+		var a := random.randf() * TAU
+		var spot := middle + Vector3(cos(a), 0.0, sin(a)) * sqrt(random.randf()) * reach
+		spot.y = land.height_at(spot.x, spot.z)
+		if (
+			taken.size() >= many
+			or land.normal_at(spot.x, spot.z, 2.0).y < 0.93
+			or land.touching(spot, 1.2) != Vector4.ZERO
+			or land.deck_at(spot + Vector3.UP * 4.0) != null
+			or not _has_room(spot, taken, 2.6)
+		):
+			continue
+		taken.append(spot)
+		if i % 2:
+			_stand(spot, a, "ready" if i % 4 == 1 else "stand", random)
+			continue
+		for side: float in [-0.65, 0.65]:
+			var at := spot + Vector3(cos(a), 0.0, sin(a)) * side
+			at.y = land.height_at(at.x, at.z)
+			_stand(at, atan2(cos(a) * side, sin(a) * side), "talk", random)
+
+
+func _has_room(at: Vector3, taken: Array[Vector3], room: float) -> bool:
+	return taken.all(func(other: Vector3) -> bool: return other.distance_to(at) > room)
 
 
 func _stand(at: Vector3, yaw: float, move: String, random: RandomNumberGenerator) -> void:
