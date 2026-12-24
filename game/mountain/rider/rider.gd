@@ -34,7 +34,8 @@ const SKATE_SPEED := 8.5  # pushing with the poles
 const WING_ROOM := 1.7  # height needed to open the paraglider
 const HOLD_TO_FLY := 0.32  # seconds the jump button is held for the wing to open by itself
 
-const HARD_HIT := 13.0  # metres per second into something that knock you over
+const HARD_HIT := 13.0  # metres per second into something hard that knock you over
+const SOFT_HIT := 7.0  # and into another person
 const FALL_TIME := 1.05
 
 @export var land: Land
@@ -815,6 +816,22 @@ func bump(out: Vector3, theirs: float) -> void:
 		velocity *= 0.72
 		combo.drop()
 		bumped.emit()
+
+
+## Other people can only run into somebody who is there to be run into.
+func can_be_touched() -> bool:
+	return state in [State.WALK, State.SKI, State.AIR, State.GLIDE] and height < 3.0
+
+
+## Ran into somebody. out: from them to here. theirs: how fast they came closer. deep: how far the
+## two overlap. People are softer than trees, but nobody stays on their feet at full speed.
+func meet(out: Vector3, theirs: float, deep: float) -> void:
+	position += out * deep
+	var hard := theirs - velocity.dot(out)
+	if hard > SOFT_HIT and state in [State.SKI, State.AIR]:
+		_fall_over(velocity * 0.6 + out * hard * 0.35 + Vector3.UP * 1.5)
+	elif hard > 0.0:
+		velocity += out * minf(hard, 3.0) * 0.6
 
 
 ## Pushing and pushing without getting anywhere? Then the trees let you through for a moment.

@@ -29,18 +29,26 @@ mat4 bone(int which, int row) {
 
 void vertex() {
 	// INSTANCE_CUSTOM: this moment's row, the next row, how far in between, and a number for colours.
+	// When that number is negative the movement runs by itself: its first row, how many rows, and where
+	// it begins.
+	vec4 custom = INSTANCE_CUSTOM;
+	if (custom.w < 0.0) {
+		float number = -1.0 - custom.w;
+		float at = fract(custom.z + TIME * (0.12 + 0.12 * fract(number * 0.618))) * custom.y;
+		custom = vec4(custom.x + floor(at), custom.x + mod(floor(at) + 1.0, custom.y), fract(at), number);
+	}
 	int both = int(UV2.x + 0.5);
 	int one = both % 32;
 	int two = both / 32;
-	ivec2 rows = ivec2(INSTANCE_CUSTOM.xy + 0.5);
-	float t = INSTANCE_CUSTOM.z;
+	ivec2 rows = ivec2(custom.xy + 0.5);
+	float t = custom.z;
 	mat4 m = (bone(one, rows.x) * (1.0 - t) + bone(one, rows.y) * t) * UV2.y;
 	m += (bone(two, rows.x) * (1.0 - t) + bone(two, rows.y) * t) * (1.0 - UV2.y);
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(mat3(m) * NORMAL);
 	TANGENT = normalize(mat3(m) * TANGENT);
 	BINORMAL = normalize(mat3(m) * BINORMAL);
-	int pick = int(INSTANCE_CUSTOM.w);
+	int pick = int(custom.w + 0.5);
 	trousers = TROUSERS[pick % 6];
 	bright = BRIGHT[(pick / 6) % 6];
 	sun = baked_sun(MODEL_MATRIX[3].xyz);

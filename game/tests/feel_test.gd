@@ -138,3 +138,115 @@ func test_touch_on_a_turned_page() -> void:
 	await _finger(0, turn.affine_inverse() * there, false)
 	Page.is_turned = false
 	_check(is_equal_approx(before, _game.camera.yaw), "nothing else moves")
+
+
+# --- Other people --------------------------------------------------------------------------------
+
+
+func _meet_skier(faster: float) -> Skier:
+	var crowd: Crowd = _game.get_node("Crowd")
+	var skier: Skier = crowd._skiers[5]
+	skier.along = 200.0
+	skier.pass_by(0.0, _land)
+	var at := skier.place.origin
+	var way := -skier.place.basis.z.normalized()
+	var from := at - way * faster * 0.45
+	_put(Vector2(from.x, from.z), Vector2(at.x, at.z), skier.pace + faster)
+	return skier
+
+
+func test_people_fast_crash_knocks_both_down() -> void:
+	for i in 3:
+		var skier := _meet_skier(10.0 + i * 2.0)
+		var knocked := [0]
+		var count := func(_at: Vector3, _push: Vector3) -> void: knocked[0] += 1
+		_game.get_node("Crowd").knocked.connect(count)
+		var both := false
+		for k in 90:
+			var at := skier.place.origin + skier.velocity * 0.2
+			if _rider.state == Rider.State.SKI and skier.is_up():
+				_steer_to(Vector2(at.x, at.z))
+			else:
+				_let_go()
+			await _wait(0.02)
+			both = both or (_rider.state == Rider.State.FALL and not skier.is_up())
+		_game.get_node("Crowd").knocked.disconnect(count)
+		_check(both, "at %d m/s more, both end up in the snow" % (10 + i * 2))
+		_check(knocked[0] == 1, "once (%d)" % knocked[0])
+		var low := _rider.position.distance_to(skier.place.origin)
+		_check(low < 14.0, "not far from each other (%.1f m)" % low)
+		await _wait(3.2)
+		_check(_rider.state != Rider.State.FALL, "the player gets up")
+		_check(skier.is_up(), "and so does the other one")
+		var before := skier.along
+		await _wait(3.0)
+		_check(skier.along > before + 5.0, "who skis on (%.1f m)" % (skier.along - before))
+
+
+func test_people_soft_touch_only_wobbles() -> void:
+	var skier := _meet_skier(4.0)
+	var wobbled := false
+	var has_fallen := false
+	for k in 90:
+		await _wait(0.02)
+		wobbled = wobbled or skier.act == Skier.Act.WOBBLE
+		has_fallen = has_fallen or _rider.state == Rider.State.FALL
+		var at := skier.place.origin
+		_steer_to(Vector2(at.x, at.z))
+	_let_go()
+	_check(not has_fallen, "nobody falls")
+	_check(wobbled, "a push makes them wobble")
+	_check(skier.is_up(), "but not fall")
+
+
+func test_people_make_way() -> void:
+	# Stand in the middle of a run and count who runs into you.
+	var line: Array = Land.places.runs["Long Ribbon"]
+	_put(_point(line[40]), _point(line[41]), 0.0)
+	_rider.set_physics_process(false)
+	var crowd: Crowd = _game.get_node("Crowd")
+	var passed := {}
+	var touched := {}
+	for k in 60 * 40:
+		await get_tree().physics_frame
+		for skier in crowd._skiers:
+			var away := skier.place.origin.distance_to(_rider.position)
+			if away < 12.0:
+				passed[skier] = true
+			if not skier.is_up() or skier.act == Skier.Act.WOBBLE:
+				touched[skier] = true
+	_rider.set_physics_process(true)
+	_check(passed.size() >= 3, "people come past (%d)" % passed.size())
+	_check(touched.size() <= passed.size() / 5, "and ski around you (%d hit)" % touched.size())
+
+
+func test_people_standing_about_can_be_pushed_and_knocked_over() -> void:
+	var idlers: Idlers = _game.get_node("Crowd")._idlers
+	var person: Idlers.Person
+	for one in idlers.people:
+		var at := one.place.origin
+		var is_alone := idlers.people.all(
+			func(other: Idlers.Person) -> bool:
+				return other == one or other.place.origin.distance_to(at) > 3.0
+		)
+		if is_alone and _land.deck_at(at + Vector3.UP) == null:
+			person = one
+			break
+	for hard: float in [3.0, 12.0]:
+		var at := person.place.origin
+		var from := at + Vector3(0, 0, hard * 0.35 + 1.0)
+		_put(Vector2(from.x, from.z), Vector2(at.x, at.z), hard)
+		if hard < 5.0:
+			_rider.state = Rider.State.WALK
+			Input.action_press("move_up")
+			_steer_to(Vector2(at.x, at.z))
+		var acts := {}
+		for k in 60:
+			await _wait(0.02)
+			acts[person.act] = true
+		_let_go()
+		_check(person.place.origin.distance_to(at) > 0.2, "they give way (%s)" % [acts.keys()])
+		_check(("tumble" in acts) == (hard > 5.0), "and only fall when it was fast")
+		_put(Vector2(at.x, at.z) + Vector2(12, 0), Vector2(at.x, at.z), 0.0)
+		await _wait(6.0)
+		_check(not person.is_loose, "then stand there again")

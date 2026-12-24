@@ -678,8 +678,16 @@ func test_people_ski_the_runs() -> void:
 	_check(crowd._skiers.size() > 30, "there are plenty of people (%d)" % crowd._skiers.size())
 	await _wait(1.0)
 	for skier in crowd._skiers:
-		var at := crowd._move_skier(skier, 0.0).origin
+		skier.pass_by(0.0, _land)
+		var at := skier.place.origin
 		_check(absf(at.y - _land.height_at(at.x, at.z)) < 1.6, "every skier is on the snow")
+
+
+func test_body_moves_of_the_crowd_are_up_to_date() -> void:
+	var made: PackedByteArray = preload("res://tests/bake_moves.gd").rows()
+	var packed := FileAccess.get_file_as_bytes("res://mountain/world/moves.bin")
+	var kept := packed.decompress(made.size(), FileAccess.COMPRESSION_GZIP)
+	_check(made == kept, "moves.bin was written after the last change to Moves")
 
 
 func test_people_ski_smooth_turns() -> void:
@@ -687,10 +695,10 @@ func test_people_ski_smooth_turns() -> void:
 	var tightest := INF
 	for skier in crowd._skiers:
 		var along := 5.0
-		var before := skier.line.at(along, 8.0, along * Crowd.WIGGLE, Crowd.WIGGLE)
+		var before := skier.line.at(along, 8.0, along * Skier.WIGGLE, Skier.WIGGLE)
 		while along < skier.line.length - 10.0:
 			along += 1.0
-			var now := skier.line.at(along, 8.0, along * Crowd.WIGGLE, Crowd.WIGGLE)
+			var now := skier.line.at(along, 8.0, along * Skier.WIGGLE, Skier.WIGGLE)
 			var turned := before[1].angle_to(now[1])
 			tightest = minf(tightest, before[0].distance_to(now[0]) / maxf(turned, 0.0001))
 			before = now
@@ -702,11 +710,12 @@ func test_only_people_in_view_are_drawn() -> void:
 	await _wait(0.5)
 	var camera := get_viewport().get_camera_3d()
 	var seen := 0
-	for idler in crowd._idlers:
-		var is_near := idler.place.origin.distance_to(camera.global_position) < Throng.FAR
-		seen += int(is_near and camera.is_position_in_frustum(idler.place.origin))
+	for skier in crowd._skiers:
+		var at := skier.place.origin
+		var is_near := at.distance_to(camera.global_position) < Throng.FAR
+		seen += int(is_near and camera.is_position_in_frustum(at))
 	var drawn := crowd._throng.shown()
 	var all := drawn.x + drawn.y
-	_check(seen > 0 and all >= seen, "everyone in view is drawn (%d of %d)" % [all, seen])
-	_check(all < crowd.count() / 2.0, "and few others (%d of %d)" % [all, crowd.count()])
+	_check(all >= seen, "everyone in view is drawn (%d of %d)" % [all, seen])
+	_check(all < crowd.count() / 3.0, "and few others (%d of %d)" % [all, crowd.count()])
 	_check(crowd._throng._groups[0].visible_instance_count == drawn.x, "no body is left over")

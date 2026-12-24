@@ -5,9 +5,10 @@ extends Node3D
 ## Each picture starts empty: call begin(), put() for everyone, then finish(). Only people the
 ## camera can see are handed to the graphics card, so a big crowd costs no more than what shows.
 
-const NEAR := 75.0
 const FAR := 900.0
 const SHADOW := 14.0  # people this far outside the picture still throw a shadow into it
+
+static var near := 70.0  # the good model up to here
 
 var _groups: Array[MultiMesh] = []
 var _tints: Array[Color] = []
@@ -51,15 +52,31 @@ func begin() -> void:
 		_edges = camera.get_frustum()
 
 
-## Show person i at a place, t (0 to 1) of the way through a movement.
-func put(i: int, place: Transform3D, move: String, t: float) -> void:
-	var away := place.origin.distance_squared_to(_eye)
+## Which model shows somebody at this place: 0 the good one, 1 the simple one, -1 none at all.
+func level_of(at: Vector3) -> int:
+	var away := at.distance_squared_to(_eye)
 	if away > FAR * FAR:
-		return
+		return -1
 	for edge in _edges:
-		if edge.distance_to(place.origin) > SHADOW:
-			return
-	var level := 0 if away < NEAR * NEAR else 1
+		if edge.distance_to(at) > SHADOW:
+			return -1
+	return 0 if away < near * near else 1
+
+
+func is_near(at: Vector3, reach: float) -> bool:
+	return at.distance_squared_to(_eye) < reach * reach
+
+
+## The number that decides about somebody's trousers and other colours.
+func style(i: int) -> int:
+	return _styles[i]
+
+
+## Show person i at a place. moment: which pose, see People.
+func put(i: int, place: Transform3D, moment: Color) -> void:
+	var level := level_of(place.origin)
+	if level < 0:
+		return
 	var group := _groups[level]
 	var spot := _used[level]
 	_used[level] += 1
@@ -67,7 +84,7 @@ func put(i: int, place: Transform3D, move: String, t: float) -> void:
 		_wearing[level][spot] = i
 		group.set_instance_color(spot, _tints[i])
 	group.set_instance_transform(spot, place.scaled_local(Vector3.ONE * People.SIZE))
-	group.set_instance_custom_data(spot, People.moment(move, t, _styles[i]))
+	group.set_instance_custom_data(spot, moment)
 
 
 func finish() -> void:

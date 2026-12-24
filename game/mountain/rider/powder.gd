@@ -114,6 +114,16 @@ func _on_bumped() -> void:
 	_shed.restart()
 
 
+## Somebody else went down in the snow.
+func puff(at: Vector3, push: Vector3) -> void:
+	if at.distance_to(rider.position) > 60.0 or rider.land.deck_at(at + Vector3.UP) != null:
+		return
+	for snow: GPUParticles3D in [_burst, _chunks]:
+		_aim(snow, at + Vector3.UP * 0.3, push * 0.4 + Vector3.UP * 3.6)
+		snow.amount_ratio = 0.8
+		snow.restart()
+
+
 func _throw(hard: float) -> void:
 	var on := rider.velocity * 0.28
 	for snow: GPUParticles3D in [_burst, _chunks]:

@@ -2,6 +2,9 @@ class_name Crowd
 extends Node3D
 ## Everyone else on the mountain: skiers on the runs, skaters, people at stations, paragliders.
 
+## Somebody went down here, moving like this.
+signal knocked(at: Vector3, push: Vector3)
+
 const JACKETS: Array[Color] = [
 	Color("d9573f"),
 	Color("3b6fd1"),
@@ -14,9 +17,11 @@ const JACKETS: Array[Color] = [
 ]
 const SKIERS_PER_KM := 24.0
 const GREETING := 4.2
-const WIGGLE := 0.085  # radians of a turn for each metre downhill
+const BODY := 0.95  # how close the middles of two people can get
 const SKATERS := 16
-const FAR_OFF := 260.0  # beyond this, people move more simply
+const CLOSE := 70.0  # closer than this to the player, people move in every picture
+const GROUPS := 6  # the others take turns, and glide on in between
+const LAKE_SEEN := 700.0
 # Where people can stand on the terraces of the two kinds of station, seen from the middle of
 # the deck, and what is in the way there: the lodge and the tables (tools/world/make_kit.py).
 const TERRACE_BIG := Rect2(3.6, -11.0, 9.2, 22.0)
@@ -32,29 +37,12 @@ const LANES := 14  # how many skiers can leave tracks at the same time
 var nearest := Vector3.INF  # the skier closest to the player
 
 var _skiers: Array[Skier] = []
-var _idlers: Array[Idler] = []
+var _idlers := Idlers.new()
 var _flyers: Array[Flyer] = []
 var _throng := Throng.new()
 var _time := 0.0
+var _turn := 0  # which group of people far away moves now
 var _free_lanes: Array[int] = []
-
-
-class Skier:
-	var line: SkiLine
-	var along: float
-	var pace: float
-	var sway: float
-	var phase: float
-	var hop := 0.0
-	var greeted := 0.0
-	var lane := -1  # where its tracks are drawn, or -1
-
-
-class Idler:
-	var place: Transform3D
-	var move: String
-	var pace: float
-	var phase: float
 
 
 class Flyer:
@@ -69,68 +57,127 @@ func _ready() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 11
 	_add_skiers(random)
+	_idlers.land = land
+	_idlers.rider = rider
 	_add_idlers(random)
 	_add_flyers(random)
 	_free_lanes.assign(range(LANES))
 	add_child(_throng)
-	_throng.setup(_tints(count(), random), random)
+	# Skiers come first in the throng, then skaters and flyers.
+	_throng.setup(tints(_skiers.size() + SKATERS + _flyers.size(), random), random)
+	for i in _skiers.size():
+		_skiers[i].style = _throng.style(i)
+	add_child(_idlers)
+	_idlers.setup(random)
+	_idlers.knocked.connect(knocked.emit)
 
 
-## Skiers come first in the throng, then idlers, skaters and flyers.
 func count() -> int:
-	return _skiers.size() + _idlers.size() + SKATERS + _flyers.size()
+	return _skiers.size() + _idlers.people.size() + SKATERS + _flyers.size()
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	var n := 0
+	_turn = (_turn + 1) % GROUPS
 	_throng.begin()
 	nearest = Vector3.INF
-	for skier in _skiers:
-		var place := _move_skier(skier, delta)
-		if (
-			place.origin.distance_squared_to(rider.position)
-			< nearest.distance_squared_to(rider.position)
-		):
-			nearest = place.origin
-		_throng.put(n, place, "carve", (skier.along * WIGGLE + skier.phase) / TAU)
-		_leave_tracks(skier, place)
-		n += 1
-	for idler in _idlers:
-		_throng.put(n, idler.place, idler.move, _time * idler.pace + idler.phase)
-		n += 1
+	var closest := INF
+	var me := rider.position
+	for i in _skiers.size():
+		var skier := _skiers[i]
+		var away := skier.place.origin.distance_squared_to(me)
+		if away < CLOSE * CLOSE:
+			skier.move(_time - skier.clock, land, rider)
+			skier.clock = _time
+			_meet(skier, delta)
+			_leave_tracks(skier)
+			skier.is_seen = _throng.level_of(skier.place.origin) >= 0
+		elif i % GROUPS == _turn:
+			skier.pass_by(_time - skier.clock, land)
+			skier.clock = _time
+			skier.is_seen = _throng.level_of(skier.place.origin) >= 0
+			if skier.lane >= 0:
+				_leave_tracks(skier)
+		elif skier.is_seen:
+			skier.place.origin += skier.velocity * delta
+		if away < closest:
+			closest = away
+			nearest = skier.place.origin
+		if skier.is_seen:
+			_throng.put(i, skier.place, skier.pose())
+	var n := _skiers.size()
 	var lake: Array = Land.places.lake
-	for i in SKATERS:
-		var way := 1.0 if i % 2 else -1.0
-		var a := way * _time * (0.10 + i * 0.012) + i * 1.9
-		var out := 0.42 + 0.09 * sin(_time * 0.3 + i * 2.0) + 0.03 * i
-		var at := Vector3(
-			lake[0] + 60.0 + cos(a) * 90.0 * out, 0.0, lake[1] - 28.0 + sin(a) * 70.0 * out
-		)
-		at.y = land.height_at(at.x, at.z)
-		var turn := (
-			Basis(Vector3.UP, -a + (PI if way > 0.0 else 0.0)) * Basis(Vector3.BACK, 0.16 * way)
-		)
-		_throng.put(n, Transform3D(turn, at), "skate", _time * (0.42 + i * 0.03) + i * 0.3)
-		n += 1
+	if _throng.is_near(Vector3(lake[0], me.y, lake[1]), LAKE_SEEN):
+		for i in SKATERS:
+			_skate(n + i, i)
+	n += SKATERS
 	for flyer in _flyers:
-		var a := _time * flyer.pace + flyer.phase
-		var at := (
-			flyer.centre + Vector3(cos(a) * flyer.size.x, sin(a * 0.7) * 9.0, sin(a) * flyer.size.y)
-		)
-		var way := Vector3(-sin(a) * flyer.size.x, 0.0, cos(a) * flyer.size.y) * signf(flyer.pace)
-		var lies := Basis(
-			Vector3.BACK, 0.30 * -signf(flyer.pace) + sin(_time * 0.9 + flyer.phase) * 0.05
-		)
-		flyer.node.transform = Transform3D(Basis.looking_at(way) * lies, at)
-		var below := flyer.node.transform.translated_local(Vector3.DOWN * 1.35 * People.SIZE)
-		_throng.put(n, below, "hang", _time * 0.2 + flyer.phase)
+		_fly(n, flyer)
 		n += 1
 	_throng.finish()
 
 
+func _skate(n: int, i: int) -> void:
+	var lake: Array = Land.places.lake
+	var way := 1.0 if i % 2 else -1.0
+	var a := way * _time * (0.10 + i * 0.012) + i * 1.9
+	var out := 0.42 + 0.09 * sin(_time * 0.3 + i * 2.0) + 0.03 * i
+	var at := Vector3(
+		lake[0] + 60.0 + cos(a) * 90.0 * out, 0.0, lake[1] - 28.0 + sin(a) * 70.0 * out
+	)
+	if at.distance_squared_to(rider.position * Vector3(1, 0, 1)) < 9.0:
+		# Everyone gives the player a little room on the ice.
+		var off := at - rider.position * Vector3(1, 0, 1)
+		at += off.normalized() * (3.0 - off.length())
+	at.y = land.height_at(at.x, at.z)
+	var turn := Basis(Vector3.UP, -a + (PI if way > 0.0 else 0.0)) * Basis(Vector3.BACK, 0.16 * way)
+	var t := _time * (0.42 + i * 0.03) + i * 0.3
+	_throng.put(n, Transform3D(turn, at), People.moment("skate", t, _throng.style(n)))
+
+
+func _fly(n: int, flyer: Flyer) -> void:
+	var a := _time * flyer.pace + flyer.phase
+	var at := (
+		flyer.centre + Vector3(cos(a) * flyer.size.x, sin(a * 0.7) * 9.0, sin(a) * flyer.size.y)
+	)
+	var way := Vector3(-sin(a) * flyer.size.x, 0.0, cos(a) * flyer.size.y) * signf(flyer.pace)
+	var lies := Basis(
+		Vector3.BACK, 0.30 * -signf(flyer.pace) + sin(_time * 0.9 + flyer.phase) * 0.05
+	)
+	flyer.node.transform = Transform3D(Basis.looking_at(way) * lies, at)
+	var below := flyer.node.transform.translated_local(Vector3.DOWN * 1.35 * People.SIZE)
+	var t := _time * 0.2 + flyer.phase
+	_throng.put(n, below, People.moment("hang", t, _throng.style(n)))
+
+
+## A wave when passing close by, a push when touching, a fall when it was fast.
+func _meet(skier: Skier, delta: float) -> void:
+	var out := rider.position - skier.place.origin
+	if absf(out.y) > 2.0 or out.length_squared() > 100.0:
+		return
+	out.y = 0.0
+	var coming := (rider.velocity - skier.velocity) * Vector3(1.0, 0.0, 1.0)
+	# Between two pictures fast people move further than they are wide.
+	var when := clampf(out.dot(coming) / maxf(coming.length_squared(), 0.01), 0.0, delta)
+	var nearly := out - coming * when
+	if nearly.length() < BODY and skier.is_up() and rider.can_be_touched():
+		var away := nearly.normalized() if nearly.length() > 0.01 else skier.place.basis.x
+		var hard := -coming.dot(away)
+		var theirs := skier.velocity.dot(away)
+		skier.greeted = 6.0
+		if skier.hit(away, maxf(hard, 0.0)):
+			knocked.emit(skier.place.origin, skier.velocity)
+		rider.meet(away, theirs, maxf(BODY - out.length(), 0.0))
+	elif skier.greeted <= 0.0 and out.length() < GREETING and skier.act == Skier.Act.SKI:
+		skier.greet()
+		if rider.speed() > 7.0:
+			rider.combo.add("High Five", 150)
+			Sfx.play("chime")
+
+
 ## Only close to the rider: nobody sees the others.
-func _leave_tracks(skier: Skier, place: Transform3D) -> void:
+func _leave_tracks(skier: Skier) -> void:
+	var place := skier.place
 	var is_near := place.origin.distance_squared_to(rider.position) < 65.0 * 65.0
 	if is_near and skier.lane < 0 and not _free_lanes.is_empty():
 		skier.lane = _free_lanes.pop_back()
@@ -141,7 +188,7 @@ func _leave_tracks(skier: Skier, place: Transform3D) -> void:
 		_free_lanes.append(skier.lane)
 		skier.lane = -1
 	for k in 2:
-		if not is_near or skier.hop > 0.0:
+		if not is_near or not skier.is_up():
 			marks.lift(lane + k)
 			continue
 		var side := place.basis.x.normalized()
@@ -149,36 +196,7 @@ func _leave_tracks(skier: Skier, place: Transform3D) -> void:
 		marks.line(lane + k, at - side * 0.17, at + side * 0.17, 0.30, 0.35)
 
 
-func _move_skier(skier: Skier, delta: float) -> Transform3D:
-	skier.along += skier.pace * delta
-	if skier.along > skier.line.length - 4.0:
-		skier.along = 0.0
-	var swing := skier.along * WIGGLE + skier.phase
-	var found := skier.line.at(skier.along, skier.sway, swing, WIGGLE)
-	var at := found[0]
-	var facing := found[1]
-	at.y = land.height_at(at.x, at.z)
-	# People ski in and out of view at the ends of a run instead of popping up.
-	var size := clampf(minf(skier.along, skier.line.length - 4.0 - skier.along) / 10.0, 0.001, 1.0)
-	var away := at.distance_squared_to(rider.position)
-	if away > FAR_OFF * FAR_OFF:
-		return Transform3D(Basis.looking_at(facing).scaled_local(Vector3.ONE * size), at)
-	skier.greeted -= delta
-	skier.hop = maxf(skier.hop - delta, 0.0)
-	if skier.greeted <= 0.0 and away < GREETING * GREETING:
-		skier.greeted = 12.0
-		skier.hop = 0.6
-		if rider.speed() > 7.0:
-			rider.combo.add("High Five", 150)
-			Sfx.play("chime")
-	at.y += sin(skier.hop / 0.6 * PI) * 1.3
-	var up := land.normal_at(at.x, at.z, 2.0)
-	var ahead := (facing - up * facing.dot(up)).normalized()
-	var turn := Basis.looking_at(ahead, up)
-	return Transform3D(turn.scaled_local(Vector3.ONE * size), at)
-
-
-func _tints(count: int, random: RandomNumberGenerator) -> Array[Color]:
+static func tints(count: int, random: RandomNumberGenerator) -> Array[Color]:
 	var out: Array[Color] = []
 	for i in count:
 		out.append(JACKETS[random.randi() % JACKETS.size()])
@@ -269,12 +287,7 @@ func _has_room(at: Vector3, taken: Array[Vector3], room: float) -> bool:
 
 
 func _stand(at: Vector3, yaw: float, move: String, random: RandomNumberGenerator) -> void:
-	var idler := Idler.new()
-	idler.place = Transform3D(Basis(Vector3.UP, yaw), at)
-	idler.move = move
-	idler.pace = random.randf_range(0.12, 0.24)
-	idler.phase = random.randf()
-	_idlers.append(idler)
+	_idlers.add(Transform3D(Basis(Vector3.UP, yaw), at), move, random.randf())
 
 
 func _add_flyers(random: RandomNumberGenerator) -> void:

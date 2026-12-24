@@ -48,6 +48,8 @@ play mountain_test wing lift & jobs+=($!)
 play play_test & jobs+=($!)
 play feel_test board_the_g & jobs+=($!)
 play feel_test board_the_c touch & jobs+=($!)
+play feel_test people_fast people_soft people_stand & jobs+=($!)
+play feel_test people_make & jobs+=($!)
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 exit $failed

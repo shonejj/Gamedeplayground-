@@ -140,7 +140,10 @@ func _process(delta: float) -> void:
 			# Every third chair is empty; the player's chair always has room.
 			for side in 2:
 				var seat_at := at.translated_local(Vector3([-1.29, 0.43][side], -5.12, -0.02))
-				_guests.put(i * 2 + side, seat_at, "sit", _time * 0.13 + i * 0.37 + side * 0.5)
+				var t := _time * 0.13 + i * 0.37 + side * 0.5
+				_guests.put(
+					i * 2 + side, seat_at, People.moment("sit", t, _guests.style(i * 2 + side))
+				)
 	if _guests:
 		_guests.finish()
 
