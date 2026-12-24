@@ -8,6 +8,8 @@ extends Node
 ## see every event before anybody else, so it adds itself at the very end of the tree.
 
 static var is_turned := false
+## tools/web_test.cjs wants to know where the player is.
+static var is_watched := false
 static var _insets := Vector4.ZERO  # left, top, right and bottom, as parts of the screen
 
 var _is_busy := false
@@ -20,6 +22,8 @@ static func attach(tree: SceneTree) -> void:
 	var page := Page.new()
 	page.name = "Page"
 	page.process_mode = PROCESS_MODE_ALWAYS
+	if OS.has_feature("web"):
+		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
 	tree.root.add_child.call_deferred(page)
 
 
@@ -43,6 +47,34 @@ static func wanted_level() -> int:
 		return -1
 	var wish: Variant = JavaScriptBridge.eval("window.gameLook", true)
 	return -1 if wish == null else int(wish)
+
+
+## Can this device show the game on the whole screen, and does it not do so by itself?
+static func can_fill() -> bool:
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("window.gameCanFill === true", true))
+	return OS.has_feature("pc")
+
+
+## To the whole screen or back. Browsers only allow it right after a tap.
+static func fill() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.gameFullscreen()", true)
+		return
+	var is_full := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(
+		DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN
+	)
+
+
+static func tell_place(at: Vector3) -> void:
+	JavaScriptBridge.eval("window.gamePlace = [%f, %f, %f]" % [at.x, at.y, at.z], true)
+
+
+## How far getting ready is after the download, from 0 to 1.
+static func show_progress(part: float) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.gameProgress && window.gameProgress(%.2f)" % part, true)
 
 
 ## Takes the loading picture away.

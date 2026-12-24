@@ -22,7 +22,7 @@ from land import CELL, FAR_CELL, FAR_HALF, HALF, N, at, curve, normals
 from noise import fbm, smoothstep
 
 OUT = Path(__file__).parents[2] / "game/mountain/world"
-TO_SUN = np.array([-0.70, 0.56, 0.44]) / np.linalg.norm([-0.70, 0.56, 0.44])
+TO_SUN = np.array([-0.70, 0.44, 0.52]) / np.linalg.norm([-0.70, 0.44, 0.52])  # a low afternoon sun
 
 LIFTS = [
     {"name": "Highdeck Gondola", "kind": "cabin", "stops": ["base", "midway", "highdeck"]},
@@ -371,6 +371,8 @@ def main():
     vx, _, vz, _ = pads["village"]
     clear = np.where(np.hypot((x - vx) / 1.3, z - vz) < 64, 0, clear)
     trees, rocks = plant_trees(w, clear, rng), scatter_rocks(w, clear, rng)
+    fir = [vx, float(at(h, vx, vz)) - 0.25, vz, 1.32, 0.0, 0]  # the big one on the village square, with lights
+    trees = np.concatenate([trees, [fir]])
     room = 1 - smoothstep(0.004, 0.05, gaussian_filter(w["piste"], 3.5))
     for bx, bz, r in blocks:
         room = np.where(np.hypot(x - bx, z - bz) < r + 4, 0, room)
@@ -481,7 +483,8 @@ def main():
         "to_sun": [round(float(v), 4) for v in TO_SUN],
         "pads": {k: list(v) for k, v in pads.items()},
         "runs": {k: v[::3] for k, v in w["runs"].items()},
-        "lifts": lifts, "bridges": bridges, "flags": flags, "houses": houses, "slalom": slalom, "arches": arches,
+        "looks": {k: [v[0], land.LEVELS[k]] for k, v in land.PISTES.items()},  # half width, how hard
+        "square_fir": fir[:4], "lifts": lifts, "bridges": bridges, "flags": flags, "houses": houses, "slalom": slalom, "arches": arches,
         "rings": ring_lines, "updrafts": updrafts, "mist": mist, "lake": list(land.LAKE),
     }
     (OUT / "places.json").write_text(json.dumps(tidy(places), separators=(",", ":")) + "\n")

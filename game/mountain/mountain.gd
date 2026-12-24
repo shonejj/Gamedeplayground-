@@ -4,7 +4,15 @@ extends Node3D
 
 const START_FLAG := "highdeck"
 
+## So many seconds of trying to move without getting anywhere, and the game offers a way out.
+const LOST_AFTER := 7.0
+
+var is_ready := false  # everything has been drawn once
 var lifts: Array[Lift] = []
+
+var _veil := Veil.new()
+var _lost := 0.0
+var _lost_at := Vector3.ZERO
 
 @onready var land: Land = $Land
 @onready var forest: Forest = $Forest
@@ -28,7 +36,12 @@ func _ready() -> void:
 		lift.plan = plan
 		add_child(lift)
 		lifts.append(lift)
+	add_child(_veil)
+	_veil.cover()
 	hud.ride_wanted.connect(_ride)
+	hud.rescue_wanted.connect(_rescue)
+	menu.rescue_wanted.connect(_rescue)
+	map.travel_wanted.connect(travel)
 	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
 	menu.started.connect(_start)
 	menu.restarted.connect(_restart)
@@ -46,16 +59,28 @@ func _ready() -> void:
 	menu.show_title()
 	_music.play()
 	# Drawing for the first time takes long. Do it behind the loading picture.
-	var has_screen := DisplayServer.get_name() != "headless"
 	var everything := WarmUp.of(self, camera)
-	for i in 4:
-		# Once without shadows, for the day a slow device has to leave them out.
-		_quality.weather.set_shadows(0.0 if i == 1 else 1.0)
-		await (RenderingServer.frame_post_draw if has_screen else get_tree().process_frame)
-	everything.queue_free()
+	var done := 0.0
+	while done < 1.0:
+		done = everything.show_more()
+		await _picture()
+		Page.show_progress(done)
+	# Once without shadows, for the day a slow device has to leave them out.
+	_quality.weather.set_shadows(0.0)
+	await _picture()
 	_quality.apply()
+	everything.finish()
+	for i in 3:
+		await _picture()
+	is_ready = true
+	_veil.lift()
 	Page.show_game()
 	print("GAME_READY")
+
+
+func _picture() -> void:
+	var has_screen := DisplayServer.get_name() != "headless"
+	await (RenderingServer.frame_post_draw if has_screen else get_tree().process_frame)
 
 
 func _enter_tree() -> void:
@@ -103,27 +128,60 @@ func _process(_delta: float) -> void:
 	forest.set_focus(seen)
 	_show_touch()
 	_marker.visible = rider.is_physics_processing()
+	if Page.is_watched and rider.is_physics_processing():
+		Page.tell_place(rider.position)
 
 
 func _show_touch() -> void:
 	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
+	_notice_lost(delta)
 	var lift := lift_here()
 	if lift == null:
-		hud.offer_ride(false, false)
+		var is_lost := _lost > LOST_AFTER
+		hud.offer(false, false, is_lost)
+		if is_lost and Input.is_action_just_pressed("interact"):
+			_rescue()
 		return
 	var stop := lift.station_near(rider.position)
 	var up := lift.goes_up_from(stop)
 	var down := stop > 0
-	hud.offer_ride(up, down)
+	hud.offer(up, down, false)
 	if Input.is_action_just_pressed("interact"):
 		_ride(up)
 	elif Input.is_action_just_pressed("trick") and up and down:
 		_ride(false)
+
+
+## Counts how long somebody has been trying to leave a place.
+func _notice_lost(delta: float) -> void:
+	var at := rider.position
+	if at.distance_to(_lost_at) > 7.0 or rider.state == Rider.State.RIDE:
+		_lost_at = at
+		_lost = 0.0
+	elif Input.get_vector("move_left", "move_right", "move_up", "move_down").length() > 0.3:
+		_lost += delta
+
+
+## Brings the rider back to the last flag.
+func _rescue() -> void:
+	travel(Journey.last_flag if Journey.last_flag != "" else START_FLAG)
+
+
+## Brings the rider to a flag.
+func travel(id: String) -> void:
+	Sfx.play("tap")
+	await _veil.behind(
+		func() -> void:
+			if rider.lift:
+				rider.lift.release()
+			put_at_flag(id)
+			_lost = 0.0
+	)
 
 
 ## The lift whose station is close by. On skis too: nobody has to find the stairs.

@@ -28,6 +28,7 @@ varying vec3 way; // direction x and z, strength
 varying float kind;
 varying float even; // 1 where the printed tracks fit, 0 where a bend would squeeze or stretch them
 varying float sun;
+varying float open_sky; // sun getting through the clouds
 varying float shade;
 varying float glint;
 varying vec3 flat_n;
@@ -39,6 +40,7 @@ vec2 path_at(ivec2 spot) {
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
+	open_sky = through_clouds(world.xz);
 	ivec2 spot = clamp(ivec2(round((world.xz + half_size) / cell)), ivec2(0), textureSize(height_tex, 0) - 1);
 	world.y = texelFetch(height_tex, spot, 0).r + VERTEX.y;
 	VERTEX.y = world.y;
@@ -203,7 +205,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// Shade from far trees is painted in; near trees cast real shadows.
 	float painted = smoothstep(near_shadows * 0.72, near_shadows * 0.95, away);
-	sun = surface.b * (1.0 - cover.a * 0.72 * painted);
+	sun = open_sky * surface.b * (1.0 - cover.a * 0.72 * painted);
 	shade = (0.42 + 0.58 * surface.a) * mix(1.0, 0.72 + 0.5 * dent, 0.8);
 	AO = min(shade, 1.0);
 	AO_LIGHT_AFFECT = 0.0;

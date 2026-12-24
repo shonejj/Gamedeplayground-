@@ -27,6 +27,13 @@ func _ready() -> void:
 	_add_bridges()
 	_add_runs()
 	_add_details()
+	var marks := WayMarks.new()
+	marks.land = land
+	marks.rider = rider
+	add_child(marks)
+	var homes := Cosy.new()
+	homes.land = land
+	add_child(homes)
 	set_level(0)
 
 
@@ -198,9 +205,10 @@ func _add_details() -> void:
 						if land.cover_at(p.x, p.z).r > 0.1:
 							continue
 						nets.append(_spot(_on_ground(p.x, p.z), atan2(-way.z, way.x)))
-	Kit.many(self, "net", nets)
-	Kit.many(self, "lamp", lamps)
-	Kit.many(self, "bench", benches)
-	Kit.many(self, "ski_rack", racks)
-	Kit.many(self, "signpost", signs)
-	Kit.many(self, "snowman", men)
+	land.seats.append_array(benches)
+	Kit.scatter(self, "net", nets, 400.0)
+	Kit.scatter(self, "lamp", lamps, 600.0)
+	Kit.scatter(self, "bench", benches, 260.0)
+	Kit.scatter(self, "ski_rack", racks, 320.0)
+	Kit.scatter(self, "signpost", signs, 320.0)
+	Kit.scatter(self, "snowman", men, 420.0)

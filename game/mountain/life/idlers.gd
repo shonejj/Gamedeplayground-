@@ -233,5 +233,5 @@ func _carry_on(person: Person, delta: float) -> void:
 				_begin(person, "stand")
 		_:
 			if person.time > 2.0 and rider.position.distance_to(person.place.origin) > 3.0:
-				person.move = "stand" if person.move == "talk" else person.move
+				person.move = "stand" if person.move in ["talk", "bench"] else person.move
 				_settle(person)

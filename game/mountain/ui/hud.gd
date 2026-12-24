@@ -4,6 +4,7 @@ extends CanvasLayer
 ## while a combo runs, one hint or lift button at the bottom. All of it fades when not needed.
 
 signal ride_wanted(up: bool)
+signal rescue_wanted
 
 @export var rider: Rider
 @export var flags: Flags
@@ -18,6 +19,7 @@ var _hint_text := Label.new()
 var _buttons := HBoxContainer.new()
 var _up := Button.new()
 var _down := Button.new()
+var _back := Button.new()
 var _hint_id := ""
 var _hint_time := 0.0
 var _place_tween: Tween
@@ -40,29 +42,35 @@ func _process(delta: float) -> void:
 
 
 ## Lift buttons for the station the rider stands on. Called every frame.
-func offer_ride(can_go_up: bool, can_go_down: bool) -> void:
+## rescue: the rider has been trying to leave a place for a while.
+func offer(can_go_up: bool, can_go_down: bool, rescue: bool) -> void:
 	_up.visible = can_go_up
 	_down.visible = can_go_down
-	_buttons.visible = can_go_up or can_go_down
+	_back.visible = rescue and not can_go_up and not can_go_down
+	_buttons.visible = can_go_up or can_go_down or rescue
+	_back.text = Keys.label("interact", "Back to the last flag")
 	_up.text = Keys.label("interact", "Ride up")
 	_down.text = Keys.label("trick" if can_go_up else "interact", "Ride down")
 	# Fingers are read in touch.gd, where every one of them counts.
 	var by_touch := Keys.device == Keys.Device.TOUCH
-	for button: Button in [_up, _down]:
+	for button: Button in [_up, _down, _back]:
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
 		button.custom_minimum_size = Vector2(210, 74) if by_touch else Vector2.ZERO
 
 
 ## The button under a finger, if any.
 func button_at(where: Vector2) -> Button:
-	for button: Button in [_up, _down]:
+	for button: Button in [_up, _down, _back]:
 		if button.is_visible_in_tree() and button.get_global_rect().grow(12.0).has_point(where):
 			return button
 	return null
 
 
 func press(button: Button) -> void:
-	ride_wanted.emit(button == _up)
+	if button == _back:
+		rescue_wanted.emit()
+	else:
+		ride_wanted.emit(button == _up)
 
 
 func show_place(title: String, note: String) -> void:
@@ -199,9 +207,9 @@ func _build() -> void:
 	_hint.add_child(_hint_text)
 	_buttons.add_theme_constant_override("separation", 14)
 	_buttons.visible = false
-	for button: Button in [_up, _down]:
+	for button: Button in [_up, _down, _back]:
 		button.focus_mode = Control.FOCUS_NONE
-		button.pressed.connect(func() -> void: ride_wanted.emit(button == _up))
+		button.pressed.connect(press.bind(button))
 		_buttons.add_child(button)
 	for bar: Control in [_hint, _buttons]:
 		_root.add_child(bar)

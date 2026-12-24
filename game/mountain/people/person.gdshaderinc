@@ -14,7 +14,7 @@ vec3 dress(vec2 uv, vec3 jacket, vec3 trousers, vec3 bright, out float shade) {
 }
 
 float baked_sun(vec3 at) {
-	return textureLod(surface_tex, (at.xz + 1024.0) / 2048.0, 1.0).b;
+	return textureLod(surface_tex, (at.xz + 1024.0) / 2048.0, 1.0).b * through_clouds(at.xz);
 }
 
 vec3 cloth_light(vec3 albedo, vec3 normal, vec3 light, vec3 view, vec3 sun, float shade) {

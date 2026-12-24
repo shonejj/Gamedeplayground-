@@ -31,7 +31,7 @@ void vertex() {
 	if (distance(base.xz, shaken.xy) < 0.3) {
 		VERTEX.xz += shaken.zw * lift * 9.0;
 	}
-	sun = textureLod(surface_tex, (base.xz + 1024.0) / 2048.0, 1.0).b;
+	sun = textureLod(surface_tex, (base.xz + 1024.0) / 2048.0, 1.0).b * through_clouds(base.xz);
 	up_vs = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
 

@@ -3,6 +3,8 @@ class_name Kit
 
 const WORLD := "res://mountain/world/"
 
+const NEAR_BY := 130.0  # things so close together are drawn at once
+
 static var _meshes := {}
 static var _materials := {}
 
@@ -75,3 +77,34 @@ static func many(
 	node.material_override = material(kind)
 	parent.add_child(node)
 	return node
+
+
+## Copies all over the world, drawn place by place and only up to a distance. The engine measures it
+## to the middle of what is drawn at once, so one group for the whole world would never do.
+static func scatter(
+	parent: Node3D, id: String, spots: Array[Transform3D], far: float, tints: Array[Color] = []
+) -> void:
+	for place in places(spots):
+		var here: Array[Transform3D] = []
+		var colours: Array[Color] = []
+		for i in place:
+			here.append(spots[i])
+			if tints:
+				colours.append(tints[i % tints.size()])
+		many(parent, id, here, "things", colours).visibility_range_end = far
+
+
+## Which spots lie close together: lists of their numbers.
+static func places(spots: Array[Transform3D]) -> Array[PackedInt32Array]:
+	var middles := PackedVector3Array()
+	var found: Array[PackedInt32Array] = []
+	for i in spots.size():
+		var at := spots[i].origin
+		var k := 0
+		while k < middles.size() and middles[k].distance_to(at) > NEAR_BY:
+			k += 1
+		if k == middles.size():
+			middles.append(at)
+			found.append(PackedInt32Array())
+		found[k].append(i)
+	return found

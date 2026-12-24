@@ -27,7 +27,8 @@ func _ready() -> void:
 	node.multimesh = _group
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var look := ShaderMaterial.new()
-	look.shader = preload("res://mountain/places/ring.gdshader")
+	look.shader = Weather.SOFT
+	look.set_shader_parameter("kind", 1)
 	look.set_shader_parameter("puff", load("res://mountain/world/cloud.png"))
 	node.material_override = look
 	add_child(node)

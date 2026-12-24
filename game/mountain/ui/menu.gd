@@ -5,6 +5,7 @@ extends CanvasLayer
 signal started
 signal restarted
 signal map_wanted
+signal rescue_wanted
 signal settings_changed
 
 const WINGS: Array[String] = ["Dawn", "Sunset", "Glacier"]
@@ -22,6 +23,8 @@ var _sound := Button.new()
 var _music := Button.new()
 var _blur := Button.new()
 var _map := Button.new()
+var _back := Button.new()
+var _fill := Button.new()
 var _again := Button.new()
 var _sure := false
 
@@ -52,10 +55,12 @@ func _ready() -> void:
 	for pair: Array in [
 		[_go, _on_go],
 		[_map, _on_map],
+		[_back, _on_back],
 		[_wing, _on_wing],
 		[_sound, _toggle.bind("sound")],
 		[_music, _toggle.bind("music")],
 		[_blur, _toggle.bind("blur")],
+		[_fill, _on_fill],
 		[_again, _on_again],
 	]:
 		var button: Button = pair[0]
@@ -68,6 +73,8 @@ func _ready() -> void:
 		button.focus_exited.connect(func() -> void: button.remove_theme_stylebox_override("normal"))
 		_box.add_child(button)
 	_map.text = "Map"
+	_back.text = "Back to the last flag"
+	_fill.text = "Full screen"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -101,8 +108,9 @@ func close() -> void:
 func _refresh() -> void:
 	_title.visible = on_title
 	_shade.color.a = 0.0 if on_title else 0.42
-	for button: Button in [_map, _wing, _sound, _music, _blur]:
+	for button: Button in [_map, _back, _wing, _sound, _music, _blur]:
 		button.visible = not on_title
+	_fill.visible = not on_title and Page.can_fill()
 	_again.visible = not on_title or not Journey.flags.is_empty()
 	_go.text = "Continue" if not on_title or not Journey.flags.is_empty() else "Start"
 	_wing.text = "Wing: %s" % WINGS[Journey.settings.wing]
@@ -137,6 +145,17 @@ func _on_go() -> void:
 func _on_map() -> void:
 	close()
 	map_wanted.emit()
+
+
+func _on_back() -> void:
+	Sfx.play("tap")
+	close()
+	rescue_wanted.emit()
+
+
+func _on_fill() -> void:
+	Sfx.play("tap")
+	Page.fill()
 
 
 func _on_wing() -> void:

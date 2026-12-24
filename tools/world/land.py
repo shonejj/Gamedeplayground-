@@ -35,6 +35,8 @@ PISTES = {
     "Sister's Way": (10, 0.28, [(570, -540), (400, -420), (640, -250), (590, -60)]),
     "Valley Road": (9, 0.05, [(400, 610), (200, 700), (-20, 690), (-140, 625)]),
 }
+# How hard a run is, as ski areas show it: blue for everybody, red, black.
+LEVELS = {"Long Ribbon": 0, "Flag Run": 0, "Moonlight": 1, "Sister's Way": 2, "Valley Road": 0}
 JUMPS = {"Long Ribbon": (0.16, 0.47, 0.8), "Flag Run": (0.5,), "Moonlight": (0.3, 0.7), "Sister's Way": (0.4, 0.75)}
 GORGE = [(330, -760), (300, -640), (205, -480), (225, -330), (300, -190), (250, -40), (180, 90), (240, 230),
          (215, 370), (140, 480), (105, 600), (60, 760), (90, 900)]

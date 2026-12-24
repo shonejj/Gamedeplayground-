@@ -8,11 +8,14 @@ extends Node3D
 
 const CLOUDS := 64
 const PUFF := preload("res://mountain/world/cloud.png")
+const SOFT := preload("res://mountain/land/air.gdshader")
 const SHADOWS := {"forward_plus": 420.0, "mobile": 260.0, "gl_compatibility": 190.0}
-const SUN := 1.12
+const SUN := 1.08
 const AIR := Color(0.70, 0.815, 1.0)  # colour of the light from the sky
 const AIR_ENERGY := 0.40
 const HAZE := Color(0.72, 0.815, 0.925)
+
+@export var land: Land
 
 var environment := Environment.new()
 var renderer := RenderingServer.get_current_rendering_method()
@@ -22,10 +25,13 @@ var _clouds: MultiMesh
 var _homes: Array[Vector4] = []
 var _snow: GPUParticles3D
 var _mist: Array[FogVolume] = []
+var _haze := Haze.new()
 var _time := 0.0
 
 
 func _ready() -> void:
+	_haze.land = land
+	add_child(_haze)
 	_add_sun()
 	_add_air()
 	_add_clouds()
@@ -36,7 +42,7 @@ func _ready() -> void:
 
 func _add_sun() -> void:
 	_sun.look_at_from_position(Land.vec(Land.places.to_sun), Vector3.ZERO)
-	_sun.light_color = Color(1.0, 0.948, 0.865)
+	_sun.light_color = Color(1.0, 0.915, 0.795)  # a low afternoon sun
 	_sun.light_energy = SUN
 	_sun.light_angular_distance = 0.6 if renderer == "forward_plus" else 0.0
 	_sun.directional_shadow_mode = (
@@ -138,6 +144,7 @@ func shadow_reach() -> float:
 func set_rich(on: bool) -> void:
 	environment.ssao_enabled = on and renderer == "forward_plus"
 	environment.volumetric_fog_enabled = on and renderer == "forward_plus"
+	_haze.set_rich(on)
 
 
 func _process(delta: float) -> void:
@@ -162,8 +169,12 @@ func _add_clouds() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	var material := ShaderMaterial.new()
-	material.shader = preload("res://mountain/land/cloud.gdshader")
+	material.shader = SOFT
+	material.set_shader_parameter("kind", 3)
 	material.set_shader_parameter("puff", PUFF)
+	material.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())
+	material.set_shader_parameter("dim", Color(0.855, 0.905, 0.955))
+	material.set_shader_parameter("tint", Color(1, 1, 1, 0.62))
 	_clouds = MultiMesh.new()
 	_clouds.transform_format = MultiMesh.TRANSFORM_3D
 	_clouds.use_colors = true
@@ -239,7 +250,8 @@ func _add_snow() -> void:
 	var flake := QuadMesh.new()
 	flake.size = Vector2(0.10, 0.10)
 	var look := ShaderMaterial.new()
-	look.shader = preload("res://mountain/rider/powder.gdshader")
+	look.shader = SOFT
+	look.set_shader_parameter("kind", 2)
 	look.set_shader_parameter("puff", load("res://mountain/world/flake.png"))
 	look.set_shader_parameter("surface_tex", load("res://mountain/world/surface.png"))
 	look.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())

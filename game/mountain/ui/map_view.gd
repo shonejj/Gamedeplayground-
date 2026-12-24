@@ -1,8 +1,10 @@
 class_name MapView
 extends Control
-## A painted map of the whole mountain. Tap a flag to make it the next goal.
+## A painted map of the whole mountain. Tap a flag to make it the next goal, or to go back to it if
+## it flies already.
 
 signal closed
+signal travel_wanted(id: String)
 
 const PAPER := Color("eef4fb")
 const INK := Color("24385c")
@@ -12,6 +14,8 @@ const LIFT := Color("d9573f")
 
 var _picture: Texture2D = preload("res://mountain/world/map.webp")
 var _frame := Rect2()
+var _picked := ""  # a flag that can be travelled to
+var _travel := Button.new()
 
 
 func _ready() -> void:
@@ -25,6 +29,13 @@ func _ready() -> void:
 	add_child(button)
 	button.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 24)
 	button.grow_horizontal = GROW_DIRECTION_BEGIN
+	_travel.focus_mode = Control.FOCUS_NONE
+	_travel.visible = false
+	_travel.pressed.connect(_on_travel)
+	add_child(_travel)
+	_travel.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 40)
+	_travel.grow_horizontal = GROW_DIRECTION_BOTH
+	_travel.grow_vertical = GROW_DIRECTION_BEGIN
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -42,6 +53,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	_pick("")
 	closed.emit()
 
 
@@ -58,7 +70,7 @@ func _gui_input(event: InputEvent) -> void:
 	):
 		return
 	var best := ""
-	var best_away := 34.0
+	var best_away := 56.0 if Keys.device == Keys.Device.TOUCH else 36.0
 	for flag: Dictionary in Land.places.flags:
 		var away: float = (_at(Land.vec(flag.p)) + Vector2(4, -14)).distance_to(event.position)
 		if away < best_away:
@@ -66,10 +78,27 @@ func _gui_input(event: InputEvent) -> void:
 			best_away = away
 	if best != "":
 		Journey.goal = "" if Journey.goal == best else best
+		_pick(Journey.goal)
 		Sfx.play("tap")
 	elif not _frame.has_point(event.position):
 		close()
 	accept_event()
+
+
+## Offers the way back to a flag that flies already.
+func _pick(id: String) -> void:
+	_picked = id if id in Journey.flags else ""
+	_travel.visible = _picked != ""
+	for flag: Dictionary in Land.places.flags:
+		if flag.id == _picked:
+			_travel.text = "Go to %s" % flag.name
+
+
+func _on_travel() -> void:
+	var there := _picked
+	Journey.goal = ""
+	close()
+	travel_wanted.emit(there)
 
 
 func _at(world: Vector3) -> Vector2:

@@ -1,0 +1,162 @@
+class_name Cosy
+extends Node3D
+## Makes places feel like home: strings of warm lights, a lit fir on the village square, tables
+## under parasols, sledges by the doors, and smoke from every chimney.
+
+const PARASOLS: Array[Color] = [Color("d8503c"), Color("e9b44c"), Color("3f7f95"), Color("f0ead9")]
+const STRING := 12.0  # length of a string of lights as it is modelled
+const PUFFS := 9  # for each chimney; the shader counts on it
+const WARM := Color(1.0, 0.74, 0.40)
+## Top of the chimney of each kind of house, and of the lodge on a big station.
+const CHIMNEYS: Array[Vector3] = [
+	Vector3(-1.9, 7.4, -1.0), Vector3(2.3, 6.6, -1.0), Vector3(1.6, 8.6, -1.0)
+]
+const LODGE := Vector3(15.6, 8.6, -8.8)
+const DECK := 2.2  # height of the floor of a station
+
+var land: Land
+
+var _strings: Array[Transform3D] = []
+var _tables: Array[Transform3D] = []
+var _shades: Array[Transform3D] = []
+var _sleds: Array[Transform3D] = []
+var _smoke: Array[Transform3D] = []
+var _glows: Array[Transform3D] = []
+
+
+func _ready() -> void:
+	_add_village()
+	_add_terraces()
+	_add_doors()
+	Kit.scatter(self, "light_string", _strings, 320.0)
+	Kit.scatter(self, "cafe", _tables, 400.0)
+	Kit.scatter(self, "parasol", _shades, 560.0, PARASOLS)
+	Kit.scatter(self, "sled", _sleds, 240.0)
+	_add_smoke()
+	_add_glows()
+
+
+func _add_village() -> void:
+	var fir := Land.vec(Land.places.square_fir)
+	var size: float = Land.places.square_fir[3]
+	var lights := Kit.put(self, "tree_lights")
+	# The lights are made for a fir of 10 metres, and this one has 8.6 for each unit of its size.
+	lights.position = fir
+	lights.scale = Vector3.ONE * size * 0.86
+	land.add_solid(fir, 1.4, fir.y + 9.0)
+	for i in 5:
+		_shine(fir + Vector3.UP * size * (2.2 + i * 1.3), 3.4 - i * 0.5)
+	_shine(fir + Vector3.UP * size * 8.6, 1.8)
+	var posts: Array[Vector3] = []
+	for i in 8:
+		var a := i * TAU / 8.0
+		posts.append(
+			_on_ground(fir + Vector3(cos(a) * 21.0, 0.0, sin(a) * 15.0)) + Vector3.UP * 4.1
+		)
+	for i in 8:
+		_shine(posts[i] + Vector3.DOWN * 0.5)
+		_hang(posts[i], posts[(i + 1) % 8], 0.8)
+		if i % 2 == 0:
+			_hang(posts[i], fir + Vector3.UP * size * 6.4, 1.1)
+	for i in 4:
+		var a := i * TAU / 4.0 + 0.45
+		_set_table(_on_ground(fir + Vector3(cos(a) * 14.0, 0.0, sin(a) * 10.0)), a)
+
+
+func _add_terraces() -> void:
+	for deck in land.decks:
+		if deck.is_bridge or deck.half.x < 6.0:
+			continue
+		var is_big := deck.half.x > 10.0
+		# Models of stations begin at the lift, not at the middle of their floor.
+		var off := 4.5 if is_big else 1.5
+		var place := Transform3D(Basis(Vector3.UP, deck.yaw), deck.centre)
+		place = place.translated_local(Vector3(-off, 0.0, 0.0))
+		if is_big:
+			for z: float in [4.6, 7.4, 10.0]:
+				_shade(place.translated_local(Vector3(14.8, 0.0, z)), 0.85)
+				_seat(place.translated_local(Vector3(14.8, 0.0, z)))
+			_hang(place * Vector3(17.5, 3.0, 11.3), place * Vector3(7.9, 3.0, 11.3), 0.7)
+			_hang(place * Vector3(17.5, 3.0, 11.3), place * Vector3(17.5, 3.0, -3.9), 0.6)
+			_burn(place * (LODGE - Vector3.UP * DECK))
+			for lamp: Vector2 in [Vector2(18, 11.3), Vector2(18, -3.9), Vector2(8.4, 11.3)]:
+				_shine(place * Vector3(lamp.x, 2.5, lamp.y))
+		else:
+			_shade(place.translated_local(Vector3(8.9, 0.06, -5.6)), 0.95)
+			_seat(place.translated_local(Vector3(8.9, 0.06, -5.6)))
+			_hang(place * Vector3(10.6, 3.0, 7.3), place * Vector3(10.6, 3.0, -7.3), 0.6)
+			for z: float in [-7.3, 7.3]:
+				_shine(place * Vector3(11.0, 2.5, z))
+
+
+## Every house has a fire going, and a sledge or a table outside.
+func _add_doors() -> void:
+	var i := 0
+	for house: Dictionary in Land.places.houses:
+		var size: float = house.size
+		var turn := Basis(Vector3.UP, deg_to_rad(house.turn))
+		var place := Transform3D(turn.scaled(Vector3.ONE * size), Land.vec(house.p))
+		_burn(place * CHIMNEYS[i % 3])
+		var front := place * Vector3(3.0 if i % 2 else -3.0, 0.0, 5.6)
+		if land.normal_at(front.x, front.z, 2.0).y > 0.95:
+			var at := _on_ground(front)
+			if i % 3 == 0 and land.touching(at, 1.6) == Vector4.ZERO:
+				_set_table(at, deg_to_rad(house.turn))
+			else:
+				_sleds.append(Transform3D(turn * Basis(Vector3.UP, i * 0.9), at))
+		i += 1
+
+
+func _set_table(at: Vector3, turn: float) -> void:
+	var place := Transform3D(Basis(Vector3.UP, turn), at)
+	_tables.append(place)
+	_shade(place, 1.0)
+	_seat(place)
+	land.add_solid(at, 0.9, at.y + 1.0)
+
+
+func _shade(place: Transform3D, size: float) -> void:
+	_shades.append(place * Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), Vector3.ZERO))
+
+
+## Two people opposite each other at a table.
+func _seat(table: Transform3D) -> void:
+	for side: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
+		var seat := Vector3(0.45 * side, 0.0, 0.62 * side)
+		land.seats.append(table * Transform3D(turn, seat))
+
+
+func _burn(chimney: Vector3) -> void:
+	for i in PUFFS:
+		_smoke.append(Transform3D(Basis.IDENTITY, chimney))
+
+
+func _shine(lamp: Vector3, size := 1.4) -> void:
+	_glows.append(Transform3D(Basis.from_scale(Vector3.ONE * size), lamp))
+
+
+## A string of lights from a to b. slack: how much it sags.
+func _hang(a: Vector3, b: Vector3, slack: float) -> void:
+	var way := b - a
+	var turn := Basis(Vector3.UP, atan2(-way.z, way.x))
+	var x := way / STRING
+	_strings.append(Transform3D(Basis(x, Vector3.UP * slack, turn.z), (a + b) / 2.0))
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, land.height_at(at.x, at.z), at.z)
+
+
+func _add_smoke() -> void:
+	var look := Soft.look(Soft.SMOKE, Color(1, 1, 1, 0.40))
+	look.set_shader_parameter("close", Vector2(1.0, 6.0))
+	look.set_shader_parameter("softness", 0.3)
+	look.set_shader_parameter("dim", Color(0.70, 0.76, 0.86))
+	look.set_shader_parameter("puff", load("res://mountain/world/puff.png"))
+	Soft.many(self, _smoke, look, 480.0)
+
+
+## A soft shine around lamps, because browsers have no glow of their own.
+func _add_glows() -> void:
+	Soft.many(self, _glows, Soft.look(Soft.GLOW, Color(WARM, 0.42)), 320.0)

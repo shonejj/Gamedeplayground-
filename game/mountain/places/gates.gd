@@ -1,10 +1,13 @@
 class_name Gates
 extends Node3D
-## Slalom poles on springs. Ski into one and it slaps down, then whips back up.
+## Poles on springs. Ski into one and it slaps down, then whips back up.
 
 const FOOT := 0.12  # the joint, just above the snow
-const REACH := 0.85
 
+var model := "slalom"
+var middle := 0.55  # from its origin
+var reach := 0.85
+var far := 0.0  # from how far they can be seen, 0 for any distance
 var rider: Rider
 var spots: Array[Transform3D] = []
 var colours: Array[Color] = []
@@ -13,24 +16,33 @@ var _shown: MultiMesh
 var _bend: Array[Spring] = []
 var _awake: Array[int] = []
 var _rests := PackedFloat32Array()
+var _around := AABB()
 
 
 func _ready() -> void:
-	_shown = Kit.many(self, "slalom", spots, "things", colours).multimesh
+	if spots.is_empty():
+		return
+	var node := Kit.many(self, model, spots, "things", colours)
+	node.visibility_range_end = far
+	_shown = node.multimesh
+	_around = AABB(spots[0].origin, Vector3.ZERO)
 	for spot in spots:
+		_around = _around.expand(spot.origin)
 		_bend.append(Spring.new(9.0, 0.15))
 	_rests.resize(spots.size())
+	_around = _around.grow(8.0)
 
 
 func _physics_process(delta: float) -> void:
+	if _awake.is_empty() and not _around.has_point(rider.position):
+		return
 	var fast := rider.speed()
 	for i in spots.size():
 		_rests[i] -= delta
 		if _rests[i] > 0.0 or fast < 1.5:
 			continue
-		var middle := spots[i].translated_local(Vector3(0.55, 0.0, 0.0)).origin
-		var off := rider.position - middle
-		if absf(off.y) < 2.2 and off.x * off.x + off.z * off.z < REACH * REACH:
+		var off := rider.position - spots[i] * Vector3(middle, 0.0, 0.0)
+		if absf(off.y) < 2.2 and off.x * off.x + off.z * off.z < reach * reach:
 			_rests[i] = 0.5
 			_knock(i, rider.velocity)
 	for i: int in _awake.duplicate():

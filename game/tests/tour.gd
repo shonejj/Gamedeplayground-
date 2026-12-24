@@ -22,6 +22,9 @@ func _ready() -> void:
 	_game.get_node("Quality").set_process(false)
 	seed(5)
 	get_viewport().disable_3d = true
+	while not _game.is_ready:
+		await get_tree().process_frame
+	_game._veil.visible = false
 	var scenes := args.slice(1)
 	if scenes.is_empty():
 		scenes = [

@@ -25,6 +25,7 @@ static var places: Dictionary
 
 ## Floors that are not ground: station decks and bridges.
 var decks: Array[Deck] = []
+var seats: Array[Transform3D] = []  # where people sit down
 var ground: ShaderMaterial
 var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
 var trees: PackedFloat32Array
@@ -304,6 +305,12 @@ func cover_at(x: float, z: float) -> Color:
 	var v := clampi(int((z + HALF) / (2.0 * HALF) * COVER), 0, COVER - 1)
 	var i := (v * COVER + u) * 3
 	return Color8(_cover[i], _cover[i + 1], _cover[i + 2])
+
+
+## Is the ground more level on the other side? Used to put things on the better side of a run.
+func is_steep_beside(at: Vector3, aside: Vector3) -> bool:
+	var here := absf(height_at(at.x + aside.x, at.z + aside.z) - at.y)
+	return here < absf(height_at(at.x - aside.x, at.z - aside.z) - at.y)
 
 
 func add_solid(at: Vector3, radius: float, top: float) -> void:

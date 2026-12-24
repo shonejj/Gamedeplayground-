@@ -488,7 +488,8 @@ def station_small(_):
             p.tube((s * (LANE - 0.55) - 0.08, CABLE + 0.42, z), (s * (LANE - 0.55) + 0.08, CABLE + 0.42, z), 0.27, "iron", sides=10)
     p.tube((0, 11.3, -4.5), (0, 14.6, -4.5), 0.05, "steel").tube((0, 13.6, -4.5), (0.7, 13.6, -4.5), 0.03, "steel")
     table(p, (8.9, high + 0.06, -5.6))
-    lantern(p, (right - 0.45, high, 7.3), 3.0)
+    for z in (-7.3, 7.3):
+        lantern(p, (right - 0.45, high, z), 3.0)
     p.box((-7.0, high + 1.2, 5.4), (1.6, 2.4, 3.4), "planks#8a6a50", cuts=(1, 2, 2), along=1)
     p.box((-7.0, high + 2.46, 5.4), (2.1, 0.12, 3.9), "roof")
     return p
@@ -686,6 +687,93 @@ def signpost(_):
         q.box((0.1, 0, 0.055), (0.8, 0.07, 0.01), "paint#ffffff!")
         p.join(q, (0, y, -0.14), yaw=a)
     return p.drift((0, 2.98, 0), (0.26, 0.26), 0.12, round_=0.12, step=0.1).ball((0, -0.1, 0), (0.8, 0.35, 0.8), "snow", 3, 10, True, 0.05)
+
+
+# --- Showing the way, and feeling at home ----------------------------------------------------------
+
+
+@model("piste_pole")
+def piste_pole(_):
+    """Marks the edge of a run in the colour of the run."""
+    p = Part(43).tube((0, -0.5, 0), (0, 1.55, 0), 0.036, "paint#e9ecef!", sides=5, caps=False)
+    p.tube((0, 1.55, 0), (0, 2.25, 0), 0.040, "paint*!", sides=5)
+    return p.tube((0, 1.93, -0.02), (0, 1.93, 0.02), 0.22, "paint*!", sides=10, smooth=False)
+
+
+@model("run_sign")
+def run_sign(_):
+    """A board with an arrow down the run, which begins at +z of it."""
+    p = Part(44)
+    for x in (-0.95, 0.95):
+        p.tube((x, -0.5, 0), (x, 2.75, 0), 0.075, "beam", sides=7, cuts=2)
+        p.ball((x, -0.08, 0), (0.5, 0.3, 0.5), "snow", 3, 9, True, 0.05)
+    p.box((0, 2.02, 0.09), (2.3, 1.05, 0.06), "planks", cuts=(2, 1, 1), along=0).drift((0, 2.54, 0.09), (2.4, 0.26), 0.16, round_=0.14, step=0.3)
+    for s in (-1, 1):
+        q = [(0.0, 1.62, 0), (0.62, 2.06, 0), (0.62, 2.38, 0), (0.0, 1.94, 0), (-0.62, 2.38, 0), (-0.62, 2.06, 0)]
+        q = [(x, y, 0.09 + s * 0.036) for x, y, _ in q]
+        p.add(q, [(0, 1, 2, 3), (0, 3, 4, 5)] if s > 0 else [(3, 2, 1, 0), (5, 4, 3, 0)], "paint*!")
+    return p
+
+
+@model("light_string")
+def light_string(_):
+    """Warm bulbs on a wire between two posts 12 m apart. Its ends are at height 0."""
+    p = Part(45)
+    x = np.linspace(-6, 6, 25)
+    y = 1.05 * ((x / 6) ** 2 - 1)
+    p.path([(a, b, 0) for a, b in zip(x[::2], y[::2])], 0.014, "iron!", 3)
+    for a, b in zip(x[1::2], y[1::2]):
+        p.tube((a, b - 0.02, 0), (a, b - 0.09, 0), 0.030, "iron!", sides=4, caps=False).ball((a, b - 0.16, 0), 0.085, "window!", 3, 6)
+    return p
+
+
+@model("tree_lights")
+def tree_lights(_):
+    """Bulbs wound around a fir 10 m high, and a star on top."""
+    p = Part(46)
+    for i in range(96):
+        t = (i + 0.5) / 96
+        y = 1.5 + 7.7 * t
+        r = 2.75 * (1 - t) ** 0.85 + 0.12
+        a = i * 2.399 if i % 2 else t * 2 * np.pi * 9
+        p.ball((np.cos(a) * r, y, np.sin(a) * r), 0.10, "window!", 2, 5)
+    star = [(np.cos(a) * r, 10.0 + np.sin(a) * r) for a, r in zip(np.arange(10) * np.pi / 5 + np.pi / 2, [0.62, 0.26] * 5)]
+    for s in (-1, 1):
+        verts = [(x, y, 0) for x, y in star] + [(0, 10.0, s * 0.17)]
+        p.add(verts, [(i, (i + 1) % 10, 10) if s > 0 else ((i + 1) % 10, i, 10) for i in range(10)], "window!")
+    return p
+
+
+@model("cafe")
+def cafe(_):
+    p = Part(47)
+    table(p, (0, 0, 0))
+    return p
+
+
+@model("parasol")
+def parasol(_):
+    """Stands in the middle of a table. With mugs."""
+    p = Part(49)
+    p.tube((0, 0.0, 0), (0, 2.95, 0), 0.035, "beam", sides=6).box((0, 0.07, 0), (0.5, 0.14, 0.5), "stone", 0.9)
+    a = np.arange(9) * np.pi / 4 + np.pi / 8
+    rows = [[(np.cos(t) * r, y, np.sin(t) * r) for t in -a] for r, y in ((1.62, 2.28), (1.60, 2.42), (0.85, 2.72), (0.04, 2.94))]
+    p.skin(rows, "cloth*", smooth=False).skin(rows, "cloth*!", smooth=False, flip=True)
+    for x, z in ((-0.6, 0.2), (0.35, -0.22), (0.7, 0.18)):  # mugs
+        p.tube((x, 0.79, z), (x, 0.90, z), 0.045, "paint#d9573f!", sides=7).box((x, 0.90, z), (0.05, 0.005, 0.05), "paint#4a2c1c!")
+    return p
+
+
+@model("sled")
+def sled(_):
+    p = Part(48)
+    for x in (-0.24, 0.24):
+        p.path([(x, 0.03, 0.75), (x, 0.03, -0.45), (x, 0.09, -0.72), (x, 0.24, -0.88), (x, 0.40, -0.84)], 0.022, "beam#c89868!", 5)
+        for z in (0.5, 0.0, -0.45):
+            p.tube((x, 0.03, z), (x * 0.86, 0.27, z), 0.018, "beam#c89868!", sides=4, caps=False)
+    for x in (-0.18, -0.06, 0.06, 0.18):
+        p.box((x, 0.28, 0.05), (0.09, 0.025, 1.35), "planks#d9a878!", along=2)
+    return p.path([(-0.24, 0.40, -0.84), (-0.1, 0.12, -1.3), (0.1, 0.05, -1.5), (0.24, 0.40, -0.84)], 0.010, "cloth#b8382c!", 4)
 
 
 # --- The wing ------------------------------------------------------------------------------------

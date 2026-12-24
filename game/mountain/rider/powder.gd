@@ -6,7 +6,6 @@ extends Node3D
 
 const FLAKE := preload("res://mountain/world/flake.png")
 const CLOUD := preload("res://mountain/world/cloud.png")
-const WISP := preload("res://mountain/rider/wisp.gdshader")
 const SHADE := Color(0.20, 0.32, 0.55)
 
 @export var rider: Rider
@@ -168,7 +167,7 @@ func _add_shade() -> void:
 	quad.size = Vector2.ONE * 2.6
 	quad.orientation = PlaneMesh.FACE_Y
 	var look := ShaderMaterial.new()
-	look.shader = WISP
+	look.shader = Weather.SOFT
 	look.set_shader_parameter("puff", FLAKE)
 	look.set_shader_parameter("tint", Color(SHADE, 0.5))
 	quad.material = look
@@ -179,7 +178,7 @@ func _add_shade() -> void:
 
 func _add_tips() -> void:
 	var look := ShaderMaterial.new()
-	look.shader = WISP
+	look.shader = Weather.SOFT
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 0.42))
 	fade.set_color(1, Color(1, 1, 1, 0.0))
@@ -218,7 +217,8 @@ func _make(
 		move.turbulence_influence_min = 0.02
 		move.turbulence_influence_max = 0.08
 	var look := ShaderMaterial.new()
-	look.shader = preload("res://mountain/rider/powder.gdshader")
+	look.shader = Weather.SOFT
+	look.set_shader_parameter("kind", 2)
 	look.set_shader_parameter("puff", picture)
 	look.set_shader_parameter("surface_tex", load("res://mountain/world/surface.png"))
 	look.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())

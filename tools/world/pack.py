@@ -4,6 +4,7 @@ and not a long walk through every tree.
 import gzip
 
 import numpy as np
+from scipy.ndimage import minimum_filter
 
 HALF = 1024
 CELL = 16  # trees are looked up in squares of this size, in metres
@@ -57,6 +58,9 @@ def trees(out, rows):
 
 def ground(out, h, stand):
     """h: the ground. stand: the same with the tops of rocks. Only where they differ is written down."""
+    # Under rocks the drawn ground lies deeper, or it would show through where both nearly touch.
+    under = minimum_filter(stand - h, 3)
+    h = h - np.where(under > 0.2, 2.5, 0)
     save(out / "height.bin", h.astype("<f4"))
     more = np.round((stand - h) * 16) / 16
     where = np.flatnonzero(more > 0)

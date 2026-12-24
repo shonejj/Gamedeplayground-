@@ -7,9 +7,15 @@ extends Node3D
 
 const AWAY := 6.0
 const COLUMNS := 14
+const AT_ONCE := 6  # so many new things in each picture, so the loading bar keeps moving
+const LAYER := 1 << 18  # the camera sees nothing else meanwhile
+
+var _camera: Camera3D
+var _sees := 0
+var _shown := 0
 
 
-## Call it with the finished game, draw a few pictures, then free it.
+## Call it with the finished game, show_more() before each picture until all is out, then finish().
 static func of(game: Node, camera: Camera3D) -> WarmUp:
 	var all := WarmUp.new()
 	var seen := {}
@@ -23,10 +29,28 @@ static func of(game: Node, camera: Camera3D) -> WarmUp:
 	for sample: Node3D in all.get_children():
 		sample.position = Vector3(i % COLUMNS - COLUMNS / 2.0, i / COLUMNS - 2.0, 0.0) * 0.4
 		sample.scale = Vector3.ONE * 0.05
+		sample.visible = false
 		i += 1
+	all._camera = camera
+	all._sees = camera.cull_mask
+	camera.cull_mask = LAYER
 	camera.add_child(all)
 	all.position = Vector3(0.0, 0.0, -AWAY)
 	return all
+
+
+## Brings out the next few things to draw. Returns which part of the work is behind it, up to 1.
+func show_more() -> float:
+	for i in AT_ONCE:
+		if _shown < get_child_count():
+			(get_child(_shown) as Node3D).visible = true
+			_shown += 1
+	return float(_shown) / maxi(get_child_count(), 1)
+
+
+func finish() -> void:
+	_camera.cull_mask = _sees
+	queue_free()
 
 
 ## Things with the same answer look alike to the driver.
@@ -92,5 +116,6 @@ static func _sample(node: GeometryInstance3D) -> GeometryInstance3D:
 			(made as MeshInstance3D).set_surface_override_material(i, look)
 	made.material_override = node.material_override
 	made.cast_shadow = node.cast_shadow
+	made.layers = LAYER
 	made.custom_aabb = AABB(Vector3.ONE * -20.0, Vector3.ONE * 40.0)  # never thought to be out of view
 	return made

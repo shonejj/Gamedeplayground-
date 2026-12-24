@@ -10,6 +10,14 @@ global uniform float two_passes; // 1 when the sun is added in a second pass
 
 const vec3 SNOW = vec3(0.850, 0.872, 0.908);
 
+// Shadows of clouds drifting over the mountain: how much of the sun gets through at a place.
+float through_clouds(vec2 at) {
+	vec2 p = at * 0.0062 - TIME * vec2(0.026, 0.010);
+	float a = sin(p.x * 1.7 + 1.9 * sin(p.y * 1.1 + 0.4)) + sin(p.y * 2.3 + 1.6 * sin(p.x * 1.3));
+	a += 0.55 * sin(p.x * 3.9 + p.y * 3.1 + 2.0 * sin(p.y * 1.9));
+	return 1.0 - 0.62 * smoothstep(0.15, 1.35, a);
+}
+
 // The film curve of the other renderers, which the web version does not have: it lifts dark things and
 // keeps detail in bright snow. (Hable, as in Godot, for exposure 0.98 and white 2.)
 vec3 film(vec3 c) {

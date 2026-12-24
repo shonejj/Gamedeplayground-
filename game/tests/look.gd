@@ -36,8 +36,9 @@ func _ready() -> void:
 	_game.menu.visible = false
 	_game.get_node("MapLayer").visible = false
 	get_viewport().disable_3d = true
-	for i in 4:
+	while not _game.is_ready:
 		await get_tree().process_frame
+	_game._veil.visible = false
 	var names := args.slice(1)
 	if names.is_empty():
 		names = PackedStringArray(VIEWS.keys())

@@ -49,6 +49,7 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	bool is_outside = max(abs(base.x), abs(base.z)) > 1020.0;
 	sun = is_outside ? textureLod(far_tex, base.xz / 12288.0 + 0.5, 0.0).b : textureLod(surface_tex, base.xz / 2048.0 + 0.5, 1.0).b;
+	sun *= through_clouds(base.xz);
 	tone = 0.86 + 0.28 * COLOR.b;
 }
 

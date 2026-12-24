@@ -173,6 +173,9 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	// --- Loading ------------------------------------------------------------------------------------
 
 	const engine = new Engine(Object.assign(config, { canvas, canvasResizePolicy: 0 }));
+	// The first part of the bar is the download, the rest is the game getting ready.
+	const fill = (part) => { el("done").style.transform = `scaleX(${Math.max(part, 0.02)})`; };
+	window.gameProgress = (part) => fill(0.7 + part * 0.3);
 	window.gameReady = function () {
 		isReady = true;
 		arrange();
@@ -188,7 +191,7 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	engine.startGame({
 		onProgress(now, all) {
 			const part = all > 0 ? now / all : 0;
-			el("done").style.transform = `scaleX(${Math.max(part, 0.02)})`;
+			fill(part * 0.6);
 			if (part >= 1) {
 				el("bar").classList.add("busy");
 				note.textContent = "Waxing the skis";

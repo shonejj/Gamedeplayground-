@@ -26,7 +26,7 @@ void vertex() {
 	right_ws = turn[0];
 	up_ws = turn * EYE_UP;
 	back_ws = turn * EYE_BACK;
-	sun = textureLod(surface_tex, (world.xz + 1024.0) / 2048.0, 1.0).b;
+	sun = textureLod(surface_tex, (world.xz + 1024.0) / 2048.0, 1.0).b * through_clouds(world.xz);
 }
 
 void fragment() {

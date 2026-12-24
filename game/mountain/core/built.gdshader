@@ -29,7 +29,10 @@ void vertex() {
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	sun = on_ground ? textureLod(surface_tex, (world.xz + 1024.0) / 2048.0, 1.0).b : 1.0;
+	sun = through_clouds(world.xz);
+	if (on_ground) {
+		sun *= textureLod(surface_tex, (world.xz + 1024.0) / 2048.0, 1.0).b;
+	}
 }
 
 void fragment() {

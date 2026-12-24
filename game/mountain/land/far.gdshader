@@ -14,9 +14,11 @@ uniform float hole = 1016.0;
 
 varying vec3 world;
 varying float sun;
+varying float open_sky; // sun getting through the clouds
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	open_sky = through_clouds(world.xz);
 	ivec2 spot = ivec2(round((world.xz + half_size) / cell));
 	world.y = texelFetch(height_tex, clamp(spot, ivec2(0), textureSize(height_tex, 0) - 1), 0).r;
 	world.y -= 30.0 * (1.0 - smoothstep(hole - 30.0, hole + 6.0, max(abs(world.x), abs(world.z))));
@@ -49,7 +51,7 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	sun = far.b;
+	sun = open_sky * far.b;
 }
 
 void light() {

@@ -43,8 +43,9 @@ rider = NodePath("../Rider")
 script = ExtResource("22")
 land = NodePath("../Land")
 
-[node name="Weather" type="Node3D" parent="."]
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("land")]
 script = ExtResource("4")
+land = NodePath("../Land")
 
 [node name="Rider" type="Node3D" parent="." node_paths=PackedStringArray("land")]
 script = ExtResource("5")

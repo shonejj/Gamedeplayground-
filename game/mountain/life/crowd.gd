@@ -248,6 +248,10 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 			deck.centre + Vector3(deck.half.x + 13.0, 0.0, 0.0).rotated(Vector3.UP, deck.yaw)
 		)
 		_gather(door, 9.0, 22, random)
+	# Somebody on most benches, and at the tables.
+	for seat in land.seats:
+		if random.randf() < 0.8:
+			_idlers.add(seat, "bench", random.randf())
 	# Small groups in the village and by the flags.
 	var groups: Array[Vector3] = [Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-436, 0, 446)]
 	_gather(Vector3(-60, 0, 786), 24.0, 22, random)
