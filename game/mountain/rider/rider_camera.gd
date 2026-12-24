@@ -7,7 +7,7 @@ const PITCH := 27.0
 const NEAR_BY := 24.0  # distance on foot
 const SKIING := 29.0
 const GLIDING := 40.0
-## The view behind the title, across the top station and down the valley: x, metres above the ground, z.
+## The view behind the title, down the valley: x, metres above the ground, z.
 const TITLE_FROM := Vector3(-95.0, 45.0, -430.0)
 const TITLE_AT := Vector3(28.0, 2.0, -280.0)
 
@@ -43,6 +43,7 @@ func fly_in() -> void:
 
 
 func snap() -> void:
+	from_title = false
 	yaw = rider.heading
 	rider.view_yaw = yaw
 	_focus = rider.position
@@ -73,8 +74,9 @@ func _process(delta: float) -> void:
 	_drifting += delta
 	if _hands_off <= 0.0:
 		_follow_direction(delta)
-	rider.view_yaw = yaw
 	_place(1.0 - exp(-3.2 * delta))
+	# Right on the stick is right on screen, also while the view still flies in.
+	rider.view_yaw = atan2(basis.z.x, basis.z.z) if closeness < 1.0 else yaw
 
 
 func _follow_direction(delta: float) -> void:
