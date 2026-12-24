@@ -17,8 +17,10 @@ log="$("$GODOT" --headless --path game --import 2>&1)"
 if grep -E 'ERROR|WARNING' <<< "$log"; then exit 1; fi
 
 # A test that does not load would leave an empty scene running for ever.
-log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 res://tests/mountain_test.tscn -- none 2>&1 || true)"
-if grep -A3 'Parse Error' <<< "$log"; then exit 1; fi
+for scene in mountain_test feel_test; do
+  log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 "res://tests/$scene.tscn" -- none 2>&1 || true)"
+  if grep -A3 'Parse Error' <<< "$log"; then exit 1; fi
+done
 
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
@@ -34,6 +36,7 @@ play() { # scene, then the tests to run in it
 
 if [ $# -gt 0 ]; then
   play mountain_test "$@"
+  play feel_test "$@"
   exit
 fi
 # The tests do not depend on each other, so they run side by side.
@@ -43,6 +46,8 @@ play mountain_test climb bridge physics sound walk skis run_flag & jobs+=($!)
 play mountain_test run_long run_moonlight trick body & jobs+=($!)
 play mountain_test wing lift & jobs+=($!)
 play play_test & jobs+=($!)
+play feel_test board_the_g & jobs+=($!)
+play feel_test board_the_c touch & jobs+=($!)
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 exit $failed

@@ -138,7 +138,10 @@ rider = NodePath("../../../Rider")
 [node name="Touch" type="CanvasLayer" parent="."]
 layer = 2
 
-[node name="Controls" parent="Touch" instance=ExtResource("19")]
+[node name="Controls" parent="Touch" node_paths=PackedStringArray("rider", "camera", "hud") instance=ExtResource("19")]
+rider = NodePath("../../Rider")
+camera = NodePath("../../Camera")
+hud = NodePath("../../Hud")
 
 [node name="MapLayer" type="CanvasLayer" parent="."]
 process_mode = 3

@@ -23,6 +23,8 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		level = 1
+	if Page.wanted_level() >= 0:
+		level = Page.wanted_level()
 	apply()
 	get_window().size_changed.connect(apply)
 

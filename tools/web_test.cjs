@@ -1,5 +1,6 @@
-// Opens a web build in a real browser as a computer and as a phone, and checks that it starts, that
-// the title screen can be left, and that the keyboard and the on-screen joystick both move the player.
+// Opens a web build in a real browser as a computer, as a phone and as a phone held upright (which gets
+// the picture lying on its side), and checks that it starts, that the title screen can be left, and
+// that the keyboard and the thumb both move the player.
 //   node tools/web_test.cjs build/web [folder for screenshots]
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), http = require("http"), path = require("path");
@@ -44,6 +45,7 @@ async function run(browser, url, name, options, start, move) {
   const opened = Date.now();
   await page.goto(url);
   for (let i = 0; i < 120 && !log.some((l) => l.includes("GAME_READY")); i++) await page.waitForTimeout(250);
+  await page.waitForSelector("#cover.gone", { state: "attached" });
   const ready = (Date.now() - opened) / 1000;
   const shot = (n) => page.screenshot(shots ? { path: `${shots}/web_${name}_${n}.png` } : {});
   await frames(page, 4);
@@ -68,19 +70,24 @@ async function run(browser, url, name, options, start, move) {
   return ok;
 }
 
-const tapStart = (page) => {
+// A place on the picture, as parts of its width and height, on the page.
+const spot = (page, x, y) => {
   const { width, height } = page.viewportSize();
-  return page.touchscreen.tap(width / 2, height * (625 / 720));
+  return height > width ? { x: width * (1 - y), y: height * x } : { x: width * x, y: height * y };
+};
+
+const tapStart = async (page) => {
+  const at = spot(page, 0.5, 625 / 720);
+  await page.touchscreen.tap(at.x, at.y);
 };
 
 async function dragStick(context, page) {
-  const { width, height } = page.viewportSize();
   const touch = await context.newCDPSession(page);
   const send = (type, dx) => touch.send("Input.dispatchTouchEvent", {
-    type, touchPoints: type === "touchEnd" ? [] : [{ x: (170 / 720) * height + dx, y: height * (575 / 720), id: 1 }],
+    type, touchPoints: type === "touchEnd" ? [] : [{ ...spot(page, 0.2 + dx, 0.6), id: 1 }],
   });
   await send("touchStart", 0);
-  for (let dx = 8; dx <= 48; dx += 8) { await send("touchMove", dx); await frames(page, 1); }
+  for (let dx = 0.01; dx <= 0.08; dx += 0.014) { await send("touchMove", dx); await frames(page, 1); }
   await frames(page, 11);
   await send("touchEnd");
 }
@@ -90,14 +97,16 @@ server.listen(0, async () => {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Drawn without a graphics card, so at one pixel per point instead of the phone's three.
   const { defaultBrowserType, ...phone } = { ...devices["iPhone 13 landscape"], deviceScaleFactor: 1 };
-  const results = [
-    await run(browser, url, "desktop", { viewport: { width: 1280, height: 720 } }, (page) => page.keyboard.press("Enter"), async (_c, page) => {
+  const { defaultBrowserType: _, ...upright } = { ...devices["iPhone 13"], deviceScaleFactor: 1 };
+  const results = await Promise.all([
+    run(browser, url + "?look=3", "desktop", { viewport: { width: 960, height: 540 } }, (page) => page.keyboard.press("Enter"), async (_c, page) => {
       await page.keyboard.down("d");
       await frames(page, 11);
       await page.keyboard.up("d");
     }),
-    await run(browser, url, "phone", phone, tapStart, dragStick),
-  ];
+    run(browser, url + "?look=3", "phone", phone, tapStart, dragStick),
+  ]);
+  results.push(await run(browser, url + "?look=3", "upright", upright, tapStart, dragStick));
   await browser.close();
   server.close();
   process.exit(results.every(Boolean) ? 0 : 1);

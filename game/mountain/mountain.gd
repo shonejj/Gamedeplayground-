@@ -15,7 +15,7 @@ var lifts: Array[Lift] = []
 @onready var hud: Hud = $Hud
 @onready var menu: Menu = $Menu
 @onready var map: MapView = $MapLayer/Map
-@onready var touch: Control = $Touch/Controls
+@onready var touch: TouchControls = $Touch/Controls
 @onready var _marker: Control = $Hud/Root/Marker
 @onready var _quality: Quality = $Quality
 @onready var _music: AudioStreamPlayer = $Music
@@ -44,11 +44,16 @@ func _ready() -> void:
 	touch.visible = false
 	menu.show_title()
 	_music.play()
-	await get_tree().process_frame
+	# Drawing for the first time takes long. Do it behind the loading picture.
+	var has_screen := DisplayServer.get_name() != "headless"
+	for i in 3:
+		await (RenderingServer.frame_post_draw if has_screen else get_tree().process_frame)
+	Page.show_game()
 	print("GAME_READY")
 
 
 func _enter_tree() -> void:
+	Page.attach(get_tree())
 	Journey.load_save()
 
 
@@ -73,6 +78,8 @@ func apply_settings() -> void:
 
 func _input(event: InputEvent) -> void:
 	Keys.notice(event)
+	if event is InputEventScreenTouch:
+		_show_touch()  # at once: this very finger wants to do something
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -88,8 +95,12 @@ func _process(_delta: float) -> void:
 	var seen := rider.visible_position + Vector3.UP * (1.4 if camera.closeness > 0.6 else -9999.0)
 	Kit.set_focus(seen)
 	forest.set_focus(seen)
-	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
+	_show_touch()
 	_marker.visible = rider.is_physics_processing()
+
+
+func _show_touch() -> void:
+	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
 
 
 func _physics_process(_delta: float) -> void:

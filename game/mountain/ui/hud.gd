@@ -46,6 +46,23 @@ func offer_ride(can_go_up: bool, can_go_down: bool) -> void:
 	_buttons.visible = can_go_up or can_go_down
 	_up.text = Keys.label("interact", "Ride up")
 	_down.text = Keys.label("trick" if can_go_up else "interact", "Ride down")
+	# Fingers are read in touch.gd, where every one of them counts.
+	var by_touch := Keys.device == Keys.Device.TOUCH
+	for button: Button in [_up, _down]:
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
+		button.custom_minimum_size = Vector2(210, 74) if by_touch else Vector2.ZERO
+
+
+## The button under a finger, if any.
+func button_at(where: Vector2) -> Button:
+	for button: Button in [_up, _down]:
+		if button.is_visible_in_tree() and button.get_global_rect().grow(12.0).has_point(where):
+			return button
+	return null
+
+
+func press(button: Button) -> void:
+	ride_wanted.emit(button == _up)
 
 
 func show_place(title: String, note: String) -> void:
