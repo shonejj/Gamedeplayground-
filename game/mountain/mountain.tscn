@@ -106,10 +106,11 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Quality" type="Node" parent="." node_paths=PackedStringArray("blur", "weather")]
+[node name="Quality" type="Node" parent="." node_paths=PackedStringArray("blur", "weather", "scenery")]
 script = ExtResource("21")
 blur = NodePath("../SoftEdges/Blur")
 weather = NodePath("../Weather")
+scenery = NodePath("../Scenery")
 
 [node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("rider", "flags")]
 layer = 1

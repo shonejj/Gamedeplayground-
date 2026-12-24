@@ -11,6 +11,7 @@ const LAST := 3
 
 @export var blur: ColorRect
 @export var weather: Weather
+@export var scenery: Scenery
 
 var level := 0
 
@@ -59,3 +60,4 @@ func apply() -> void:
 	blur.visible = Journey.settings.blur and level < 2
 	weather.set_rich(level < 2)
 	weather.set_shadows(level < 3)
+	scenery.set_rich(level < 3)

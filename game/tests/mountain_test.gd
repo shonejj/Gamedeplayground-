@@ -480,6 +480,8 @@ func test_screens_quality_steps() -> void:
 	quality.level = 0
 	quality.apply()
 	_check(sun.shadow_enabled and quality.blur.visible, "the best level has shadows and soft edges")
+	var cliff := quality.scenery._far_cliffs[0]
+	var reach := cliff.visibility_range_end
 	var air: Environment = _game.get_node("Weather").environment
 	var renderer := RenderingServer.get_current_rendering_method()
 	var is_rich := air.volumetric_fog_enabled and air.ssao_enabled
@@ -488,6 +490,7 @@ func test_screens_quality_steps() -> void:
 	quality.apply()
 	_check(not sun.shadow_enabled and not quality.blur.visible, "the last level has neither")
 	_check(not air.volumetric_fog_enabled and not air.ssao_enabled, "nor light in the air")
+	_check(cliff.visibility_range_end < reach, "nor broken stone far away")
 	Journey.settings.blur = false
 	quality.level = 0
 	quality.apply()

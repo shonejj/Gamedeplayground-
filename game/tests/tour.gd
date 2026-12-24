@@ -96,15 +96,17 @@ func _snap(shot: String) -> void:
 	var sun: DirectionalLight3D = _game.find_children("*", "DirectionalLight3D", true, false)[0]
 	for snow: Node in _game.find_children("*", "GPUParticles3D", true, false):
 		snow.layers = 3
+	var shadows := sun.shadow_enabled
+	var sharpness := view.scaling_3d_scale
 	sun.shadow_enabled = false
 	_game.camera.cull_mask = 2
 	view.scaling_3d_scale = 0.25
 	for i in PARTICLE_FRAMES:
 		await RenderingServer.frame_post_draw
 	get_tree().paused = true
-	sun.shadow_enabled = true
+	sun.shadow_enabled = shadows
 	_game.camera.cull_mask = 0xFFFFF
-	view.scaling_3d_scale = 1.0
+	view.scaling_3d_scale = sharpness
 	if _near > 0.0:
 		var middle := _rider.visible_position + Vector3.UP * 1.1
 		var from := Basis(Vector3.UP, _rider.heading + 2.5) * Vector3(0.0, 0.32, -1.0)

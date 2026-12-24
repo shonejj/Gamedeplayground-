@@ -3,12 +3,20 @@ extends Node3D
 ## Plants the forests and puts up everything that stands still.
 
 const TILE := 128.0
-const CLIFF_NEAR := 230.0
+## How far away cliffs are drawn in detail, and cliffs and loose rocks at all. The second number is
+## for slow devices: there, only the painted ground shows the stone beyond.
+const CLIFF_NEAR: Array[float] = [230.0, 90.0]
+const ROCK_FAR: Array[float] = [700.0, 350.0]
+const CLIFF_FAR: Array[float] = [1500.0, 500.0]
 const RED := Color("d9573f")
 const BLUE := Color("3b6fd1")
 
 @export var land: Land
 @export var rider: Rider
+
+var _rocks: Array[MultiMeshInstance3D] = []
+var _near_cliffs: Array[MultiMeshInstance3D] = []
+var _far_cliffs: Array[MultiMeshInstance3D] = []
 
 
 func _ready() -> void:
@@ -19,6 +27,19 @@ func _ready() -> void:
 	_add_bridges()
 	_add_runs()
 	_add_details()
+	set_rich(true)
+
+
+## Broken stone is the most work of all to draw. Slow devices get less of it.
+func set_rich(on: bool) -> void:
+	var i := 0 if on else 1
+	for rock in _rocks:
+		rock.visibility_range_end = ROCK_FAR[i]
+	for cliff in _near_cliffs:
+		cliff.visibility_range_end = CLIFF_NEAR[i]
+	for cliff in _far_cliffs:
+		cliff.visibility_range_begin = CLIFF_NEAR[i]
+		cliff.visibility_range_end = CLIFF_FAR[i]
 
 
 func _drop_rocks() -> void:
@@ -33,7 +54,7 @@ func _drop_rocks() -> void:
 		tiles[key].append(_spot(at, rows[i + 4], size))
 		land.add_solid(at, 0.75 * size, at.y + 0.7 * size)
 	for key: Vector3i in tiles:
-		Kit.many(self, "rock_%d" % key.z, tiles[key], "boulder").visibility_range_end = 700.0
+		_rocks.append(Kit.many(self, "rock_%d" % key.z, tiles[key], "boulder"))
 
 
 ## Walls of broken stone on every slope too steep for snow.
@@ -48,10 +69,8 @@ func _set_cliffs() -> void:
 			tiles[key] = [] as Array[Transform3D]
 		tiles[key].append(Transform3D(turn.scaled(Vector3.ONE * rows[i + 3]), at))
 	for key: Vector3i in tiles:
-		Kit.many(self, "cliff_%d" % key.z, tiles[key], "boulder").visibility_range_end = CLIFF_NEAR
-		var far := Kit.many(self, "cliff_far_%d" % key.z, tiles[key], "boulder")
-		far.visibility_range_begin = CLIFF_NEAR
-		far.visibility_range_end = 1500.0
+		_near_cliffs.append(Kit.many(self, "cliff_%d" % key.z, tiles[key], "boulder"))
+		_far_cliffs.append(Kit.many(self, "cliff_far_%d" % key.z, tiles[key], "boulder"))
 
 
 func _spot(at: Vector3, turn := 0.0, size := 1.0) -> Transform3D:

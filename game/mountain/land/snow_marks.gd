@@ -46,8 +46,15 @@ func _ready() -> void:
 	rider.fell.connect(func(_push: Vector3) -> void: _dent(rider.position, 1.1, 0.8))
 
 
-func _physics_process(delta: float) -> void:
+## Once per picture, and not in every movement step: slow devices take many steps per picture.
+func _process(_delta: float) -> void:
 	_forget_painted(Engine.get_frames_drawn())
+	if not _quads.is_empty() or not _wipe.is_empty():
+		_brush.queue_redraw()
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _physics_process(delta: float) -> void:
 	_follow(Vector2(rider.position.x, rider.position.z))
 	_stepping_in = 0.3 if rider.state == Rider.State.WALK else maxf(0.0, _stepping_in - delta)
 	_mark_skis()
@@ -57,9 +64,6 @@ func _physics_process(delta: float) -> void:
 		line(2, rider.position - side, rider.position + side, 0.65, 0.8)
 	else:
 		lift(2)
-	if not _quads.is_empty() or not _wipe.is_empty():
-		_brush.queue_redraw()
-		render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 ## One more piece of the line in this lane, from its left to its right edge.
@@ -148,8 +152,8 @@ func _add(corners: PackedVector2Array, depth: float, pushed: float, is_print: fl
 		_inks.append(Color(depth, pushed, is_print))
 
 
-## On a slow device the brush is asked several times before the picture is drawn once, and only its
-## last answer counts. So everything stays on the list until it has really been drawn.
+## No picture is drawn while the window is hidden, for example. So everything stays on the list
+## until it has really been drawn.
 func _forget_painted(drawn: int) -> void:
 	if _painted.z < 0 or drawn <= _painted.z:
 		return
