@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - .github/workflows/build.yml
+      - .github/workflows/build-ios.yml
       - .github/actions/**
       - tools/export.sh
       - tools/package.sh
@@ -16,6 +17,10 @@ on:
       ref:
         type: string
         default: ""
+      skip_ios:
+        description: Leave out the iPhone app, which has to wait for a free Mac
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -68,25 +73,7 @@ jobs:
         with: { name: builds, path: dist, retention-days: 14 }
 
   ios-app:
-    name: iOS app (unsigned)
+    name: iPhone app
+    if: ${{ !inputs.skip_ios }}
     needs: export
-    runs-on: macos-26
-    # Apple only allows compiling on a Mac. The release still goes out if this step fails.
-    continue-on-error: true
-    steps:
-      - uses: actions/download-artifact@v8
-        with: { name: builds, path: dist }
-      - name: Compile
-        shell: bash # turns on pipefail, so a failed build is not hidden by "tail"
-        run: |
-          xcodebuild -version
-          unzip -q dist/gamedeplayground-ios-xcode.zip -d ios
-          xcodebuild -project ios/gamedeplayground.xcodeproj -scheme gamedeplayground -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            build | grep -vE '^ld: warning' | tail -40
-          test -x out/Build/Products/Release-iphoneos/gamedeplayground.app/gamedeplayground
-          mkdir Payload
-          cp -R out/Build/Products/Release-iphoneos/*.app Payload/
-          zip -qry gamedeplayground-ios-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v7
-        with: { name: ios-app, path: gamedeplayground-ios-unsigned.ipa, retention-days: 14 }
+    uses: ./.github/workflows/build-ios.yml

@@ -2,6 +2,7 @@
 #   1. Actions > Release > Run workflow, and type the version (for example 0.2.0).
 #      This updates the version and changelog, tags it, builds everything and publishes.
 #   2. Run tools/release.sh 0.2.0 on your computer and push the tag.
+# If publishing failed after the tag was made, start the first way again with the same version.
 name: Release
 on:
   workflow_dispatch:
@@ -31,6 +32,10 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "v$VERSION is tagged already, so only build and publish it."
+            exit 0
+          fi
           pipx install "$(grep git-cliff tools/requirements.txt)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -46,12 +51,11 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       ref: ${{ needs.prepare.outputs.tag }}
+      skip_ios: true
     secrets: inherit
 
   publish:
     needs: [prepare, build]
-    # GitHub sometimes has no free Mac and cancels the iPhone step. Everything else still goes out.
-    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -64,8 +68,6 @@ jobs:
         with: { ref: "${{ needs.prepare.outputs.tag }}", fetch-depth: 0 }
       - uses: actions/download-artifact@v8
         with: { path: dist, merge-multiple: true }
-      - name: Stop if any other build is missing
-        run: cd dist && ls -l gamedeplayground-{windows.zip,linux.tar.gz,macos.zip,web.zip,android.apk,ios-xcode.zip}
       - name: Keep a copy of the docs as they were for this release
         run: |
           pipx install "$(grep zensical tools/requirements.txt)"
@@ -82,3 +84,25 @@ jobs:
           gh release create "$TAG" dist/* --title "$TAG" --notes-file notes.md --verify-tag $prerelease
       - name: Update the website
         run: gh workflow run pages.yml --ref "${{ github.event.repository.default_branch }}"
+
+  # The iPhone app follows when GitHub has a Mac free. If it has none, the release stays as it is.
+  ios:
+    needs: publish
+    uses: ./.github/workflows/build-ios.yml
+
+  add-ios:
+    needs: [prepare, ios]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: ios-app }
+      - run: |
+          gh release download "$TAG" --pattern SHA256SUMS.txt
+          sha256sum gamedeplayground-ios-unsigned.ipa >> SHA256SUMS.txt
+          gh release upload "$TAG" gamedeplayground-ios-unsigned.ipa SHA256SUMS.txt --clobber

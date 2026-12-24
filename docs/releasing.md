@@ -28,6 +28,8 @@ In **Settings > Secrets and variables > Actions**, add:
 
 This updates the version and the changelog, adds the tag, builds all six platforms, publishes the release with checksums and docs, and updates the website.
 
+The unsigned iPhone app is added later, when GitHub has a Mac free. If something fails after the tag was made, run it again with the same version.
+
 Prefer the command line?
 
 ```bash
