@@ -7,7 +7,9 @@ const SPEED := 6.5
 const RIDE_SPEED := 15.0
 const HURRY_SPEED := 30.0
 const SPACING := {"cabin": 78.0, "chair": 34.0}
-const FLOOR := {"cabin": 5.5, "chair": 5.35}  # from the cable to the passenger's feet
+const TOWERS: Array[float] = [9.0, 14.0, 20.0, 28.0]  # as in tools/world/make_kit.py
+const POSTS: Array[float] = [9.0, 14.0, 20.0]
+const FLOOR := {"cabin": 5.37, "chair": 5.35}  # from the cable to the passenger's feet
 
 @export var land: Land
 
@@ -22,9 +24,12 @@ var _side := Vector3.ZERO
 var _travel := 0.0
 var _shown := 0.0  # as _travel, for drawing
 var _speed := SPEED
+var _speed_before := SPEED
 var _count := 0
 var _cars: MultiMesh
-var _guests: MultiMesh
+var _guests: Throng
+var _towers: Array[float] = []  # how far along the line each one stands
+var _swings: Array[Spring] = []  # x: nose up, z: to the side
 var _car := -1
 var _goal := 0
 var _stops: Array[float] = []
@@ -50,11 +55,19 @@ func _ready() -> void:
 	var spots: Array[Transform3D] = []
 	spots.resize(_count)
 	_cars = Kit.many(self, plan.kind, spots, "sky").multimesh
+	var random := RandomNumberGenerator.new()
+	random.seed = hash(plan.name)
+	for i in _count:
+		var swing := Spring.new(1.75, 0.035)
+		swing.at = Vector3(random.randf_range(-0.02, 0.02), 0.0, random.randf_range(-0.03, 0.03))
+		_swings.append(swing)
 	if plan.kind == "chair":
-		var tints: Array[Color] = [
-			Color("d9573f"), Color("3b6fd1"), Color("f0b429"), Color("2fa39b"), Color("8a5bb5")
-		]
-		_guests = Kit.many(self, "person_sit", spots, "sky", tints).multimesh
+		var tints: Array[Color] = []
+		for i in _count * 2:
+			tints.append(Crowd.JACKETS[random.randi() % Crowd.JACKETS.size()])
+		_guests = Throng.new()
+		add_child(_guests)
+		_guests.setup(tints, random)
 
 
 func _physics_process(delta: float) -> void:
@@ -77,18 +90,37 @@ func _physics_process(delta: float) -> void:
 		rider.hop_off()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Between movement steps, show the cars where they are about to be.
 	var ahead := Engine.get_physics_interpolation_fraction() - 1.0
 	_shown = _travel + _speed * ahead / Engine.physics_ticks_per_second
+	var time := Time.get_ticks_msec() * 0.001
+	var pulled := (_speed - _speed_before) / maxf(delta, 0.001)
+	_speed_before = _speed
+	if _guests:
+		_guests.begin()
 	for i in _count:
+		_sway(i, delta, time, pulled)
 		var at := car_transform(i)
 		_cars.set_instance_transform(i, at)
 		if _guests:
-			# Every third chair down is empty; the player's chair always has room.
-			var shown := 1.0 if i % 3 != 0 and i != _car else 0.0001
-			var seat := at.translated_local(Vector3(-0.8 if i % 2 else 0.9, -4.42, -0.1))
-			_guests.set_instance_transform(i, seat.scaled_local(Vector3.ONE * shown))
+			# Every third chair is empty; the player's chair always has room.
+			for k in 2 if i % 3 != 0 and i != _car else 0:
+				var seat_at := at.translated_local(Vector3([-1.29, 0.43][k], -5.12, -0.02))
+				_guests.put(i * 2 + k, seat_at, "sit", time * 0.13 + i * 0.37 + k * 0.5)
+
+
+## Cars are weights on a rod: they lag behind when the cable speeds up, knock on the wheels of every
+## tower and lean in the wind.
+func _sway(i: int, delta: float, time: float, pulled: float) -> void:
+	var place := _place_of(i)
+	var push := Vector3(clampf(pulled, -9.0, 9.0) * -0.045, 0.0, 0.0)
+	push.z += (sin(time * 0.35 + i * 0.5) + sin(time * 0.93 + i * 1.3) * 0.6) * 0.035
+	for tower in _towers:
+		var away := (place.x - tower) * place.y
+		if away > 0.0 and away < _speed * 0.25:
+			push += Vector3(0.22, 0.0, 0.10 if i % 2 else -0.10) * _speed / RIDE_SPEED
+	_swings[i].step(minf(delta, 0.05), push)
 
 
 ## Which stop the player is standing at, or -1.
@@ -120,6 +152,8 @@ func ask(who: Rider, up_the_hill: bool) -> void:
 
 
 func release() -> void:
+	if _car >= 0:
+		_swings[_car].speed += Vector3(-0.06, 0.0, 0.18)
 	_car = -1
 	hurry = false
 
@@ -134,8 +168,9 @@ func car_transform(i: int) -> Transform3D:
 	var going_up := place.y > 0.0
 	var at := _point(place.x) + _side * (LANE if going_up else -LANE)
 	var way := _along if going_up else -_along
-	var swing := sin(Time.get_ticks_msec() * 0.0011 + i * 1.7) * 0.025
-	var turn := Basis.looking_at(way, Vector3.UP) * Basis(Vector3.BACK, swing)
+	var swing := _swings[i].at
+	var turn := Basis.looking_at(way, Vector3.UP)
+	turn = turn * Basis(Vector3.RIGHT, swing.x) * Basis(Vector3.BACK, swing.z)
 	return Transform3D(turn, at)
 
 
@@ -155,6 +190,7 @@ func _try_boarding() -> void:
 		if (place.y > 0.0) == _goes_up and absf(place.x - _stops[stop]) < 7.0:
 			_car = i
 			_goal = _stops.size() - 1 if _goes_up else 0
+			_swings[i].speed += Vector3(0.05, 0.0, 0.14 if _goes_up else -0.14)
 			rider.board(self)
 			return
 
@@ -187,33 +223,45 @@ func _string_cables(supports: Array) -> void:
 		var a := ((rough[k] - first) * Vector3(1, 0, 1)).length()
 		var b := ((rough[k + 1] - first) * Vector3(1, 0, 1)).length()
 		_line.append(rough[k].lerp(rough[k + 1], clampf((s - a) / maxf(b - a, 0.01), 0.0, 1.0)))
-	for lane: float in [-LANE, LANE]:
+	# Cable cars hang between two ropes, chairs on one.
+	var ropes: Array[float] = [-LANE, LANE]
+	if plan.kind == "cabin":
+		ropes = [-LANE - 0.34, -LANE + 0.34, LANE - 0.34, LANE + 0.34]
+	for lane in ropes:
 		var rope := PackedVector3Array()
 		for at in _line:
-			rope.append(at + _side * lane + Vector3.UP * 0.1)
-		add_child(Cable.make(rope, 0.09, Color("2c3444")))
+			rope.append(at + _side * lane + Vector3.UP * 0.03)
+		add_child(Cable.make(rope, 0.045, Color("23282f")))
 
 
+## Lattice towers for the cable car, round posts for the chairs: the nearest of a few models,
+## stretched a little to fit.
 func _put_up_pylons(supports: Array) -> void:
-	var masts: Array[Transform3D] = []
+	var is_chair: bool = plan.kind == "chair"
+	var sizes := POSTS if is_chair else TOWERS
+	var spots: Array = []
+	for size in sizes:
+		spots.append([] as Array[Transform3D])
 	var heads: Array[Transform3D] = []
-	var feet: Array[Transform3D] = []
 	var turn := Basis.looking_at(_along, Vector3.UP)
 	for support: Dictionary in supports:
 		if support.station != "":
 			continue
 		var top := Land.vec(support.p)
 		var ground: float = support.ground
-		var tall := top.y - 1.6 - ground
-		var pieces := maxi(1, roundi(tall / 6.0))
-		for i in pieces:
-			var low := ground + tall * i / pieces
-			var width := lerpf(1.5, 0.85, float(i) / pieces)
-			var size := Vector3(width, tall / pieces / 6.0, width)
-			masts.append(Transform3D(turn.scaled_local(size), Vector3(top.x, low, top.z)))
+		var tall := top.y - 1.05 - ground
+		var best := 0
+		for i in sizes.size():
+			if absf(log(tall / sizes[i])) < absf(log(tall / sizes[best])):
+				best = i
+		var foot := Vector3(top.x, ground, top.z)
+		spots[best].append(
+			Transform3D(turn.scaled_local(Vector3(1.0, tall / sizes[best], 1.0)), foot)
+		)
 		heads.append(Transform3D(turn, top))
-		feet.append(Transform3D(turn, Vector3(top.x, ground, top.z)))
-		land.add_solid(Vector3(top.x, ground, top.z), 1.9, top.y)
-	Kit.many(self, "mast", masts)
-	Kit.many(self, "mast_head", heads, "sky")
-	Kit.many(self, "mast_foot", feet)
+		_towers.append((top - Land.vec(supports[0].p)).dot(_along))
+		land.add_solid(foot, 0.9 if is_chair else 1.9, top.y)
+	for i in sizes.size():
+		if not spots[i].is_empty():
+			Kit.many(self, ("post_%d" if is_chair else "tower_%d") % i, spots[i])
+	Kit.many(self, "head_chair" if is_chair else "head", heads, "sky")

@@ -44,7 +44,7 @@ func _ready() -> void:
 		_game.land.refresh(_game.camera.position)
 		get_viewport().disable_3d = false
 		var since := Time.get_ticks_msec()
-		for i in 5:
+		for i in 4:
 			await RenderingServer.frame_post_draw
 		var each := (Time.get_ticks_msec() - since) / 5
 		get_viewport().get_texture().get_image().save_png(args[0].path_join(id + ".png"))

@@ -17,28 +17,29 @@ static func mesh(id: String) -> Mesh:
 	return _meshes[id]
 
 
-## kind: "things" on the ground, "trees", "sky" for things in the air, "wing", "boulder".
+## kind: "things" on the ground, "sky" for things in the air, "wing", "boulder".
 static func material(kind: String) -> ShaderMaterial:
-	if kind not in _materials:
-		var made := ShaderMaterial.new()
-		var is_rock := kind == "boulder"
-		made.shader = load("res://mountain/land/%s.gdshader" % ("boulder" if is_rock else "things"))
-		made.set_shader_parameter("surface_tex", load(WORLD + "surface.png"))
-		if is_rock:
-			made.set_shader_parameter("rock_tex", load(WORLD + "rock.png"))
-		else:
-			made.set_shader_parameter("sway", 1.0 if kind == "trees" else 0.0)
-			made.set_shader_parameter("see_through", kind in ["trees", "things"])
-			made.set_shader_parameter("on_ground", kind in ["trees", "things"])
-			made.set_shader_parameter("self_shadow", kind != "wing")
-			made.set_shader_parameter("glow", 0.55 if kind == "things" else 0.0)
-		_materials[kind] = made
-	return _materials[kind]
+	if kind in _materials:
+		return _materials[kind]
+	var made := ShaderMaterial.new()
+	made.set_shader_parameter("surface_tex", load(WORLD + "surface.png"))
+	_materials[kind] = made
+	if kind == "boulder":
+		made.shader = load("res://mountain/land/boulder.gdshader")
+		made.set_shader_parameter("rock_tex", load(WORLD + "rock.png"))
+		return made
+	made.shader = load("res://mountain/core/%s.gdshader" % ("wing" if kind == "wing" else "built"))
+	made.set_shader_parameter("stuff_tex", load(WORLD + "materials.png"))
+	made.set_shader_parameter("shape_tex", load(WORLD + "materials_n.png"))
+	made.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
+	made.set_shader_parameter("see_through", kind == "things")
+	made.set_shader_parameter("on_ground", kind == "things")
+	made.set_shader_parameter("glow", 0.9 if kind == "things" else 0.0)
+	return made
 
 
 static func set_focus(at: Vector3) -> void:
-	for kind: String in ["trees", "things"]:
-		material(kind).set_shader_parameter("focus", at)
+	material("things").set_shader_parameter("focus", at)
 
 
 static func put(parent: Node3D, id: String, kind := "things") -> MeshInstance3D:
