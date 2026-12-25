@@ -332,7 +332,9 @@ h1 {
 	// tools/export.sh puts a new number here for each build. All files that belong together carry it.
 	const BUILD = "BUILD_NUMBER", KEEP = "powderwing-files";
 	const load = window.fetch.bind(window);
-	const kept = window.caches ? caches.open(KEEP).catch(() => null) : Promise.resolve(null);
+	// Browsers that may not keep anything throw as soon as they are asked.
+	const cupboard = (() => { try { return window.caches; } catch (e) { return null; } })();
+	const kept = cupboard ? cupboard.open(KEEP).catch(() => null) : Promise.resolve(null);
 	const wanting = new Set(); // everything this version uses; the rest is thrown away at the end
 
 	// Brings a file, from what the browser has kept or from the net. When the net breaks off or falls asleep,
@@ -447,12 +449,12 @@ h1 {
 			if (window.gameLevel >= 2 || isOver) break;
 			await bringPicture(one, "full").catch(() => {});
 		}
-		if (!window.caches) return;
+		if (!cupboard) return;
 		for (const one of LIST) for (const [file] of [one.full, one.light || one.full]) wanting.add(`pictures/${file}`);
 		const all = new Set([...wanting].map((url) => new URL(url, location.href).href));
 		const store = await kept;
 		for (const old of store ? await store.keys() : []) if (!all.has(old.url)) store.delete(old);
-		for (const name of await caches.keys()) if (/^powderwing-/i.test(name) && name !== KEEP) caches.delete(name);
+		for (const name of await cupboard.keys()) if (/^powderwing-/i.test(name) && name !== KEEP) cupboard.delete(name);
 	}
 
 	// --- The start ------------------------------------------------------------------------------------
