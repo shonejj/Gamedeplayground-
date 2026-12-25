@@ -50,7 +50,8 @@ docs/                   this website
 | Change how skating feels | The constants at the top of `rider/skating.gd` |
 | Change the view | The constants at the top of `rider/rider_camera.gd` |
 | Change light, mist, snowfall or clouds | `land/weather.gd` |
-| Change a building or lift | `tools/world/make_kit.py`, then run it |
+| Change a building | `tools/world/make_kit.py`, then run it |
+| Change a station, car or pylon | `tools/world/kit_lifts.py`, then run `make_kit.py` |
 | Change clothes or bodies | `tools/world/make_people.py`, then run it |
 | Change how a person moves | `rider/body.gd` for the player, `people/people.gd` for everyone else |
 | Change how loud something is | `life/soundscape.gd`, then listen with `tools/listen.sh build/listen` |

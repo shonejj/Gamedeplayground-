@@ -18,16 +18,25 @@ A full rebuild takes about three minutes and gives the same result every time. W
 |---|---|---|
 | Shape | `tools/world/land.py` | Peaks, ridges, gorge, lake and ski runs, as numbers and curves |
 | Contents | `tools/world/make_world.py` | Flags, lifts, bridges, houses, slalom gates, rings, forests, rocks |
+| Building sites | `tools/world/placing.py` | Even ground for stations and houses, and arches beside the runs |
+| Lift lines | `tools/world/ropeway.py` | Pylons, cables, and the room that cars need |
 | Result | `game/mountain/world/` | Heights, ground kinds, tree list, places, map picture |
 
-Run `tools/check.sh` afterwards. The play tests walk, ski, climb and ride through the new mountain and tell you what no longer works.
+Then look for things that stand inside each other, hang in the air or block a way:
+
+```bash
+.venv/bin/python tools/world/check_world.py
+```
+
+It prints a line for each problem, with the place and how deep it is. Run `tools/check.sh` afterwards. The play tests walk, ski, climb and ride through the new mountain and tell you what no longer works.
 
 ## Models
 
 | Script | Makes |
 |---|---|
 | `make_people.py` | One skier with 23 bones and clothes, and a light version for everyone else |
-| `make_kit.py` | Stations, cable cars, chairs, pylons, cabins, bridges, gates, lamps, benches, snowman, wing, skis, skates, goals, ice lanterns |
+| `make_kit.py` | Houses, bridges, gates, lamps, benches, snowman, wing, skis, skates, goals, ice lanterns |
+| `kit_lifts.py` | Stations, cable cars, chairs and pylons. Part of `make_kit.py`, which you run |
 | `make_trees.py` | Firs: branches with modelled needles, whole trees, and pictures of them for far away |
 | `make_cliffs.py` | Broken rock: five cliffs, three great buttresses and four boulders |
 

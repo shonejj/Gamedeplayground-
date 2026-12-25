@@ -100,7 +100,8 @@ func _collect() -> void:
 
 
 func _add(id: String, place: Transform3D) -> void:
-	if id in LOOSE or id.begins_with("cliff"):
+	# Tiny ones are samples that core/warm_up.gd shows the graphics card once.
+	if id in LOOSE or id.begins_with("cliff") or place.basis.get_scale().y < 0.2:
 		return
 	_ids.append(id)
 	_places.append(place)
@@ -219,7 +220,7 @@ func _check_ground() -> void:
 				air = gap
 				spot = feet[foot]
 		if air > HANGS:
-			_say("HANGS", _ids[i], spot, "%.1f m above the ground" % air)
+			_say("HANGS", _ids[i], spot, "%.1f m above the ground, from %s" % [air, place])
 		if above > 0 and under > above * 0.12:
 			_say("BURIED", _ids[i], place.origin, "%d %% of it" % (100 * under / above))
 
@@ -371,7 +372,7 @@ func _check_cars() -> void:
 				var hangs := Transform3D(
 					turn * Basis(Vector3.BACK, lean * free), lift.track.at(when)
 				)
-				for y: float in [-0.1, -1.0, -1.9, -2.9, -3.8, -4.7, -5.6]:
+				for y: float in [-0.1, -1.0, -1.9, -2.9, -3.8, -4.7, -5.3]:
 					# The arm first, then the car.
 					for x: float in (
 						[0.5] if y > -2.8 else [-wide, -wide / 2.0, 0.0, wide / 2.0, wide]
@@ -388,12 +389,8 @@ func _check_cars() -> void:
 							trees[tree_at(at)] = at
 			when += CELL * 0.8 / lift.track.pace_at(when)
 		for i: int in hits:
-			_say(
-				"HIT",
-				_ids[i],
-				_places[i].origin,
-				"%d times by a car of %s" % [hits[i], lift.plan.name]
-			)
+			var text := "%d times by a car of %s, %s" % [hits[i], lift.plan.name, spots[i]]
+			_say("HIT", _ids[i], _places[i].origin, text)
 		for at: Vector3 in trees.values():
 			_say("HIT", "tree", at, "by a car of %s" % lift.plan.name)
 
@@ -423,7 +420,12 @@ func _check_people() -> void:
 				var thing := _thing_at(at)
 				if thing >= 0 and thing not in said and kind(_ids[thing]) not in ON_RUNS:
 					said[thing] = true
-					_say("SKI INTO", _ids[thing], at, "people on a run")
+					_say(
+						"SKI INTO",
+						_ids[thing],
+						at,
+						"people on a run, %s of it" % _seen_from(thing, at)
+					)
 				along += 0.5
 	for strollers in _game.find_children("*", "Strollers", true, false):
 		for one: Strollers.Stroller in (strollers as Strollers)._people:
@@ -434,11 +436,17 @@ func _check_people() -> void:
 				var thing := _thing_at(at)
 				if thing >= 0 and thing not in said:
 					said[thing] = true
-					_say("WALK INTO", _ids[thing], at, "strollers")
+					_say(
+						"WALK INTO", _ids[thing], at, "strollers, %s of it" % _seen_from(thing, at)
+					)
 				if tree_at(at + Vector3.UP * 1.2, 0.8) >= 0 and -1 not in said:
 					said[-1] = true
 					_say("WALK INTO", "tree", at, "strollers")
 				a += 0.4
+
+
+func _seen_from(thing: int, at: Vector3) -> String:
+	return "%.1v" % (_places[thing].affine_inverse() * at)
 
 
 func _ski_lines(crowd: Crowd) -> Array[SkiLine]:

@@ -131,7 +131,7 @@ def set_arches(w, h, pistes, wanted):
     """Arches stand across a run with their posts beside it, where the ground is even on both sides."""
     out = []
     for name, spots in wanted.items():
-        run, half = w["runs"][name], pistes[name][0] + 1.8
+        run, half = w["runs"][name], pistes[name][0] + 2.4
         for t in spots:
             middle, best = int(t * (len(run) - 3)) + 1, None
             for i in range(max(middle - 14, 1), min(middle + 40, len(run) - 2)):
@@ -140,7 +140,10 @@ def set_arches(w, h, pistes, wanted):
                 ground = [float(at(h, q[0] + side[0] * o, q[2] + side[1] * o)) for o in (-half, 0.0, half)]
                 # Another run beside it, or a drop: no place for a post.
                 feet = [inside_run(w, pistes, q[0] + side[0] * o, q[2] + side[1] * o) for o in (-half, half)]
-                cost = np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.1)
+                # On a straight stretch: in a bend people come close to the posts.
+                a, b = (run[min(i + 5, len(run) - 1)] - run[i])[[0, 2]], (run[i] - run[max(i - 5, 0)])[[0, 2]]
+                bend = 1 - a @ b / max(np.hypot(*a) * np.hypot(*b), 1e-6)
+                cost = 40 * bend + np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.7)
                 if best is None or cost < best[0]:
                     best = (cost, [float(q[0]), min(ground), float(q[2])], way, np.ptp(ground))
             if best[3] > 3.5 or best[0] > 25:
