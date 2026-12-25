@@ -14,6 +14,18 @@ from shapes import turn
 
 NAMES = list(LAYERS)
 UP = np.array([0.0, 1.0, 0.0])
+kit = {}  # every model of the game: how to make it, and which of its kind it is
+
+
+def model(*names):
+    """Every function marked with this makes one model for each name."""
+
+    def keep(make):
+        for i, name in enumerate(names):
+            kit[name] = (make, i)
+        return make
+
+    return keep
 
 
 def norm(v):

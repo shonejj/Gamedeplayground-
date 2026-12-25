@@ -1,33 +1,21 @@
-"""Model everything people built on the mountain, and save it as one kit.glb.
+"""Model everything people built on the mountain, and save it as one kit.glb. Every file called kit_*.py beside this
+one adds its own models to it.
 
     python tools/world/make_kit.py [preview.png [name...]]
 """
 import sys
+from importlib import import_module
 from multiprocessing import Pool
 from pathlib import Path
 
 import bpy
 import numpy as np
 
-from parts import Part, norm
+from parts import Part, kit, model, norm
 
 OUT = Path(__file__).parents[2] / "game/mountain/world/kit.glb"
 LANE = 3.4
 CABLE = 8.0  # how high the cable passes above the foot of a station
-kit = {}
-
-
-def model(*names):
-    """Every function marked with this makes one model for each name."""
-
-    def keep(make):
-        for i, name in enumerate(names):
-            kit[name] = (make, i)
-        return make
-
-    return keep
-
-
 # --- Lifts ---------------------------------------------------------------------------------------
 
 
@@ -965,6 +953,8 @@ def build(name):
 
 
 def main():
+    for more in sorted(Path(__file__).parent.glob("kit_*.py")):
+        import_module(more.stem)
     wanted = sys.argv[2:]
     names = [n for n in kit if not wanted or n in wanted]
     names.sort(key=lambda n: not n.startswith(("station", "house", "wing", "tower")))

@@ -6,11 +6,14 @@ Snow is thousands of ice bridges breaking one after another. crunch() does just 
 them weak and few of them strong, each ringing for a few thousandths of a second. (Perry Cook, "Modeling Bill's
 Gait", 2002; Fontana and Bresin, "Physics-based sound synthesis of crumpling", 2003.)
 Loops are built as a circle, so their end runs into their start without a seam.
+
+Every file called sound_*.py beside this one can add more: tables LOOPS, SHORTS and BELLS like the ones below.
 """
 import subprocess
 import sys
 import tempfile
 import wave
+from importlib import import_module
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -493,6 +496,10 @@ def job(args):
 
 
 def main(world, small):
+    for more in sorted(Path(__file__).parent.glob("sound_*.py")):
+        module = import_module(more.stem)
+        for table, mine in ((LOOPS, "LOOPS"), (SHORTS, "SHORTS"), (BELLS, "BELLS")):
+            table.update(getattr(module, mine, {}))
     world, small = Path(world), Path(small)
     world.mkdir(parents=True, exist_ok=True)
     jobs = [("loop", n, 0, world) for n in LOOPS]
