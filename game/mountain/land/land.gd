@@ -370,6 +370,17 @@ func touching(at: Vector3, radius: float) -> Vector4:
 	return _touching_tree(at, radius, solids.touching(at, radius, best))
 
 
+## Whether something can be put on this place: even ground, no run, nothing there already, and no
+## door or stairs that must stay open.
+func has_room(at: Vector3, room: float) -> bool:
+	if cover_at(at.x, at.z).r > 0.05 or normal_at(at.x, at.z, 2.0).y < 0.95:
+		return false
+	for flag: Dictionary in places.flags:
+		if Vector2(at.x - flag.p[0], at.z - flag.p[2]).length() < room + 0.8:
+			return false
+	return touching(at, room) == Vector4.ZERO and ways.is_free(at, room)
+
+
 func _touching_tree(at: Vector3, radius: float, best: Vector4) -> Vector4:
 	var reach := radius + 0.9
 	var seen := -1

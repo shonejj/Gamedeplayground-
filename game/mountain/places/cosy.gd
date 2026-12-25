@@ -113,14 +113,11 @@ func _add_doors() -> void:
 		_burn(place * CHIMNEYS[i % 3])
 		# To the right of the door, which is on the left of every house.
 		var front := place * Vector3(2.6, 0.0, 6.6)
-		var is_dry := land.cover_at(front.x, front.z).r < 0.05
-		if land.normal_at(front.x, front.z, 2.0).y > 0.95 and is_dry:
-			var at := _on_ground(front)
-			var is_free := land.solids.is_free(at, 1.0)
-			if i % 3 == 0 and land.solids.is_free(at, 2.4) and land.ways.is_free(at, 1.6):
-				_set_table(at, deg_to_rad(house.turn))
-			elif is_free and land.ways.is_free(at, 0.8):
-				_sleds.append(Transform3D(turn * Basis(Vector3.UP, i * 0.9), at))
+		var at := _on_ground(front)
+		if i % 3 == 0 and land.has_room(at, 1.8):
+			_set_table(at, deg_to_rad(house.turn))
+		elif land.has_room(at, 1.0):
+			_sleds.append(Transform3D(turn * Basis(Vector3.UP, i * 0.9), at))
 		i += 1
 
 

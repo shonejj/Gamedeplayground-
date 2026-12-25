@@ -20,7 +20,7 @@ func _until(step: Passenger.Step) -> void:
 func _cabin_in() -> void:
 	_ask(0, 0, true)
 	await _until(Passenger.Step.GET_IN)
-	await _eight("cabin_in", 1.2, 6.5, 2.2, 0.28)
+	await _eight("cabin_in", 2.5, 6.0, 1.2, 0.28)
 
 
 func _chair_in() -> void:

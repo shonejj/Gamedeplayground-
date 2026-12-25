@@ -16,8 +16,15 @@ const NET := 6.0  # length of a piece of netting
 const HOUSES: Array[Vector3] = [
 	Vector3(7.8, 3.2, 6.2), Vector3(8.6, 2.8, 5.8), Vector3(6.8, 4.0, 6.4)
 ]
-const HOUSE_BASE := 0.7
 const HOUSE_ROOFS: Array[float] = [34.0, 30.0, 38.0]
+## Next to which place, and how far from its middle.
+const MEN: Array[Array] = [
+	["village", 8, 6], ["lakeside", -10, 12], ["owl", 8, 8], ["base", 26, -22]
+]
+const BENCHES: Array[Array] = [
+	["village", -6, -8], ["village", 10, -5], ["lakeside", -6, -8], ["raven", -2, 8]
+]
+const HOUSE_BASE := 0.7
 
 @export var land: Land
 @export var rider: Rider
@@ -211,31 +218,23 @@ func _add_details() -> void:
 			var middle := Vector3(pad[0], 0.0, pad[2])
 			var right := 18.0 if stop in ["base", "highdeck"] else 11.0
 			var spots := {
-				racks: [right + 3.0, 7.0], signs: [right + 7.0, -5.0], benches: [right + 4.0, -9.0]
+				racks: [right + 3.0, 7.0, 2.2],
+				signs: [right + 7.0, -5.0, 1.0],
+				benches: [right + 4.0, -9.0, 1.4]
 			}
 			for list: Array in spots:
-				var p := (
-					middle + Vector3(spots[list][0], 0.0, spots[list][1]).rotated(Vector3.UP, yaw)
-				)
-				if (
-					land.cover_at(p.x, p.z).r < 0.05
-					and land.ways.is_free(p + Vector3.UP * pad[1], 0.8)
-				):
-					list.append(_spot(_on_ground(p.x, p.z), yaw + 0.3))
+				var off := Vector3(spots[list][0], 0.0, spots[list][1])
+				_place(list, middle + off.rotated(Vector3.UP, yaw), yaw + 0.3, spots[list][2])
 			for side: float in [-4.6, 4.6]:
 				var p := middle + Vector3(right + 5.6, 0.0, side).rotated(Vector3.UP, yaw)
 				if land.cover_at(p.x, p.z).r < 0.05:
 					lamps.append(_spot(_on_ground(p.x, p.z)))
 	for post in Cosy.square_posts(land):
 		lamps.append(_spot(post))
-	for p: Vector2 in [
-		Vector2(-52, 806), Vector2(-440, 452), Vector2(-792, 118), Vector2(-96, 588)
-	]:
-		men.append(_spot(_on_ground(p.x, p.y), PI + p.x))
-	for p: Vector2 in [
-		Vector2(-66, 792), Vector2(-50, 795), Vector2(-436, 432), Vector2(-642, -432)
-	]:
-		benches.append(_spot(_on_ground(p.x, p.y), p.y))
+	for spot: Array in MEN:
+		_place(men, _beside(spot), PI + float(spot[1]), 1.6)
+	for spot: Array in BENCHES:
+		_place(benches, _beside(spot), spot[2], 1.4)
 	# Netting where a run passes a drop.
 	for run: Array in Land.places.runs.values():
 		for i in range(2, run.size() - 2):
@@ -266,15 +265,32 @@ func _add_details() -> void:
 	Kit.scatter(self, "snowman", men, 420.0)
 
 
+func _beside(spot: Array) -> Vector3:
+	var pad: Array = Land.places.pads[spot[0]]
+	return Vector3(pad[0] + spot[1], 0.0, pad[2] + spot[2])
+
+
+## Puts something as close to a spot as it finds room for it on even ground, and off the runs.
+func _place(list: Array[Transform3D], wanted: Vector3, turn: float, room: float) -> void:
+	for i in 60:
+		var out := Vector3(sqrt(i) * 1.6, 0.0, 0.0).rotated(Vector3.UP, i * 2.4)
+		var at := _on_ground(wanted.x + out.x, wanted.z + out.z)
+		if land.has_room(at, room):
+			list.append(_spot(at, turn))
+			land.ways.add(_spot(at), Vector3(-room, 0, -room), Vector3(room, 2, room), "kept")
+			return
+
+
 ## Six metres of netting that follow the ground, if it is even enough and beside the runs.
 func _add_net(nets: Array[Transform3D], at: Vector3, way: Vector3) -> void:
 	var a := _on_ground(at.x, at.z)
 	var b := _on_ground(at.x + way.x * NET, at.z + way.z * NET)
-	var middle := (a + b) / 2.0
-	if absf(b.y - a.y) > NET * 0.6 or absf(_on_ground(middle.x, middle.z).y - middle.y) > 0.4:
+	if absf(b.y - a.y) > NET * 0.6:
 		return
-	for i in 4:
-		var p := a.lerp(b, i / 3.0)
+	for i in 7:
+		var p := a.lerp(b, i / 6.0)
+		if absf(_on_ground(p.x, p.z).y - p.y) > 0.3:
+			return
 		if land.cover_at(p.x, p.z).r > 0.05 or land.touching(p, 0.8) != Vector4.ZERO:
 			return
 	var x := (b - a) / NET

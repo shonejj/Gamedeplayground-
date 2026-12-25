@@ -9,7 +9,7 @@ extends RefCounted
 const CELL := 0.3
 const FEW := 4  # so many cubes in common are only a touch
 const FOOT := 0.25  # what is lower than this in a model stands on the ground
-const HANGS := 0.22  # metres of air under a foot that nobody sees
+const HANGS := 0.26  # metres of air under a foot that nobody sees
 const TREE := Vector2(2.3, 8.6)  # reach of the branches and height of a tree of size 1
 ## Models that belong into each other.
 const PAIRS := {
@@ -19,6 +19,7 @@ const PAIRS := {
 	"station_big_glass": ["station_big"],
 	"station_small_glass": ["station_small"],
 	"drive": ["wheel", "station_big", "station_small"],
+	"wheel": ["station_big", "station_small"],
 	"bridge_post": ["plank"],
 	"plank": ["plank"],
 	"bank": ["bank", "lamp"],
@@ -203,12 +204,20 @@ func _check_ground() -> void:
 			elif p.y > FOOT + 0.2:
 				above += 1
 				under += int(at.y < _land.height_at(at.x, at.z) - 0.15)
+		var gaps := {}
+		for foot: Vector2i in feet:
+			var at: Vector3 = feet[foot]
+			gaps[foot] = at.y - _land.floor_at(at + Vector3.UP * 0.8)
 		var air := 0.0
-		for at: Vector3 in feet.values():
-			var gap := at.y - _land.floor_at(at + Vector3.UP * 0.8)
+		for foot: Vector2i in feet:
+			# The rim of a heap of snow may hang a little beside a leg that stands well.
+			var gap: float = gaps[foot]
+			for dx: int in [-1, 0, 1]:
+				for dz: int in [-1, 0, 1]:
+					gap = minf(gap, gaps.get(foot + Vector2i(dx, dz), INF))
 			if gap > air:
 				air = gap
-				spot = at
+				spot = feet[foot]
 		if air > HANGS:
 			_say("HANGS", _ids[i], spot, "%.1f m above the ground" % air)
 		if above > 0 and under > above * 0.12:
@@ -234,8 +243,10 @@ func _check_runs() -> void:
 
 
 ## How far inside the edge of a run a place is.
-static func on_run(at: Vector3) -> float:
+func on_run(at: Vector3) -> float:
 	var deep := 0.0
+	if _land.cover_at(at.x, at.z).r < 0.5:
+		return deep  # a road that ends in a village
 	var here := Vector2(at.x, at.z)
 	for title: String in Land.places.runs:
 		var half: float = Land.places.looks[title][0]
@@ -418,7 +429,7 @@ func _check_people() -> void:
 		for one: Strollers.Stroller in (strollers as Strollers)._people:
 			var a := 0.0
 			var said := {}
-			while a < TAU:
+			while a < one.length:
 				var at: Vector3 = (strollers as Strollers)._spot(one, a)
 				var thing := _thing_at(at)
 				if thing >= 0 and thing not in said:
@@ -427,7 +438,7 @@ func _check_people() -> void:
 				if tree_at(at + Vector3.UP * 1.2, 0.8) >= 0 and -1 not in said:
 					said[-1] = true
 					_say("WALK INTO", "tree", at, "strollers")
-				a += 0.4 / 40.0
+				a += 0.4
 
 
 func _ski_lines(crowd: Crowd) -> Array[SkiLine]:

@@ -208,6 +208,38 @@ func test_boarding_has_no_jumps() -> void:
 		_rider.hop_off()
 
 
+## In and out through the open door, not through the panes, and never while the cabin moves.
+func test_cabin_is_entered_through_its_door() -> void:
+	var lift := _game.lifts[0]
+	for trip: Array in [[0, true], [1, true], [1, false], [2, false]]:
+		_let_go()
+		_rider.place(lift.stations[trip[0]].on_deck(12.0, -3.0), 0.0)
+		_game.hud.ride_wanted.emit(trip[1])
+		var aside := 0.0  # how far from the middle of the opening, which is 1.32 m wide
+		var moved := 0.0
+		var shut := 1.0
+		var hurried := false
+		for i in 60 * 150:
+			await get_tree().process_frame
+			if _rider.passenger.step == Passenger.Step.NONE and i > 60:
+				break
+			if lift.car < 0 or _rider.passenger.step == Passenger.Step.WAIT:
+				continue
+			if _rider.passenger.step == Passenger.Step.RIDE and not hurried:
+				hurried = true
+				Input.action_press("tuck")
+			var car := lift.cars.mine
+			var p := car.affine_inverse() * _rider.visible_position
+			if absf(p.x) > 0.85 and absf(p.x) < 1.75 and absf(p.z) < 2.2:
+				aside = maxf(aside, absf(p.z))
+				moved = maxf(moved, lift.rate)
+				shut = minf(shut, lift.cars.openness(lift.moment_of(lift.car)))
+		var here := "from stop %d %s" % [trip[0], "up" if trip[1] else "down"]
+		_check(aside < 0.35, "%s: through the middle of the door (%.2f m off)" % [here, aside])
+		_check(moved == 0.0, "%s: while the cabin stands still" % here)
+		_check(shut > 0.98, "%s: and the door is open (%.2f)" % [here, shut])
+
+
 func test_one_press_leaves_at_a_stop_on_the_way() -> void:
 	var lift := _game.lifts[0]
 	await _ride(lift, 0, true)

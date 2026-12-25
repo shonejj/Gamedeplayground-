@@ -9,6 +9,7 @@ from land import CELL, HALF, ICE, at
 YARD = (6.2, 5.4)
 # From the middle of a station: to the left, to the foot of its stairs, half its length.
 BIG, SMALL = (10.5, 28.0, 14.0), (9.5, 21.0, 10.0)
+SQUARE = (26.0, 20.0)  # of the village: its fir, the lamps around it and the tables
 ARCH = 14.2  # half the width of the model
 
 
@@ -30,12 +31,17 @@ def outside(x, z, p, turn, box):
     return np.hypot(np.maximum(np.maximum(-left - u, u - right), 0), np.maximum(np.abs(v) - half, 0))
 
 
-def level(h, p, turn, box, high, steep=0.5):
-    """Make the ground flat under a box. Around it the ground goes back to what it was on an even slope."""
+def level(h, p, turn, box, high, steep=0.5, keep=None):
+    """Make the ground flat under a box. Around it the ground goes back to what it was on an even slope.
+    keep: where something else stands already, so its ground stays."""
     part, x, z = around(h, p, 70)
     away = np.maximum(outside(x, z, p, turn, box) - 1.0, 0)
     room = steep * away**2 / (away + 5)
-    h[part] = np.round(np.clip(h[part], high - room, high + room) * 64) / 64
+    new = np.round(np.clip(h[part], high - room, high + room) * 64) / 64
+    if keep is not None:
+        new = np.where(keep[part], h[part], new)
+        keep[part] |= away <= 0
+    h[part] = new
 
 
 def level_stations(w, h, lifts, halls):
@@ -49,9 +55,11 @@ def level_stations(w, h, lifts, halls):
 
 
 def taken(w, h, lifts, halls):
-    """Where nothing may be built: runs, swept ice, the gorge and the ground of the stations."""
+    """Where nothing may be built: runs, swept ice, the gorge, the village square and the stations."""
     busy = np.maximum(w["piste"], w["gorge"] > 0.5).astype(float)
     x, z = w["x"], w["z"]
+    vx, _, vz, _ = w["pads"]["village"]
+    busy = np.maximum(busy, np.hypot((x - vx) / SQUARE[0], (z - vz) / SQUARE[1]) < 1)
     for name, (mx, mz, a, b, *_) in ICE.items():
         if name == "trail":
             ring = np.hypot((x - mx) / a, (z - mz) / b)
@@ -82,7 +90,7 @@ def beside_runs(w, x, z, room=2.5):
 
 def settle_houses(w, h, houses, blocked):
     """Move every house to the most even ground close by, clear of runs, stations and its neighbours."""
-    done = []
+    done, keep = [], blocked > 0.3
     for x, z, turn, size in houses:
         yard = (YARD[0] * size, YARD[0] * size, YARD[1] * size)
         best = None
@@ -103,16 +111,27 @@ def settle_houses(w, h, houses, blocked):
             print(f"  no room for the house at {x:.0f}, {z:.0f}")
             continue
         _, q, high = best
-        level(h, q, np.radians(turn), yard, high, 0.55)
+        level(h, q, np.radians(turn), yard, high, 0.55, keep)
         done.append((q[0], q[1], turn, size))
     return done
+
+
+def inside_run(w, pistes, x, z):
+    """How far a place is inside the edge of a run, below 0 beside it."""
+    deep = -np.inf
+    for name, run in w["runs"].items():
+        a, b = run[:-1, [0, 2]], run[1:, [0, 2]]
+        way = b - a
+        t = np.clip((([x, z] - a) * way).sum(1) / np.maximum((way**2).sum(1), 1e-9), 0, 1)
+        deep = max(deep, pistes[name][0] - np.hypot(*(a + way * t[:, None] - [x, z]).T).min())
+    return deep
 
 
 def set_arches(w, h, pistes, wanted):
     """Arches stand across a run with their posts beside it, where the ground is even on both sides."""
     out = []
     for name, spots in wanted.items():
-        run, half = w["runs"][name], pistes[name][0] + 1.6
+        run, half = w["runs"][name], pistes[name][0] + 1.8
         for t in spots:
             middle, best = int(t * (len(run) - 3)) + 1, None
             for i in range(max(middle - 14, 1), min(middle + 40, len(run) - 2)):
@@ -120,8 +139,8 @@ def set_arches(w, h, pistes, wanted):
                 side = np.array([-way[2], way[0]]) / np.hypot(way[0], way[2])
                 ground = [float(at(h, q[0] + side[0] * o, q[2] + side[1] * o)) for o in (-half, 0.0, half)]
                 # Another run beside it, or a drop: no place for a post.
-                feet = [max(at(w["piste"], q[0] + side[0] * o, q[2] + side[1] * o) for o in (e, e + np.sign(e) * 1.5)) for e in (-half, half)]
-                cost = np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > 0.4)
+                feet = [inside_run(w, pistes, q[0] + side[0] * o, q[2] + side[1] * o) for o in (-half, half)]
+                cost = np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.1)
                 if best is None or cost < best[0]:
                     best = (cost, [float(q[0]), min(ground), float(q[2])], way, np.ptp(ground))
             if best[3] > 3.5 or best[0] > 25:

@@ -7,7 +7,7 @@ extends RefCounted
 enum Roof { NONE, GABLE, VAULT }
 
 const SQUARE := 8.0
-const REACH := 1.2  # nobody who asks is wider than this
+const REACH := 2.4  # nobody who asks is wider than this
 const HEAD := 1.7  # room somebody needs below a thing that hangs in the air
 
 var boxes: Array[Box] = []
