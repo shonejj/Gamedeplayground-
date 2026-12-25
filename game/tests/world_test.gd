@@ -18,7 +18,9 @@ func test_land_is_level_where_people_built() -> void:
 			var pad: Array = Land.places.pads[stop]
 			var worst := 0.0
 			for k in 32:
-				var way := Vector2.from_angle(k * TAU / 16.0) * float(pad[3]) * (0.5 if k < 16 else 0.95)
+				var way := (
+					Vector2.from_angle(k * TAU / 16.0) * float(pad[3]) * (0.5 if k < 16 else 0.95)
+				)
 				var ground := _land.height_at(pad[0] + way.x, pad[2] + way.y)
 				worst = maxf(worst, absf(ground - pad[1]))
 			_check(worst < 0.8, "%s stands on level ground (%.1f m off)" % [stop, worst])

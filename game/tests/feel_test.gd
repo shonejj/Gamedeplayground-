@@ -16,8 +16,8 @@ func test_board_the_chair_from_anywhere() -> void:
 
 func _board_from_anywhere(lift: Lift) -> void:
 	var longest := 0.0
-	for stop in lift._stops.size():
-		var middle := lift._stop_spots[stop] - lift._side * 6.0
+	for stop in lift.stations.size():
+		var middle := lift.stations[stop].on_deck(5.0, 0.0)
 		for side in 8:
 			var away := Vector2.from_angle(side * TAU / 8.0) * 27.0
 			var at := Vector2(middle.x, middle.z) + away
@@ -34,7 +34,7 @@ func _board_from_anywhere(lift: Lift) -> void:
 				seconds += 0.1
 			_check(
 				_rider.state == Rider.State.RIDE,
-				"%s: aboard (at %s)" % [here, _rider.position - lift._stop_spots[stop]]
+				"%s: aboard (at %s)" % [here, lift.stations[stop].seen_from(_rider.position)]
 			)
 			longest = maxf(longest, seconds)
 			if _rider.state == Rider.State.RIDE:
@@ -206,8 +206,8 @@ func test_touch_flicks_jump_fly_and_spin() -> void:
 
 ## With one thumb on the stick, the other one must still be able to press everything.
 func test_touch_second_finger_rides_the_lift() -> void:
-	var lift := _game.lifts[0]
-	_put(Vector2(lift._stop_spots[0].x, lift._stop_spots[0].z), Vector2.ZERO)
+	var door := _game.lifts[0].stations[0].on_deck(11.0, 0.0)
+	_put(Vector2(door.x, door.z), Vector2.ZERO)
 	await _finger(0, Vector2(300, 420), true)
 	await _wait(0.2)
 	var button := _game.hud.get("_up") as Button

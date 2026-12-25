@@ -39,7 +39,6 @@ PADS = {
     "gate": (-838, -128, 12, None),
 }
 
-NEEDLE = (450.0, -660.0)  # a finger of rock in the middle of the gorge
 
 
 def soft_edge(r):
@@ -268,7 +267,6 @@ def build():
     bed = gaussian_filter1d(np.minimum.accumulate(lip - deep), 6)
     floor = along(bed, near)
     wide = 22 + 11 * np.sin(near * 0.026) + 8 * np.sin(near * 0.063 + 1) + 24 * smoothstep(0.75, 1, t)
-    wide = wide + 34 * np.exp(-((x - NEEDLE[0]) ** 2 + (z - NEEDLE[1]) ** 2) / 120**2)  # room for what stands in it
     wall = smoothstep(wide, wide + 52 + 22 * fbm(x / 80, z / 80, 95, 2), d + 9 * fbm(x / 44, z / 44, 93, 3))
     wall = np.maximum(wall, smoothstep(0.93, 1.0, t))
     h = np.where(d < 1e8, h * wall + np.minimum(floor, h) * (1 - wall), h)

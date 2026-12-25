@@ -14,193 +14,8 @@ import numpy as np
 from parts import Part, kit, model, norm
 
 OUT = Path(__file__).parents[2] / "game/mountain/world/kit.glb"
-LANE = 3.4
-CABLE = 8.0  # how high the cable passes above the foot of a station
-# --- Lifts ---------------------------------------------------------------------------------------
 
-
-def rounded(half_x, half_z, corner, steps=4):
-    """A rectangle with round corners, seen from above, anticlockwise."""
-    out = []
-    for cx, cz, start in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
-        for a in np.radians(np.linspace(start, start + 90, steps + 1)):
-            out.append((cx * (half_x - corner) + np.cos(a) * corner, cz * (half_z - corner) + np.sin(a) * corner))
-    return np.array(out)
-
-
-@model("cabin")
-def cabin(_):
-    """A gondola with dark glass all round. It hangs from the cable at its origin."""
-    p = Part(3)
-    # Grip, spring box and the curved arm.
-    p.box((0, -0.02, 0), (0.34, 0.30, 1.5), "iron").box((0, 0.20, 0), (0.24, 0.16, 0.8), "steel")
-    for z in (-0.62, -0.38, 0.38, 0.62):
-        p.tube((-0.24, 0.10, z), (0.24, 0.10, z), 0.13, "iron", sides=10)
-    arm = [(0.0, -0.1, 0), (0.42, -0.35, 0), (0.62, -0.85, 0), (0.62, -1.5, 0), (0.42, -2.05, 0), (0.0, -2.34, 0)]
-    p.path(arm, 0.095, "steel", 8)
-    p.box((0, -2.42, 0), (0.7, 0.16, 1.3), "iron")
-    for z in (-0.5, 0.5):
-        p.tube((-0.28, -2.5, z), (-0.28, -2.36, z), 0.08, "iron").tube((0.28, -2.5, z), (0.28, -2.36, z), 0.08, "iron")
-    # The body, ring by ring from the floor up.
-    floor = -5.42
-    rings = [(0.00, 0.98, 1.30), (0.05, 1.10, 1.42), (0.30, 1.22, 1.55), (0.86, 1.28, 1.62), (0.93, 1.28, 1.62), (0.96, 1.25, 1.59),
-             (2.10, 1.17, 1.50), (2.42, 1.08, 1.40), (2.45, 1.12, 1.44), (2.62, 1.08, 1.40), (2.76, 0.94, 1.24), (2.84, 0.66, 0.92)]
-    stuff = ["iron", "iron", "paint#59616b", "paint#59616b", "iron", "iron", "glass", "glass", "iron", "paint#59616b", "paint#59616b"]
-    rows = []
-    for y, hx, hz in rings:
-        q = rounded(hx, hz, 0.36)
-        rows.append(np.column_stack([q[:, 0], np.full(len(q), floor + y), q[:, 1]]))
-    p.skin(rows, stuff, closed=True, flip=True)
-    for row, flip in ((rows[0], False), (rows[-1], True)):
-        order = list(range(len(row)))[::-1] if flip else list(range(len(row)))
-        p.add(row, [order], "iron" if not flip else "paint#59616b")
-    # Window frames, doors, bumper and ski holders.
-    glass0, glass1 = floor + 0.96, floor + 2.44
-    for z in (-0.55, 0.0, 0.55):
-        for s in (-1, 1):
-            p.beam((s * 1.262, glass0, z * 1.02), (s * 1.10, glass1, z * 0.92), 0.05, 0.07, "iron", (0, 0, 1))
-    for s in (-1, 1):
-        p.beam((0, glass0, s * 1.602), (0, glass1, s * 1.42), 0.07, 0.05, "iron", (1, 0, 0))
-        p.box((s * 1.295, floor + 0.55, 0), (0.03, 0.75, 0.03), "iron")
-        p.path([(s * 1.20, floor + 0.30, z) for z in np.linspace(-1.35, 1.35, 5)], 0.05, "iron", 5)
-        for z in (-0.9, 0.85):
-            p.box((s * 1.36, floor + 0.62, z), (0.14, 0.24, 0.50), "steel")
-    p.box((0, floor - 0.06, 0), (1.5, 0.14, 2.0), "iron")
-    return p
-
-
-@model("chair")
-def chair(_):
-    """Four seats side by side."""
-    p = Part(4)
-    p.box((0, -0.02, 0), (0.28, 0.26, 0.95), "iron")
-    for z in (-0.35, 0.35):
-        p.tube((-0.2, 0.08, z), (0.2, 0.08, z), 0.12, "iron", sides=10)
-    p.path([(0, -0.1, 0), (0.02, -0.8, 0.05), (0.0, -1.7, 0.45), (0, -2.6, 0.72), (0, -3.15, 0.70)], 0.075, "steel", 8)
-    p.tube((-1.75, -3.15, 0.66), (1.75, -3.15, 0.66), 0.055, "steel")
-    for x in (-1.75, 1.75):
-        p.path([(x, -3.15, 0.66), (x, -3.6, 0.62), (x, -4.35, 0.40), (x, -4.56, 0.28), (x, -4.60, -0.30)], 0.05, "steel", 6)
-        p.path([(x, -3.75, 0.55), (x * 1.0, -3.78, 0.1), (x, -3.80, -0.42)], 0.045, "iron", 6)  # arm rest
-    p.tube((-1.75, -4.58, 0.1), (1.75, -4.58, 0.1), 0.05, "steel")
-    for i in range(4):
-        x = -1.29 + i * 0.86
-        p.box((x, -4.46, -0.10), (0.80, 0.11, 0.62), "cloth*!", 0.94, along=0)
-        p.box((x, -4.03, 0.34), (0.80, 0.72, 0.10), "cloth*!", 0.94, pitch=-14)
-    # The bar in front, with a foot rest.
-    p.tube((-1.75, -3.80, -0.42), (1.75, -3.80, -0.42), 0.035, "steel", sides=6)
-    for x in (-1.0, 0.0, 1.0):
-        p.path([(x, -3.80, -0.42), (x, -4.5, -0.62), (x, -5.32, -0.78)], 0.028, "steel", 5)
-        p.tube((x - 0.36, -5.32, -0.78), (x + 0.36, -5.32, -0.78), 0.035, "iron", sides=6)
-    return p
-
-
-TOWERS = (9.0, 14.0, 20.0, 28.0, 40.0, 56.0)
-
-
-@model(*[f"tower_{i}" for i in range(6)])
-def tower(k):
-    """A lattice tower, wider at its foot. The top is where the head sits."""
-    p, tall = Part(k), TOWERS[k]
-    foot, neck = 0.95 + tall * 0.062, 0.62
-    levels = [0.0]
-    while levels[-1] < tall - 1.2:
-        wide = foot + (neck - foot) * levels[-1] / tall
-        levels.append(levels[-1] + max(1.35, wide * 1.25))
-    levels = np.array(levels) * tall / levels[-1]
-
-    def corner(sx, sz, y):
-        w = foot + (neck - foot) * y / tall
-        return np.array([sx * w, y, sz * w])
-
-    legs = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for sx, sz in legs:
-        a, b = corner(sx, sz, 0), corner(sx, sz, tall)
-        p.beam(a, b, 0.20, 0.20, "steel", (0, 0, 1), cuts=max(2, int(tall / 5)))
-        p.box((a[0], -0.55, a[2]), (1.1, 1.5, 1.1), "concrete", 0.86)
-        p.box((a[0], 0.22, a[2]), (0.5, 0.06, 0.5), "iron")
-    for i, y in enumerate(levels):
-        for j in range(4):
-            a, b = legs[j], legs[(j + 1) % 4]
-            if i > 0:
-                p.beam(corner(*a, y), corner(*b, y), 0.09, 0.09, "steel")
-            if i < len(levels) - 1:
-                p.beam(corner(*a, y), corner(*b, levels[i + 1]), 0.075, 0.075, "steel")
-                p.beam(corner(*b, y), corner(*a, levels[i + 1]), 0.075, 0.075, "steel")
-    # Ladder up one side.
-    a, b = corner(0, 1, 0.3), corner(0, 1, tall)
-    out = np.array([0, 0, 0.12])
-    for x in (-0.2, 0.2):
-        p.beam(a + out + [x, 0, 0], b + out + [x, 0, 0], 0.045, 0.045, "steel")
-    for y in np.arange(0.6, tall, 0.65):
-        q = a + (b - a) * (y / tall) + out
-        p.beam(q - [0.2, 0, 0], q + [0.2, 0, 0], 0.03, 0.03, "steel")
-    return p
-
-
-POSTS = (9.0, 14.0, 20.0)
-
-
-@model(*[f"post_{i}" for i in range(3)])
-def post(k):
-    """A round steel post with a pad for people who do not look where they ski."""
-    p, tall = Part(k), POSTS[k]
-    p.tube((0, 0, 0), (0, tall, 0), 0.52, "steel", 0.36, 14, cuts=max(2, int(tall / 4)))
-    p.tube((0, -0.8, 0), (0, 0.35, 0), 1.0, "concrete", 0.9, 12)
-    p.tube((0, 0.35, 0), (0, 2.6, 0), 0.78, "cloth#e8781e!", 0.76, 14, cuts=2)
-    for y in (0.75, 1.5, 2.25):
-        p.tube((0, y - 0.05, 0), (0, y + 0.05, 0), 0.80, "cloth#23272c!", sides=14, caps=False)
-    for x in (-0.2, 0.2):
-        p.beam((x, 2.8, 0.62), (x, tall, 0.52), 0.05, 0.05, "steel")
-    for y in np.arange(3.0, tall, 0.7):
-        p.beam((-0.2, y, 0.6 - 0.1 * y / tall), (0.2, y, 0.6 - 0.1 * y / tall), 0.03, 0.03, "steel")
-    return p
-
-
-@model("head", "head_chair")
-def head(k):
-    """The arms on top of a tower: wheels carry the cable, people can walk beside them to look after it."""
-    p = Part(6 + k)
-    count, gap = (8, 0.62) if k == 0 else (6, 0.55)
-    long = count * gap
-    for z in (-0.42, 0.42):
-        p.box((0, -1.05, z), (2 * LANE + 1.6, 0.34, 0.16), "steel", cuts=(6, 1, 1))
-    for x in np.linspace(-LANE - 0.6, LANE + 0.6, 7):
-        p.box((x, -1.05, 0), (0.12, 0.26, 0.84), "steel")
-    p.box((0, -1.35, 0), (1.5, 0.5, 1.5), "iron", 0.9)
-    for s in (-1, 1):
-        p.beam((s * 0.65, -2.2, 0.35), (s * (LANE - 0.6), -1.2, 0.42), 0.12, 0.12, "steel")
-        p.beam((s * 0.65, -2.2, -0.35), (s * (LANE - 0.6), -1.2, -0.42), 0.12, 0.12, "steel")
-        x = s * LANE
-        p.box((x, -0.78, 0), (0.30, 0.34, 1.0), "iron")
-        # Pairs of wheels on rocking beams.
-        p.box((x, -0.52, 0), (0.10, 0.20, long * 0.62), "iron")
-        for i in range(0, count, 2):
-            z = (i + 0.5 - (count - 1) / 2) * gap
-            p.box((x, -0.40, z), (0.14, 0.14, gap * 1.5), "steel")
-        for i in range(count):
-            z = (i - (count - 1) / 2) * gap
-            p.tube((x - 0.09, -0.26, z), (x + 0.09, -0.26, z), 0.26, "iron", sides=12)
-            p.tube((x - 0.11, -0.26, z), (x + 0.11, -0.26, z), 0.10, "steel", sides=8)
-        # Catwalk outside the wheels.
-        o = x + s * 0.72
-        p.box((o, -0.92, 0), (0.62, 0.05, long + 0.6), "grate", cuts=(1, 1, 4))
-        for z in np.linspace(-long / 2 - 0.2, long / 2 + 0.2, 5):
-            p.beam((o + s * 0.30, -0.92, z), (o + s * 0.30, 0.12, z), 0.045, 0.045, "steel", (0, 0, 1))
-        for y in (-0.42, 0.10):
-            p.beam((o + s * 0.30, y, -long / 2 - 0.2), (o + s * 0.30, y, long / 2 + 0.2), 0.04, 0.04, "steel")
-    # The frame used to lift the cable off its wheels.
-    for s in (-1, 1):
-        for z in (-0.38, 0.38):
-            p.beam((s * (LANE + 0.2), -0.95, z), (s * (LANE + 0.2), 1.25, z), 0.09, 0.09, "steel", (0, 0, 1))
-        p.box((s * (LANE + 0.2), 1.25, 0), (0.11, 0.11, 0.95), "steel")
-    for z in (-0.38, 0.38):
-        p.beam((-LANE - 0.4, 1.25, z), (LANE + 0.4, 1.25, z), 0.10, 0.12, "steel")
-    for x in np.linspace(-LANE + 0.6, LANE - 0.6, 5):
-        p.beam((x, 1.25, -0.38), (x + 0.6, 1.25, 0.38), 0.05, 0.05, "steel")
-    return p
-
-
-# --- Stations ------------------------------------------------------------------------------------
+# --- Timber work, also for the stations in kit_lifts.py --------------------------------------------
 
 
 def railing(p, a, b, y, material="beam"):
@@ -251,17 +66,6 @@ def deck(p, left, right, half, high, stilts=True):
             xs = np.linspace(-left + 0.15, right - 0.15, int(wide / 2.6) + 1)
             for i in range(0, len(xs) - 1, 2):
                 p.beam((xs[i], 0.1, z), (xs[i + 1], high - 0.5, z), 0.07, 0.16, "beam")
-
-
-def bullwheel(p, z, y):
-    """The big wheel the cable turns around."""
-    r = LANE
-    t = np.linspace(0, 2 * np.pi, 37)
-    prof = [(-0.16, r + 0.10), (0.16, r + 0.10), (0.16, r - 0.02), (0.06, r - 0.10), (0.06, r - 0.32), (-0.06, r - 0.32), (-0.06, r - 0.10), (-0.16, r - 0.02), (-0.16, r + 0.10)]
-    p.skin([[(np.cos(a) * q, y + h, z + np.sin(a) * q) for a in t] for h, q in prof], "paint#c9a227", scale=0.5)
-    for a in np.arange(8) * np.pi / 4:
-        p.beam((np.cos(a) * 0.4, y, z + np.sin(a) * 0.4), (np.cos(a) * (r - 0.3), y, z + np.sin(a) * (r - 0.3)), 0.20, 0.14, "paint#c9a227")
-    p.tube((0, y - 0.5, z), (0, y + 0.35, z), 0.48, "iron", sides=14)
 
 
 def lodge(p, at, size, wall, roof_deg=30, along_x=True, seed=1, base=0.5, windows=True):
@@ -340,71 +144,6 @@ def lodge(p, at, size, wall, roof_deg=30, along_x=True, seed=1, base=0.5, window
     return top + rise
 
 
-@model("station_big")
-def station_big(_):
-    """Valley and summit station: a wide wooden terrace, a log lodge, and the wheel under an open roof of beams."""
-    p = Part(11)
-    left, right, half, high = 9.0, 18.0, 12.0, 2.2
-    deck(p, left, right, half, high)
-    stairs(p, right, 3.5, high, 0.31, 7, 0.70)
-    for s in (-1, 1):
-        railing(p, (right - 0.1, s * 3.6), (right - 0.1, s * (half - 0.1)), high)
-        railing(p, (7.6, s * (half - 0.1)), (right - 0.1, s * (half - 0.1)), high)
-        railing(p, (-left + 0.1, s * (half - 0.1)), (-6.4, s * (half - 0.1)), high)
-    railing(p, (-left + 0.1, -half + 0.1), (-left + 0.1, half - 0.1), high)
-    # Steel floor where the cabins pass.
-    for s in (-1, 1):
-        p.box((s * LANE, high + 0.02, 0), (2.9, 0.04, half * 2), "grate!", cuts=(2, 1, 14))
-        p.box((s * LANE + 1.52, high + 0.03, 0), (0.12, 0.05, half * 2), "paint#d9a520!", cuts=(1, 1, 10))
-        p.box((s * LANE - 1.52, high + 0.03, 0), (0.12, 0.05, half * 2), "paint#d9a520!", cuts=(1, 1, 10))
-    # Heavy posts on stone feet carry the roof beams.
-    ends = (-9.6, -3.2, 3.2, 9.6)
-    for x in (-6.3, 6.3):
-        for z in ends:
-            p.box((x, high + 0.45, z), (1.05, 0.9, 1.05), "stone", 0.88)
-            p.box((x, high + 3.95, z), (0.46, 6.2, 0.46), "beam", cuts=(1, 4, 1))
-            for t in (-1, 1):
-                p.beam((x, high + 5.2, z), (x, high + 6.9, z + t * 1.7), 0.18, 0.22, "beam", (1, 0, 0))
-            p.beam((x, high + 5.2, z), (x - np.sign(x) * 1.7, high + 6.9, z), 0.18, 0.22, "beam", (0, 0, 1))
-        p.beam((x, high + 7.10, -11.2), (x, high + 7.10, 11.2), 0.36, 0.44, "beam", cuts=10)
-    for z in np.linspace(-10.8, 10.8, 10):
-        p.beam((-7.4, high + 7.50, z), (7.4, high + 7.50, z), 0.22, 0.36, "beam", cuts=8)
-    for x in np.linspace(-6.9, 6.9, 7):
-        p.beam((x, high + 7.76, -11.4), (x, high + 7.76, 11.4), 0.16, 0.14, "beam#c9b8a4", cuts=10)
-    # A real roof over the uphill third keeps the machines dry.
-    p.box((0, high + 7.92, -8.0), (15.0, 0.12, 7.2), "roof", cuts=(8, 1, 5), along=0)
-    p.drift((0, high + 7.98, -8.0), (15.1, 7.3), 0.46, seed=7, sag=0.08, round_=0.45)
-    # Machines.
-    bullwheel(p, 4.6, CABLE)
-    p.box((0, CABLE - 0.95, 4.6), (2.0, 0.9, 2.4), "iron", cuts=(2, 1, 2))
-    p.tube((0, CABLE - 0.95, 5.6), (0, CABLE - 0.95, 7.6), 0.55, "paint#3f6d8f", sides=14)
-    p.box((0, CABLE - 0.95, 8.1), (1.3, 1.2, 0.9), "paint#59616b")
-    for s in (-1, 1):
-        p.beam((s * 0.8, CABLE - 0.6, -10.5), (s * 0.8, CABLE - 0.6, 10.5), 0.22, 0.40, "steel", cuts=8)
-        p.beam((s * LANE, CABLE + 0.75, -11.0), (s * LANE, CABLE + 0.75, 11.0), 0.26, 0.34, "steel", cuts=8)
-        for z in np.arange(-10.4, 10.6, 0.95):  # tyres that push the cabins along
-            p.tube((s * (LANE - 0.55) - 0.08, CABLE + 0.42, z), (s * (LANE - 0.55) + 0.08, CABLE + 0.42, z), 0.27, "iron", sides=10)
-            if int(z * 10) % 2:
-                p.beam((s * (LANE - 0.55), CABLE + 0.42, z), (s * LANE, CABLE + 0.75, z), 0.06, 0.06, "steel")
-        for z in ends:
-            p.beam((s * LANE, CABLE + 0.9, z), (s * LANE, high + 7.3, z), 0.14, 0.14, "steel", (0, 0, 1))
-            p.beam((s * 0.8, CABLE - 0.6, z), (s * 6.2, CABLE - 0.6, z), 0.16, 0.24, "steel")
-    # The hut with the controls, between the lanes.
-    p.box((0, high + 1.2, -8.2), (2.6, 2.4, 3.2), "planks#8a6a50", cuts=(2, 2, 2), along=1)
-    p.box((0, high + 1.65, -8.2), (2.68, 0.95, 2.5), "glass!").box((0, high + 1.65, -8.2), (2.0, 0.95, 3.28), "glass!")
-    p.box((0, high + 2.46, -8.2), (3.0, 0.12, 3.6), "roof")
-    # Lodge, tables, a rack of skis, lights.
-    lodge(p, (13.2, high - 0.45, -7.8), (7.6, 5.6, 2.7), "logs", 30, True, 3, base=0.45)
-    p.box((15.6, high + 5.0, -8.8), (0.9, 2.4, 0.9), "stone", cuts=(1, 2, 1))
-    p.box((15.6, high + 6.25, -8.8), (1.1, 0.14, 1.1), "concrete")
-    for z in (4.6, 7.4, 10.0):
-        table(p, (14.8, high, z))
-    for z in (-3.9, 11.3):
-        lantern(p, (right - 0.5, high, z), 3.0)
-    lantern(p, (7.9, high, 11.3), 3.0)
-    return p
-
-
 def table(p, at):
     x, y, z = at
     p.box((x, y + 0.76, z), (2.1, 0.07, 0.8), "planks", cuts=(2, 1, 1))
@@ -424,65 +163,6 @@ def lantern(p, at, tall):
     p.box((x + 0.48, y + tall - 0.29, z), (0.36, 0.06, 0.36), "iron", 0.5)
 
 
-@model("station_small")
-def station_small(_):
-    """A modern hall of glass ribs on concrete legs, beside a wooden terrace."""
-    p = Part(12)
-    left, right, half, high = 8.0, 11.0, 8.0, 2.2
-    mid, wide = (right - left) / 2, right + left
-    p.box((mid, high - 0.22, 0), (wide, 0.44, half * 2), "concrete", cuts=(12, 1, 10))
-    p.box((8.6, high + 0.03, 0), (4.6, 0.07, half * 2 - 0.2), "planks!", cuts=(3, 1, 10), along=0)
-    p.box((mid, high / 2 - 1.3, 0), (wide - 1.6, high + 1.8, half * 2 - 1.6), "concrete", cuts=(8, 2, 7))
-    stairs(p, right, 3.5, high, 0.31, 7, 0.70)
-    for s in (-1, 1):
-        railing(p, (right - 0.1, s * 3.6), (right - 0.1, s * (half - 0.1)), high, "iron")
-        railing(p, (6.6, s * (half - 0.1)), (right - 0.1, s * (half - 0.1)), high, "iron")
-        p.box((s * LANE, high + 0.02, 0), (2.9, 0.04, half * 2), "grate!", cuts=(2, 1, 9))
-        p.box((s * LANE + 1.52, high + 0.03, 0), (0.12, 0.05, half * 2), "paint#d9a520!", cuts=(1, 1, 6))
-        p.box((s * LANE - 1.52, high + 0.03, 0), (0.12, 0.05, half * 2), "paint#d9a520!", cuts=(1, 1, 6))
-    railing(p, (-left + 0.1, -half + 0.1), (-left + 0.1, half - 0.1), high, "iron")
-    # Two concrete legs between the lanes hold the hall up.
-    for z in (-3.6, 3.6):
-        p.box((0, high + 2.4, z), (1.5, 4.9, 1.9), "concrete", 0.92, cuts=(1, 4, 1))
-        p.beam((-5.2, high + 5.1, z), (5.2, high + 5.1, z), 0.9, 0.6, "concrete", cuts=5)
-    hz = 7.0
-    p.box((0, high + 5.55, 0), (3.0, 0.5, hz * 2 - 1), "iron", cuts=(1, 1, 6))
-    bullwheel(p, 0.4, CABLE)
-    p.box((0, CABLE - 0.95, 0.4), (1.9, 0.9, 3.0), "paint#59616b", cuts=(1, 1, 2))
-    # The hood: a skirt of painted steel, curved glass between ribs, a flat top.
-    arc = [(5.75, 6.55), (5.95, 7.25), (5.95, 7.35), (5.80, 8.55), (5.25, 9.75), (4.25, 10.65), (2.9, 11.15), (2.7, 11.25), (0, 11.42)]
-    outline = [(x, y, 0) for x, y in arc] + [(-x, y, 0) for x, y in arc[-2::-1]]
-    stuff = ["paint#cfd4d8", "iron", "glass", "glass", "glass", "glass", "iron", "roof"]
-    zs = np.linspace(-hz, hz, 9)
-    rows = [[(x, y, z + (0.35 if z > 0 else -0.35) * (y > 9) * (abs(z) > hz - 0.1)) for z in zs] for x, y, _ in outline]
-    p.skin(rows, stuff + stuff[::-1])
-    p.skin([[(x * 0.985, y - 0.06, z) for x, y, z in r] for r in rows], "iron", flip=True)
-    for z in zs:
-        rib = [(x * 1.012, y + 0.05, z + (0.35 if z > 0 else -0.35) * (y > 9) * (abs(z) > hz - 0.1)) for x, y, _ in outline]
-        for a, b in zip(rib[2:-3], rib[3:-2]):
-            p.beam(a, b, 0.13, 0.10, "paint#cfd4d8", (0, 0, 1))
-    p.drift((0, 11.18, 0), (6.4, hz * 2 + 0.5), 0.40, seed=5, round_=0.5)
-    # Glass at both ends, above the way in.
-    for s in (-1, 1):
-        z = s * (hz + 0.02)
-        pts = [(x * 0.985, y, z + s * 0.33 * (y > 9)) for x, y, _ in outline if y > 9.0]
-        order = list(range(len(pts)))
-        p.add(pts, [order if s < 0 else order[::-1]], "glass")
-        for x in (-3.6, -1.8, 0, 1.8, 3.6):
-            p.beam((x, 9.0, z), (x, 10.9 - abs(x) * 0.1, z + s * 0.3), 0.08, 0.08, "paint#cfd4d8", (1, 0, 0))
-        p.beam((-5.7, 9.0, z), (5.7, 9.0, z), 0.18, 0.24, "paint#cfd4d8", cuts=4)
-        p.beam((s * LANE, CABLE + 0.75, -hz), (s * LANE, CABLE + 0.75, hz), 0.24, 0.32, "steel", cuts=6)
-        for z in np.arange(-6.6, 6.7, 0.95):
-            p.tube((s * (LANE - 0.55) - 0.08, CABLE + 0.42, z), (s * (LANE - 0.55) + 0.08, CABLE + 0.42, z), 0.27, "iron", sides=10)
-    p.tube((0, 11.3, -4.5), (0, 14.6, -4.5), 0.05, "steel").tube((0, 13.6, -4.5), (0.7, 13.6, -4.5), 0.03, "steel")
-    table(p, (8.9, high + 0.06, -5.6))
-    for z in (-7.3, 7.3):
-        lantern(p, (right - 0.45, high, z), 3.0)
-    p.box((-7.0, high + 1.2, 5.4), (1.6, 2.4, 3.4), "planks#8a6a50", cuts=(1, 2, 2), along=1)
-    p.box((-7.0, high + 2.46, 5.4), (2.1, 0.12, 3.9), "roof")
-    return p
-
-
 # --- Houses --------------------------------------------------------------------------------------
 
 
@@ -494,6 +174,7 @@ def house(k):
     base = 0.7
     top = lodge(p, (0, 0, 0), size, wall, (34, 30, 38)[k], True, 20 + k, base=base)
     long, wide, high = size
+    p.box((0, -0.8, 0), (long + 0.3, 1.8, wide + 0.3), "stone", 0.85)  # the ground is never quite even
     x = (-1.9, 2.3, 1.6)[k]
     p.box((x, top - 0.1, -1.0), (0.95, 2.6, 0.95), "stone", cuts=(1, 3, 1))
     p.box((x, top + 1.25, -1.0), (1.2, 0.16, 1.2), "concrete").drift((x, top + 1.33, -1.0), (1.2, 1.2), 0.2, round_=0.3)
@@ -533,20 +214,30 @@ def house(k):
 
 @model("arch")
 def arch(_):
+    """A wooden gate over a whole run. Its posts stand 14.2 m from the middle, so it is made larger or
+    smaller for the width of a run, and they reach far down because the ground there is uneven."""
     p = Part(31)
+    low, high, out = 8.3, 9.5, 14.2
     for s in (-1, 1):
-        x = s * 6
-        p.box((x, 0.15, 0), (1.35, 1.5, 1.35), "stone", 0.88)
-        p.tube((x, 0.6, 0), (x, 6.2, 0), 0.36, "beam", 0.33, 12, cuts=3)
-        p.tube((x, 0.95, 0), (x, 1.15, 0), 0.41, "iron", sides=12, caps=False)
-        p.tube((x - s * 0.1, 4.1, 0), (x - s * 2.1, 6.0, 0), 0.20, "beam", sides=9)
-        p.ball((x, -0.1, 0.2), (1.5, 0.75, 1.35), "snow", 4, 13, True, 0.05)
-        p.tube((x, 5.92, 0), (x, 6.12, 0), 0.40, "iron", sides=12, caps=False)
+        x = s * out
+        p.box((x, -1.35, 0), (1.5, 4.9, 1.5), "stone", 0.88, cuts=(1, 3, 1))
+        p.tube((x, 1.0, 0), (x, high + 0.1, 0), 0.40, "beam", 0.36, 12, cuts=4)
+        p.tube((x, 1.12, 0), (x, 1.34, 0), 0.46, "iron", sides=12, caps=False)
+        p.tube((x - s * 0.1, 5.6, 0), (x - s * 2.8, low, 0), 0.22, "beam", sides=9)
+        for y in (low, high):
+            p.tube((x, y - 0.13, 0), (x, y + 0.13, 0), 0.44, "iron", sides=12, caps=False)
+        p.ball((x, 0.9, 0.2), (1.6, 0.55, 1.45), "snow", 4, 13, True, 0.05)
     for z in (-0.27, 0.27):
-        p.tube((-7.3, 6.42, z), (7.3, 6.42, z), 0.27, "beam", 0.25, 10, cuts=6)
-    p.tube((-6.0, 5.35, 0), (6.0, 5.35, 0), 0.15, "beam", sides=8, cuts=4)
-    p.box((0, 5.55, 0.32), (4.6, 0.95, 0.10), "planks#8a6448!", along=0)
-    p.drift((0, 6.60, 0), (14.5, 0.95), 0.30, seed=3, round_=0.34)
+        for y in (low, high):
+            p.tube((-out - 1.0, y, z), (out + 1.0, y, z), 0.20, "beam", sides=9, cuts=9)
+    xs = np.linspace(-out, out, 13)
+    for i, (a, b) in enumerate(zip(xs, xs[1:])):
+        up = i % 2 == 0
+        p.tube((a, low if up else high, 0), (b, high if up else low, 0), 0.11, "beam", sides=7, caps=False)
+    p.box((0, 7.45, 0.12), (6.4, 1.25, 0.12), "planks#8a6448!", along=0)
+    for x in (-2.6, 2.6):
+        p.tube((x, 8.0, 0.12), (x, low, 0.12), 0.03, "iron", sides=5, caps=False)
+    p.drift((0, high + 0.17, 0), (2 * out + 2.0, 0.95), 0.32, seed=3, round_=0.34)
     return p
 
 

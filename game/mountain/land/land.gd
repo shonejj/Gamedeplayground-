@@ -34,6 +34,8 @@ var skyline: Skyline  # how high the peaks around stand
 var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
 var trees: PackedFloat32Array
 var tree_table: PackedInt32Array
+var solids := Solids.new()  # walls: houses, stations, railings
+var ways := Solids.new()  # stairs, doors and the like, where nothing may stand
 ## Round things to bump into: Vector4(x, z, radius, top) by 8 m square.
 var _solids := {}
 var _heights: PackedFloat32Array  # including the tops of rocks
@@ -344,12 +346,6 @@ func bank_at(at: Vector3) -> float:
 	return 0.0
 
 
-## Is the ground more level on the other side? Used to put things on the better side of a run.
-func is_steep_beside(at: Vector3, aside: Vector3) -> bool:
-	var here := absf(height_at(at.x + aside.x, at.z + aside.z) - at.y)
-	return here < absf(height_at(at.x - aside.x, at.z - aside.z) - at.y)
-
-
 func add_solid(at: Vector3, radius: float, top: float) -> void:
 	var key := Vector2i(floori(at.x / 8.0), floori(at.z / 8.0))
 	if key not in _solids:
@@ -379,7 +375,18 @@ func touching(at: Vector3, radius: float) -> Vector4:
 				var overlap := solid.z + radius - Vector2(at.x - solid.x, at.z - solid.y).length()
 				if overlap > best.z:
 					best = Vector4(solid.x, solid.y, overlap, 0.0)
-	return _touching_tree(at, radius, best)
+	return _touching_tree(at, radius, solids.touching(at, radius, best))
+
+
+## Whether something can be put on this place: even ground, no run, nothing there already, and no
+## door or stairs that must stay open.
+func has_room(at: Vector3, room: float) -> bool:
+	if cover_at(at.x, at.z).r > 0.05 or normal_at(at.x, at.z, 2.0).y < 0.95:
+		return false
+	for flag: Dictionary in places.flags:
+		if Vector2(at.x - flag.p[0], at.z - flag.p[2]).length() < room + 0.8:
+			return false
+	return touching(at, room) == Vector4.ZERO and ways.is_free(at, room)
 
 
 func _touching_tree(at: Vector3, radius: float, best: Vector4) -> Vector4:

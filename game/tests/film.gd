@@ -64,17 +64,12 @@ func _film_title() -> void:
 func _film_gondola() -> void:
 	_quick_start()
 	var lift := _game.lifts[0]
-	_rider.place(lift._stop_spots[0] - lift._side * 5.0, 0.0)
+	_rider.place(lift.stations[0].on_deck(6.0, 0.0), 0.0)
 	_game.camera.snap()
 	_game.hud.ride_wanted.emit(true)
 	for i in 400:
 		await _wait(0.05)
-		var next := INF
-		for car in lift._count:
-			var place := lift._place_of(car)
-			if place.y > 0.0:
-				next = minf(next, absf(lift._stops[0] - place.x))
-		if next < 22.0:
+		if lift._next_car().y < 3.0:
 			break
 	_action()
 	await _wait(3.0)

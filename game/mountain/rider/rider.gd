@@ -69,6 +69,7 @@ var flight := Flight.new()
 var skating := Skating.new()
 var on_skates := false  # on the ice, and in a jump from there
 var feats: Feats
+var passenger := Passenger.new(self)
 
 ## Where everything is drawn: between two movement steps, so fast screens see even movement.
 var visible_position := Vector3.ZERO
@@ -103,10 +104,6 @@ var _stuck_time := 0.0
 var _stuck_at := Vector3.ZERO
 var _down := 0.0  # seconds left lying in the snow
 var _whirl := Vector2.ZERO  # turns and flips asked for by a swipe, in radians
-var _boarding := 1.0
-var _board_from := Vector3.ZERO
-var _path: Array[Vector3] = []  # the way to the car
-var _let_go := false  # of the stick, since asking for a lift
 var _leaned := 0.0  # seconds spent pushing against a bank of snow
 
 
@@ -126,7 +123,7 @@ func place(at: Vector3, facing: float) -> void:
 	_turning = 0.0
 	_squeeze = 0.0
 	bank = 0.0
-	_path.clear()
+	passenger.forget()
 	combo.drop()
 	cut()
 
@@ -174,8 +171,9 @@ func _process(_delta: float) -> void:
 	visible_position.y += lerpf(_soft_before, _soft, t)
 	visible_heading = lerp_angle(_heading_before, heading, t) + lerpf(_twist_before, _twist, t)
 	visible_up = _up_before.lerp(up, t).normalized()
-	if state == State.RIDE and _boarding >= 1.0:
-		visible_position = lift.seat().origin
+	if state == State.RIDE:
+		visible_position = passenger.shown_place()
+		visible_up = lift.seat(true).basis.y
 
 
 func _physics_process(delta: float) -> void:
@@ -206,9 +204,9 @@ func _physics_process(delta: float) -> void:
 		State.GLIDE:
 			_glide(delta)
 		State.WAIT:
-			_go_to_car(delta)
+			passenger.walk(delta)
 		State.RIDE:
-			_ride(delta)
+			passenger.ride(delta)
 		State.FALL:
 			_slide_to_rest(delta)
 		State.SKATE:
@@ -217,8 +215,7 @@ func _physics_process(delta: float) -> void:
 	if state != State.RIDE and state != State.WAIT:
 		_turn_back_at_edge(delta)
 		_keep_out_of_stations()
-		if _squeeze <= 0.0:
-			_bump_into_things()
+		_bump_into_things()
 		_notice_being_stuck(delta)
 	height = position.y - land.floor_at(position)
 	if state == State.SKI or state == State.AIR or state == State.GLIDE:
@@ -763,91 +760,43 @@ func _updraft_at(at: Vector3) -> float:
 
 
 ## Called when the player asks for a ride. The rider goes to the platform alone and gets into the
-## next car.
+## next car, see Passenger.
 func wait_for(which: Lift, path: Array[Vector3]) -> void:
 	lift = which
 	state = State.WAIT
-	_path = path
-	_let_go = false
+	passenger.come(path)
 	climbing = false
 	drifting = false
 	bank = 0.0
 	combo.finish()
 
 
-## True once the rider stands where the cars come by.
-func is_at_car() -> bool:
-	return state == State.WAIT and _path.is_empty()
-
-
-func _go_to_car(delta: float) -> void:
-	var want := Vector3.ZERO
-	if not _path.is_empty():
-		var to := (_path[0] - position) * Vector3(1, 0, 1)
-		if to.length() < (0.5 if _path.size() == 1 else 1.4):
-			_path.pop_front()
-		else:
-			want = to.normalized() * minf(RUN_SPEED * 1.1, 2.0 + to.length() * 3.0)
-			heading = lerp_angle(heading, atan2(-to.x, -to.z), 1.0 - exp(-9.0 * delta))
-	else:
-		heading = lerp_angle(heading, lift.facing(), 1.0 - exp(-6.0 * delta))
-	velocity = Vector3(velocity.x, 0.0, velocity.z).lerp(want, 1.0 - exp(-9.0 * delta))
-	position += velocity * delta
-	_stand_on(land.floor_at(position + Vector3.UP * 0.5))
-	_lean(Vector3.UP, 9.0, delta)
-	# Any new push on the stick means the player has changed their mind.
-	_let_go = _let_go or _stick.length() < 0.2
-	if (_let_go and _stick.length() > 0.5) or _jump_wish > 0.0:
-		_jump_wish = 0.0
-		lift = null
-		_path.clear()
-		state = State.WALK
-
-
-func board(which: Lift) -> void:
-	lift = which
-	state = State.RIDE
-	velocity = Vector3.ZERO
-	_boarding = 0.0
-	_board_from = position
-	_path.clear()
-	boarded.emit()
-
-
-func _ride(delta: float) -> void:
-	var seat := lift.seat()
-	if _boarding < 1.0:
-		_boarding = minf(_boarding + delta * 1.8, 1.0)
-		var t := smoothstep(0.0, 1.0, _boarding)
-		seat.origin = _board_from.lerp(seat.origin, t) + Vector3.UP * sin(t * PI) * 1.2
-	velocity = ((seat.origin - position) / delta).limit_length(30.0)
-	position = seat.origin
-	heading = lerp_angle(heading, seat.basis.get_euler().y, 1.0 - exp(-10.0 * delta))
-	up = Vector3.UP
-	bank = 0.0
-	lift.hurry = tucked
-	if _jump_wish > 0.0:
-		_jump_wish = 0.0
-		hop_off()
-
-
 ## Leave the car anywhere. In mid-air that means falling, with time to open the wing.
 func hop_off() -> void:
-	var stop := lift.stop_near(position)
-	var out := lift.way_out()
+	var out := lift.seat().basis.x
+	passenger.forget()
 	lift.release()
 	lift = null
-	if stop != Vector3.INF:
-		# Hop onto the platform, towards the stairs.
-		var time := 0.75
-		velocity = (stop - position) / time + Vector3.UP * GRAVITY * time / 2.0
-		_face(out)
-		_leave_ground()
-		_has_jumped = true
-		return
-	velocity = velocity * 0.6 + Vector3.UP * 3.0 + forward().cross(Vector3.UP) * 3.5
+	velocity = velocity * 0.6 + Vector3.UP * 3.0 + out * 3.5
 	_leave_ground()
 	_has_jumped = true
+
+
+func wants_to_go() -> bool:
+	return _stick.length() > 0.5
+
+
+## Whether jump was pressed. Asking uses the press up.
+func wants_to_jump() -> bool:
+	var wish := _jump_wish > 0.0
+	_jump_wish = 0.0
+	return wish
+
+
+## Feet on the floor and upright.
+func stand_here() -> void:
+	_stand_on(land.floor_at(position + Vector3.UP * 0.5))
+	_lean(Vector3.UP, 9.0, get_physics_process_delta_time())
 
 
 # --- The world pushes back -----------------------------------------------------------------------
@@ -884,12 +833,19 @@ func _keep_out_of_stations() -> void:
 
 
 func _bump_into_things() -> void:
-	var hit := land.touching(position, 0.40 if state == State.WALK else 0.55)
-	if hit.z <= 0.0:
-		return
-	var out := Vector3(position.x - hit.x, 0.0, position.z - hit.y).normalized()
-	position += out * hit.z
-	bump(out, 0.0)
+	var wide := 0.40 if state == State.WALK else 0.55
+	# In a corner two walls push one after the other.
+	for i in 3:
+		var hit := (
+			land.touching(position, wide)
+			if _squeeze <= 0.0
+			else land.solids.touching(position, wide, Vector4.ZERO)
+		)
+		if hit.z <= 0.0:
+			return
+		var out := Vector3(position.x - hit.x, 0.0, position.z - hit.y).normalized()
+		position += out * hit.z
+		bump(out, 0.0)
 
 
 ## Something solid or somebody is in the way. out: away from it. theirs: how fast it comes closer

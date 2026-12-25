@@ -5,6 +5,9 @@ const WORLD := "res://mountain/world/"
 
 const NEAR_BY := 130.0  # things so close together are drawn at once
 
+## Tests without a screen cannot ask the graphics card where things are, so it is noted down.
+static var is_noting := false
+
 static var _meshes := {}
 static var _materials := {}
 
@@ -19,13 +22,16 @@ static func mesh(id: String) -> Mesh:
 	return _meshes[id]
 
 
-## kind: "things" on the ground, "sky" for things in the air, "wing", "boulder".
+## kind: "things" on the ground, "sky" for things in the air, "wing", "boulder", "glass".
 static func material(kind: String) -> ShaderMaterial:
 	if kind in _materials:
 		return _materials[kind]
 	var made := ShaderMaterial.new()
 	made.set_shader_parameter("surface_tex", load(WORLD + "surface.png"))
 	_materials[kind] = made
+	if kind == "glass":
+		made.shader = load("res://mountain/core/glass.gdshader")
+		return made
 	if kind == "boulder":
 		made.shader = load("res://mountain/land/boulder.gdshader")
 		made.set_shader_parameter("rock_tex", load(WORLD + "rock.png"))
@@ -75,6 +81,8 @@ static func many(
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = group
 	node.material_override = material(kind)
+	if is_noting:
+		node.set_meta(&"spots", spots)
 	parent.add_child(node)
 	return node
 

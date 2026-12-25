@@ -136,7 +136,7 @@ func _hear_dive() -> void:
 
 func _hear_cabin() -> void:
 	var lift := _game.lifts[0]
-	_rider.place(lift._stop_spots[0] - lift._side * 5.0, 0.0)
+	_rider.place(lift.stations[0].on_deck(6.0, 0.0), 0.0)
 	_game.hud.ride_wanted.emit(true)
 	for i in 400:
 		await _wait(0.05)

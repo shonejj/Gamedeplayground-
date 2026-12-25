@@ -267,7 +267,7 @@ func _hockey() -> void:
 
 func _gondola() -> void:
 	_put(_spot("base", 20.0, 2.0), _spot("base", 0.0, -115.0))
-	_rider.place(_game.lifts[0]._stop_spots[0], 0.0)
+	_rider.place(_game.lifts[0].stations[0].on_deck(11.0, 0.0), 0.0)
 	await _wait(0.5)
 	await _snap("station")
 	_game.hud.ride_wanted.emit(true)
@@ -280,7 +280,7 @@ func _gondola() -> void:
 
 
 func _chair() -> void:
-	_rider.place(_game.lifts[1]._stop_spots[0], 0.0)
+	_rider.place(_game.lifts[1].stations[0].on_deck(10.8, 0.0), 0.0)
 	_game.camera.snap()
 	_game.hud.ride_wanted.emit(true)
 	for i in 60:
