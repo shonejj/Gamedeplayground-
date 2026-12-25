@@ -4,7 +4,9 @@
 // as a browser does when memory runs out, and checks that the game goes on in the same place by itself.
 //   node tools/web_test.cjs build/web [folder for screenshots] [desktop|phone|upright...]
 // Without a graphics card everything is drawn by the processor, so give it a few minutes.
-const { chromium, devices } = require("playwright");
+// BROWSER=firefox or webkit (what iPhones use) tests that one, only as a computer.
+const playwright = require("playwright");
+const { devices } = playwright;
 const fs = require("fs"), http = require("http"), path = require("path");
 
 const [root, shots, ...only] = process.argv.slice(2);
@@ -92,7 +94,9 @@ async function dragStick(context, page) {
 
 server.listen(0, async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  const kind = process.env.BROWSER || "chromium";
+  if (kind !== "chromium") only.splice(0, only.length, "desktop"); // fingers need Chromium
+  const browser = await playwright[kind].launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   // Drawn without a graphics card, so with few pixels: newer browsers take seconds for a big picture.
   const { defaultBrowserType, ...phone } = { ...devices["iPhone 13 landscape"], deviceScaleFactor: 0.6 };
   const { defaultBrowserType: _, ...upright } = { ...devices["iPhone 13"], deviceScaleFactor: 0.6 };

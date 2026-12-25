@@ -21,8 +21,13 @@ jobs:
       - run: tools/check.sh
 
   browser-test:
+    name: browser-test (${{ matrix.browser }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit] # webkit is what iPhones use
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-godot
@@ -30,12 +35,12 @@ jobs:
       - run: tools/export.sh web
       - run: |
           npm install --no-save playwright@1.66.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps ${{ matrix.browser }}
           mkdir -p build/shots
-          node tools/web_test.cjs build/web build/shots
+          BROWSER=${{ matrix.browser }} node tools/web_test.cjs build/web build/shots
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: browser-screenshots, path: build/shots, retention-days: 14 }
+        with: { name: "browser-screenshots-${{ matrix.browser }}", path: build/shots, retention-days: 14 }
 
   docs:
     runs-on: ubuntu-24.04
