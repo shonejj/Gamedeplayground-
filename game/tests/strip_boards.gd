@@ -224,7 +224,7 @@ func _hanging() -> void:
 func _on_the_chair() -> void:
 	for id: String in ["snowboard", "surfer", "sledge"]:
 		_with(id)
-		_rider.place(_game.lifts[1]._stop_spots[0], 0.0)
+		_rider.place(_game.lifts[1].stations[0].on_deck(10.8, 0.0), 0.0)
 		_game.hud.ride_wanted.emit(true)
 		for i in 200:
 			await _wait(0.25)

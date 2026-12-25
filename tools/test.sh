@@ -8,6 +8,14 @@ cd "$(dirname "$0")/.."
 G="${GODOT:-.tools/godot}"
 D="$(mktemp -d)"
 trap 'rm -rf "$D"' EXIT
+# A test that does not load would run until its time is up.
+for scene in $(printf '%s\n' "$@" | cut -d' ' -f1 | sort -u); do
+  if XDG_DATA_HOME="$D/home" timeout 60 "$G" --headless --audio-driver Dummy --path game --quit-after 3 \
+    "res://tests/${scene}_test.tscn" -- none 2>&1 | grep -aA2 -E "Parse Error|SHADER ERROR|Cannot open file"; then
+    echo "FAILED: $scene does not load"
+    exit 1
+  fi
+done
 i=0
 for group in "$@"; do
   i=$((i + 1))

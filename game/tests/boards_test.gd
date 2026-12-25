@@ -270,7 +270,7 @@ func test_lifts_take_it_along() -> void:
 	for gear in Gear.all():
 		lift.release()
 		_take(gear.id)
-		_rider.place(lift._stop_spots[0], 0.0)
+		_rider.place(lift.stations[0].on_deck(10.8, 0.0), 0.0)
 		await _wait(0.2)
 		_game.hud.ride_wanted.emit(true)
 		var seconds := 0.0

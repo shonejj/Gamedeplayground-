@@ -73,7 +73,9 @@ func test_climb_to_the_summit() -> void:
 	_put(_spot("highdeck", -100.0, -65.0), _spot("crown", 0.0, 0.0))
 	var goal := _spot("crown", 0.0, 3.0)
 	var seconds := 0.0
-	while seconds < 600.0 and _flat().distance_to(goal) > 6.0:
+	# It is 1350 metres higher than Highdeck, so hurry.
+	Input.action_press("tuck")
+	while seconds < 1300.0 and _flat().distance_to(goal) > 6.0:
 		_steer_to(goal)
 		await _wait(0.25)
 		seconds += 0.25

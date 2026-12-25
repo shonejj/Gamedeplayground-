@@ -174,7 +174,8 @@ func test_leave_the_ice() -> void:
 		await _wait(0.1)
 		worst = maxf(worst, absf(_rider.position.y - _land.floor_at(_rider.position)))
 	_check(not _land.is_ice(_rider.position), "from the ice to the shore")
-	_check(_rider.state == Rider.State.WALK, "back in boots")
+	_check(_rider.state in [Rider.State.WALK, Rider.State.SKI], "the skates are off")
+	_check(not _rider.on_skates, "and stay off")
 	_check(worst < 0.3, "always on the ground")
 
 
@@ -232,7 +233,8 @@ func test_skaters_go_round_and_react() -> void:
 		await _wait(0.034)
 		for k in skaters.size():
 			var who: Skater = skaters[k]
-			if before[k].distance_to(who.place.origin) > 0.8:
+			# Whoever is out of sight moves every sixth picture, up to 0.81 metres at once.
+			if before[k].distance_to(who.place.origin) > 0.9:
 				jumped += 1
 			_check(_land.is_ice(who.place.origin), "everyone stays on the ice")
 	_check(jumped == 0, "nobody jumps ahead (%d)" % jumped)

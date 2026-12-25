@@ -41,6 +41,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 	quality.set_process(false)
 	_game._veil.visible = false
+	_game._flight.set_process(false)
+	_game.camera.make_current()
 	if OS.has_environment("NEAR"):
 		var near := float(OS.get_environment("NEAR"))
 		_game.forest.set_ranges(near, near * 0.5)
