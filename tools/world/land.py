@@ -53,12 +53,12 @@ def beside(pad, x=0.0, z=0.0):
 
 # Runs: half width, how steep they like to be, and the places they pass. A planner finds the way between.
 PISTES = {
-    "Long Ribbon": (20, 0.25, [beside("highdeck", -34, 17), (-460, -310), (-30, 60), (-460, 480), beside("base", 0, -25)]),
+    "Long Ribbon": (20, 0.25, [beside("highdeck", -34, 17), (-460, -310), (-30, 60), (-460, 480), beside("base", 52, -34)]),
     "Great White": (18, 0.33, [beside("crown", -15, 12), (-930, -1340), (-960, -900), (-1090, -440), (-790, 260), (-600, 740), beside("base", -36, 0)]),
     "Flag Run": (21, 0.24, [beside("pine_top", -25, 40), (860, 380), (1000, 700), beside("pine_base", 0, -30)]),
     "Moonlight": (15, 0.30, [beside("raven", 0, 16), (-1340, -380), (-1480, 120), (-1250, 600), (-1080, 730)]),
     "Sister's Way": (16, 0.28, [beside("sister", -20, 20), (880, -740), (960, -480), beside("pine_top", 0, -40)]),
-    "Valley Road": (13, 0.05, [beside("pine_base", -25, -5), (480, 1400), (60, 1420), beside("base", 90, 40), beside("base", 30, 10)]),
+    "Valley Road": (13, 0.05, [beside("pine_base", -25, -5), (480, 1390), (120, 1350), (-110, 1318), beside("base", 78, 18)]),
 }
 # How hard a run is, as ski areas show it: blue for everybody, red, black.
 LEVELS = {"Long Ribbon": 0, "Great White": 2, "Flag Run": 0, "Moonlight": 1, "Sister's Way": 1, "Valley Road": 0}
@@ -67,7 +67,7 @@ GORGE = [(660, -1520), (600, -1280), (410, -960), (450, -660), (600, -380), (500
          (430, 740), (300, 940), (220, 1110), (170, 1270)]
 LAKE = (-1200, 1000, 260, 112.0)  # x, z, radius, water level
 # Swept ice. Fields: x, z, half their size, radius of the corners. Trail: middle x and z, half its width and depth.
-ICE = {"rink": (-985, 940, 34, 18, 18), "hockey": (-975, 992, 21, 11.5, 6), "trail": (-1199, 976, 250, 200)}
+ICE = {"rink": (-985, 940, 34, 18, 18), "hockey": (-975, 992, 21, 11.5, 6), "trail": (-1199, 976, 258, 200)}
 
 
 def curve(points, step=STEP):
