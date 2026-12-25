@@ -4,7 +4,7 @@ extends Node3D
 ## on the lake, and shafts of sunlight falling between the trees beside the runs.
 
 const LONG := 30.0  # of a shaft of light, in metres
-const VALLEY := 36  # so many banks lie in the woods
+const VALLEY := 48  # so many banks lie in the woods
 
 var land: Land
 
@@ -28,7 +28,7 @@ func _add_mist() -> void:
 	if RenderingServer.get_current_rendering_method() != "forward_plus":
 		# The full renderer has real fog in the gorge.
 		for bank: Array in Land.places.mist:
-			spots.append(_bank(Land.vec(bank) + Vector3.DOWN * 8.0, 62.0, 24.0))
+			spots.append(_bank(Land.vec(bank) + Vector3.DOWN * 14.0, 105.0, 42.0))
 	var lake: Array = Land.places.lake
 	for i in 7:
 		var a := i * TAU / 7.0
@@ -36,13 +36,13 @@ func _add_mist() -> void:
 		var at := Vector3(lake[0] + cos(a) * out, lake[3] + 5.0, lake[1] + sin(a) * out)
 		spots.append(_bank(at, 46.0, 9.0))
 	var found := 0
-	for i in 4000:
+	for i in 6000:
 		if found >= VALLEY:
 			break
-		var x := random.randf_range(-900.0, 900.0)
-		var z := random.randf_range(-500.0, 900.0)
+		var x := random.randf_range(-1800.0, 1800.0)
+		var z := random.randf_range(-900.0, 1800.0)
 		var here := land.height_at(x, z)
-		if here > 480.0 or land.touching(Vector3(x, here, z), 6.0) == Vector4.ZERO:
+		if here > 850.0 or land.touching(Vector3(x, here, z), 6.0) == Vector4.ZERO:
 			continue
 		var around := 0.0
 		for k in 6:
@@ -76,7 +76,7 @@ func _add_light() -> void:
 		for i in range(2, run.size() - 2, 2):
 			var middle := Land.vec(run[i])
 			# From the run towards the sun until there are trees: light falls through them here.
-			for step in range(12, 40, 4):
+			for step in range(14, 56, 6):
 				var edge := middle + aside * step
 				edge.y = land.height_at(edge.x, edge.z)
 				if land.touching(edge, 2.5) == Vector4.ZERO:

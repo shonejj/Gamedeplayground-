@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 #include "res://mountain/core/color.gdshaderinc"
 
+global uniform float world_half; // the playable square runs from -world_half to world_half, in metres
+
 const int PLAIN = 0; // a flat thing with a picture, or a ribbon
 const int RING = 1; // a few wisps chasing each other in a circle
 const int PUFF = 2; // particles: round enough to have a sunny and a shady side
@@ -57,7 +59,7 @@ void vertex() {
 		MODELVIEW_MATRIX = mat4(1.0);
 		VERTEX = seen.xyz;
 	} else if (kind == PUFF) {
-		sun = textureLod(surface_tex, (at.xz + 1024.0) / 2048.0, 1.0).b;
+		sun = textureLod(surface_tex, at.xz / (2.0 * world_half) + 0.5, 1.0).b;
 		float a = INSTANCE_CUSTOM.x;
 		vec2 corner = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * (VERTEX.xy * vec2(1.0 + stretch, 1.0));
 		vec4 seen = VIEW_MATRIX * vec4(at, 1.0);

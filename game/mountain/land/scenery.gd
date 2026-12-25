@@ -6,7 +6,7 @@ const TILE := 256.0
 ## How far away cliffs are drawn in detail, and cliffs and loose rocks at all, from fast devices to
 ## slow ones. Beyond that only the painted ground shows the stone.
 const CLIFF_NEAR: Array[float] = [290.0, 210.0, 0.0, 0.0]
-const CLIFF_FAR: Array[float] = [1500.0, 900.0, 600.0, 400.0]
+const CLIFF_FAR: Array[float] = [2200.0, 1300.0, 800.0, 500.0]
 const ROCK_FAR: Array[float] = [700.0, 400.0, 260.0, 160.0]
 const RED := Color("d9573f")
 const BLUE := Color("3b6fd1")
@@ -183,22 +183,30 @@ func _add_details() -> void:
 	for i in 8:
 		var a := i * TAU / 8.0
 		lamps.append(_spot(_on_ground(square[0] + cos(a) * 21.0, square[2] + sin(a) * 15.0)))
-	for p: Vector2 in [
-		Vector2(-52, 806), Vector2(-440, 452), Vector2(-792, 118), Vector2(-96, 588)
+	for p: Vector3 in [
+		Land.beside("village", 8.0, 6.0),
+		Land.beside("lakeside", -10.0, 12.0),
+		Land.beside("owl", 8.0, 8.0),
+		Land.beside("base", 74.0, -27.0)
 	]:
-		men.append(_spot(_on_ground(p.x, p.y), PI + p.x))
-	for p: Vector2 in [
-		Vector2(-66, 792), Vector2(-50, 795), Vector2(-436, 432), Vector2(-642, -432)
+		men.append(_spot(_on_ground(p.x, p.z), PI + p.x))
+	for p: Vector3 in [
+		Land.beside("village", -6.0, -8.0),
+		Land.beside("village", 10.0, -5.0),
+		Land.beside("lakeside", -6.0, -8.0),
+		Land.beside("raven", -2.0, 8.0)
 	]:
-		benches.append(_spot(_on_ground(p.x, p.y), p.y))
+		benches.append(_spot(_on_ground(p.x, p.z), p.z))
 	# Netting where a run passes a drop.
-	for run: Array in Land.places.runs.values():
+	for title: String in Land.places.runs:
+		var run: Array = Land.places.runs[title]
+		var wide: float = Land.places.looks[title][0]
 		for i in range(2, run.size() - 2):
 			var at := Land.vec(run[i])
 			var way := (Land.vec(run[i + 1]) - Land.vec(run[i - 1])) * Vector3(1, 0, 1)
 			for side: float in [-1.0, 1.0]:
 				var out := way.normalized().cross(Vector3.UP) * side
-				var edge := at + out * 14.0
+				var edge := at + out * (wide + 1.0)
 				var drop := (
 					land.height_at(edge.x, edge.z)
 					- land.height_at(edge.x + out.x * 9.0, edge.z + out.z * 9.0)

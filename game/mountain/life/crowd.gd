@@ -15,7 +15,7 @@ const JACKETS: Array[Color] = [
 	Color("4f9d5c"),
 	Color("f2efe6"),
 ]
-const SKIERS_PER_KM := 24.0
+const SKIERS_PER_KM := 14.0
 const GREETING := 4.2
 const BODY := 0.95  # how close the middles of two people can get
 const SKATERS := Vector3i(9, 6, 3)  # round the rink, around the lake, in the middle
@@ -265,8 +265,12 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 		if random.randf() < 0.8:
 			_idlers.add(seat, "bench", random.randf())
 	# Small groups in the village and by the flags.
-	var groups: Array[Vector3] = [Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-436, 0, 446)]
-	_gather(Vector3(-60, 0, 786), 24.0, 22, random)
+	var groups: Array[Vector3] = [
+		Land.beside("village"),
+		Land.beside("village", -15.0, -10.0),
+		Land.beside("lakeside", -6.0, 6.0)
+	]
+	_gather(Land.beside("village", 0.0, -14.0), 24.0, 22, random)
 	for flag: Dictionary in Land.places.flags:
 		groups.append(Land.vec(flag.p) + Vector3(6, 0, 5))
 	for middle in groups:
@@ -314,14 +318,14 @@ func _stand(at: Vector3, yaw: float, move: String, random: RandomNumberGenerator
 
 func _add_flyers(random: RandomNumberGenerator) -> void:
 	var middles: Array[Vector3] = [
-		Vector3(120, 0, -160),
-		Vector3(-330, 0, -60),
-		Vector3(330, 0, 220),
-		Vector3(-60, 0, 330),
-		Vector3(-560, 0, 260),
-		Vector3(520, 0, -380),
-		Vector3(-120, 0, -330),
-		Vector3(-700, 0, -120),
+		Vector3(240, 0, -420),
+		Vector3(-660, 0, -120),
+		Vector3(660, 0, 440),
+		Vector3(-160, 0, 560),
+		Vector3(-1100, 0, 560),
+		Vector3(1040, 0, -760),
+		Vector3(-160, 0, -560),
+		Vector3(-1400, 0, -240),
 	]
 	for i in middles.size():
 		var flyer := Flyer.new()

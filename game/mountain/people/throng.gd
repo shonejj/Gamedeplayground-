@@ -34,7 +34,9 @@ func setup(tints: Array[Color], random: RandomNumberGenerator) -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = group
 		node.material_override = People.material(true)
-		node.custom_aabb = AABB(Vector3(-1100, 0, -1100), Vector3(2200, 1300, 2200))
+		node.custom_aabb = AABB(
+			Vector3(-Land.HALF, 0, -Land.HALF), Vector3(2.0 * Land.HALF, 2400, 2.0 * Land.HALF)
+		)
 		add_child(node)
 		_groups.append(group)
 		var nobody := PackedInt32Array()

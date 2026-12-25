@@ -1,8 +1,6 @@
 extends Playing
 ## Skates, the rink, the puck and everyone else on the ice. Run with tools/check.sh.
 
-const FLAG := Vector2(-430, 440)
-
 
 func _rink() -> Oval:
 	return _land.ovals[0]
@@ -13,7 +11,7 @@ func _on_ice(x: float, z: float) -> Vector2:
 
 
 func test_skates_go_on_by_themselves() -> void:
-	_put(FLAG, Vector2(-496, 462))
+	_put(_spot("lakeside", 0.0, 0.0), _spot("lakeside", -66.0, 22.0))
 	_check(_rider.state == Rider.State.WALK, "at the flag you stand in boots")
 	var goal := Vector2(_rink().middle.x + 40.0, _rink().middle.z)
 	for i in 40:
@@ -27,7 +25,7 @@ func test_skates_go_on_by_themselves() -> void:
 
 
 func test_skis_make_way_for_skates() -> void:
-	_put(Vector2(-560, 560), Vector2(-620, 540), 17.0)
+	_put(_spot("lakeside", -130.0, 120.0), _spot("lakeside", -190.0, 100.0), 17.0)
 	await _wait(0.4)
 	_check(_rider.state == Rider.State.SKI, "whoever comes fast keeps their skis")
 	for i in 80:
@@ -169,10 +167,10 @@ func test_banks_hold_and_can_be_hopped() -> void:
 
 
 func test_leave_the_ice() -> void:
-	_put(Vector2(-446, 436), Vector2(-430, 425))
+	_put(_spot("lakeside", -16.0, -4.0), _spot("lakeside", 0.0, -15.0))
 	var worst := 0.0
 	for i in 60:
-		_steer_to(Vector2(-415, 405))
+		_steer_to(_spot("lakeside", 15.0, -35.0))
 		await _wait(0.1)
 		worst = maxf(worst, absf(_rider.position.y - _land.floor_at(_rider.position)))
 	_check(not _land.is_ice(_rider.position), "from the ice to the shore")

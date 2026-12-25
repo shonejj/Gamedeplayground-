@@ -79,6 +79,12 @@ func _tap(action: String) -> void:
 	await _wait(0.03)
 
 
+## A place on the map: so many metres east and south of the middle of a building place.
+func _spot(pad: String, east: float, south: float) -> Vector2:
+	var at := Land.beside(pad, east, south)
+	return Vector2(at.x, at.z)
+
+
 func _point(p: Array) -> Vector2:
 	return Vector2(p[0], p[2])
 

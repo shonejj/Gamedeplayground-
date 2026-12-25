@@ -144,6 +144,12 @@ func _put(at: Vector2, toward: Vector2, speed := 0.0, height := 0.0) -> void:
 	_game.land.refresh(_game.camera.position)
 
 
+## A place on the map: so many metres east and south of the middle of a building place.
+func _spot(pad: String, east: float, south: float) -> Vector2:
+	var at := Land.beside(pad, east, south)
+	return Vector2(at.x, at.z)
+
+
 ## A point on a run, and the next one along it.
 func _on_run(run: String, at: float) -> Array[Vector2]:
 	var line: Array = Land.places.runs[run]
@@ -186,7 +192,7 @@ func _jump() -> void:
 
 
 func _glide() -> void:
-	_put(Vector2(60, -300), Vector2(140, 100), 15.0, 60.0)
+	_put(_spot("highdeck", 60.0, 35.0), _spot("midway", 220.0, -10.0), 15.0, 60.0)
 	await _press("jump")
 	await _wait(0.5)
 	Input.action_press("move_up")
@@ -260,7 +266,7 @@ func _hockey() -> void:
 
 
 func _gondola() -> void:
-	_put(Vector2(-150, 617), Vector2(-170, 500))
+	_put(_spot("base", 20.0, 2.0), _spot("base", 0.0, -115.0))
 	_rider.place(_game.lifts[0]._stop_spots[0], 0.0)
 	await _wait(0.5)
 	await _snap("station")
@@ -268,7 +274,7 @@ func _gondola() -> void:
 	Input.action_press("tuck")
 	for i in 100:
 		await _wait(0.5)
-		if _rider.position.y > 250.0:
+		if _rider.position.y > 500.0:
 			break
 	await _snap("gondola")
 
@@ -279,20 +285,20 @@ func _chair() -> void:
 	_game.hud.ride_wanted.emit(true)
 	for i in 60:
 		await _wait(0.5)
-		if _rider.position.y > 250.0:
+		if _rider.position.y > 500.0:
 			break
 	await _snap("chair")
 
 
 func _walk() -> void:
-	_put(Vector2(-40, 800), Vector2(-60, 900))
+	_put(_spot("village", 20.0, 0.0), _spot("village", 0.0, 100.0))
 	Input.action_press("move_up")
 	await _wait(1.3)
 	await _snap("walk")
 
 
 func _stand() -> void:
-	_put(Vector2(-60, 780), Vector2(-60, 900))
+	_put(_spot("village", 0.0, -20.0), _spot("village", 0.0, 100.0))
 	await _wait(1.0)
 	await _snap("stand")
 
@@ -337,7 +343,7 @@ func _fall() -> void:
 
 
 func _climb() -> void:
-	_put(Vector2(-60, -420), Vector2(-170, -640))
+	_put(_spot("highdeck", -60.0, -85.0), _spot("crown", 0.0, 0.0))
 	Input.action_press("move_up")
 	await _wait(3.0)
 	await _snap("climb")
@@ -349,20 +355,20 @@ func _low() -> void:
 	for level: int in [3, 0]:
 		quality.level = level
 		quality.apply()
-		_put(Vector2(-60, -230), Vector2(-60, 0))
+		_put(_spot("highdeck", -60.0, 105.0), _spot("midway", 20.0, -110.0))
 		await _wait(0.3)
 		await _snap("quality_%d" % level)
 
 
 func _village() -> void:
-	_put(Vector2(-60, 780), Vector2(-60, 900))
+	_put(_spot("village", 0.0, -20.0), _spot("village", 0.0, 100.0))
 	Input.action_press("move_up")
 	await _wait(1.5)
 	await _snap("village")
 
 
 func _lake() -> void:
-	_put(Vector2(-450, 440), Vector2(-600, 520), 9.0)
+	_put(_spot("lakeside", -20.0, 0.0), _spot("lakeside", -170.0, 80.0), 9.0)
 	Input.action_press("move_up")
 	await _wait(2.0)
 	await _snap("lake")

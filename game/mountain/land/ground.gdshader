@@ -15,8 +15,8 @@ uniform sampler2D ice_tex : filter_linear_mipmap_anisotropic, repeat_enable; // 
 uniform sampler2D spark_tex : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D tracks_tex : filter_linear_mipmap_anisotropic, repeat_enable; // normal, hollows, loose snow
 uniform sampler2D lines_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float half_size = 1024.0;
-uniform float cell = 2.0;
+uniform float half_size = 2048.0;
+uniform float cell = 3.2;
 uniform float near_shadows = 380.0;
 
 uniform sampler2D trail_map : filter_linear, repeat_enable; // depth, thrown-up snow
@@ -39,7 +39,7 @@ varying vec3 flat_n;
 
 vec2 path_at(ivec2 spot) {
 	vec4 p = round(texelFetch(path_tex, clamp(spot, ivec2(0), textureSize(path_tex, 0) - 1), 0) * 255.0);
-	return vec2((p.r * 256.0 + p.g - 32768.0) * 0.01, (p.b * 256.0 + p.a) * 0.04);
+	return vec2((p.r * 256.0 + p.g - 32768.0) * 0.01, (p.b * 256.0 + p.a) * 0.1);
 }
 
 void vertex() {

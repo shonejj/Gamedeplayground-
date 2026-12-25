@@ -8,6 +8,7 @@ extends Node
 ## With --fixed-fps 144 or 40 it shows what a fast screen or a slow phone sees.
 
 const SCREEN := Vector2(1280, 720)
+const REACH := 1890.0  # how far from the middle of the world places are tried out
 
 var _game: Mountain
 var _rider: Rider
@@ -62,7 +63,7 @@ func _smooth(args: PackedStringArray) -> void:
 		await _watch("skate", 25.0, _figures)
 	if wanted != "" and wanted != "other":
 		return
-	_put(Vector2(20, -330), Vector2(20, 0), 14.0)
+	_put(_spot("highdeck", 20.0, 5.0), _spot("highdeck", 20.0, 335.0), 14.0)
 	_rider.position.y += 40.0
 	_rider.cut()
 	_rider.state = Rider.State.AIR
@@ -305,15 +306,15 @@ func _cost_of(node: Node, _path: String) -> void:
 func _stuck(args: PackedStringArray) -> void:
 	var part := int(args[0]) if args.size() > 0 else 0
 	var parts := int(args[1]) if args.size() > 1 else 1
-	var gap := float(args[2]) if args.size() > 2 else 45.0
+	var gap := float(args[2]) if args.size() > 2 else 90.0
 	_game.process_mode = Node.PROCESS_MODE_DISABLED
-	var side := int(1880.0 / gap)
+	var side := int(2.0 * REACH / gap)
 	var bad := 0
 	var all := 0
 	for i in side * side:
 		if i % parts != part:
 			continue
-		var at := Vector2(i % side, floori(float(i) / side)) * gap - Vector2.ONE * 940.0
+		var at := Vector2(i % side, floori(float(i) / side)) * gap - Vector2.ONE * REACH
 		var best := 0.0
 		var uphill := 0.0
 		for d in 8:
@@ -332,6 +333,12 @@ func _stuck(args: PackedStringArray) -> void:
 			bad += 1
 			print("STUCK %d %d  best %.0f m, %d of 8 ways blocked" % [at.x, at.y, best, uphill])
 	print("%d of %d places are hard to leave" % [bad, all])
+
+
+## A place on the map: so many metres east and south of the middle of a building place.
+func _spot(pad: String, east: float, south: float) -> Vector2:
+	var at := Land.beside(pad, east, south)
+	return Vector2(at.x, at.z)
 
 
 func _flat(p: Array) -> Vector2:

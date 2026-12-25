@@ -46,7 +46,7 @@ func _board_from_anywhere(lift: Lift) -> void:
 
 
 func test_ways_out_when_stuck() -> void:
-	var lost := Vector2(-690, 60)
+	var lost := _spot("owl", 110.0, -50.0)
 	_put(lost, lost + Vector2(0, 10))
 	await _wait(0.5)
 	_check(not _game.hud._back.is_visible_in_tree(), "no way out is offered to somebody at ease")
@@ -68,11 +68,11 @@ func test_ways_out_by_map() -> void:
 	Journey.reach("highdeck")
 	Journey.reach("lake")
 	for state: String in ["walk", "ride", "glide"]:
-		_put(Vector2(-60, 770), Vector2(-60, 700))
+		_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 		if state == "ride":
 			await _ride(_game.lifts[1], 0, true)
 		elif state == "glide":
-			_put(Vector2(0, -300), Vector2(100, -100), 12.0, 60.0)
+			_put(_spot("highdeck", 0.0, 35.0), _spot("highdeck", 100.0, 235.0), 12.0, 60.0)
 			await _wait(0.3)
 			await _tap("jump")
 			await _wait(1.0)
@@ -87,7 +87,7 @@ func test_ways_out_by_map() -> void:
 		_check(not get_tree().paused, "the game goes on")
 		_check(_near_flag("lake"), "from %s: at the lake (%s)" % [state, _rider.position])
 		_check(_rider.state in [Rider.State.WALK, Rider.State.SKI], "on the ground")
-	_put(Vector2(-300, 700), Vector2(-300, 600))
+	_put(_spot("base", -130.0, 85.0), _spot("base", -130.0, -15.0))
 	Journey.last_flag = "owl"
 	_game.menu.open()
 	_game.menu._on_back()
@@ -106,7 +106,7 @@ func _near_flag(id: String) -> bool:
 
 
 func test_touch_stick_appears_under_the_thumb() -> void:
-	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 	await _finger(0, Vector2(300, 420), true)
 	await _slide(0, Vector2(300, 420), Vector2(370, 420), 0.2)
 	_check(Input.get_action_strength("move_right") > 0.7, "the thumb pushes to the right")
@@ -123,7 +123,7 @@ func test_touch_stick_appears_under_the_thumb() -> void:
 
 
 func test_touch_drag_looks_around() -> void:
-	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 	await _wait(0.3)
 	var before := _game.camera.yaw
 	await _finger(3, Vector2(900, 300), true)
@@ -193,7 +193,7 @@ func test_touch_flicks_jump_fly_and_spin() -> void:
 	await _flick(Vector2(900, 400), Vector2(780, 395))
 	await _wait(0.2)
 	_check(absf(_rider.spin) > 0.8, "a flick sideways spins (%.1f)" % _rider.spin)
-	_put(Vector2(0, -600), Vector2(0, -400), 14.0, 60.0)
+	_put(_spot("crown", 170.0, 40.0), _spot("highdeck", 0.0, -65.0), 14.0, 60.0)
 	await _wait(0.1)
 	await _flick(Vector2(900, 400), Vector2(905, 290))
 	await _wait(0.1)

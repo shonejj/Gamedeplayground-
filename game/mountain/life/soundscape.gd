@@ -203,7 +203,7 @@ func _mix() -> Dictionary:
 		_pitch("blade", 0.80 + 0.35 * quick + 0.30 * spin + 0.10 * absf(rider.bank))
 	elif rider.state == Rider.State.FALL:
 		mix.scrape = clampf(speed / 9.0, 0.0, 0.5)
-	var high := clampf((rider.position.y - 150.0) / 800.0, 0.0, 1.0)
+	var high := clampf((rider.position.y - 200.0) / 1500.0, 0.0, 1.0)
 	mix.wind = (0.13 + 0.30 * high) * (1.0 - _trees * 0.35) * open
 	mix.forest = _trees * 0.34 * open
 	mix.rush = fast * fast * 0.75
@@ -246,7 +246,7 @@ func _call_birds(delta: float) -> void:
 	if _trees > 0.25:
 		var at := rider.position + out * _random.randf_range(18.0, 60.0) + Vector3.UP * 9.0
 		_hit("titmouse", at, 0.30)
-	elif rider.position.y > 380.0:
+	elif rider.position.y > 650.0:
 		var at := rider.position + out * _random.randf_range(60.0, 190.0) + Vector3.UP * 60.0
 		_hit("chough", at, 0.45)
 

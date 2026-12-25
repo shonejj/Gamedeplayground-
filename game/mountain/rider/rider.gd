@@ -16,7 +16,7 @@ signal fell(push: Vector3)
 enum State { WALK, SKI, AIR, GLIDE, WAIT, RIDE, FALL, SKATE }
 
 const GRAVITY := 13.0
-const EDGE := 985.0  # the wind turns you back here
+const EDGE := Land.HALF - 70.0  # the wind turns you back here
 
 const WALK_SPEED := 5.4
 const RUN_SPEED := 8.6

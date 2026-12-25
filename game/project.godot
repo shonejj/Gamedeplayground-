@@ -579,3 +579,11 @@ two_passes={
 "type": "float",
 "value": 0.0
 }
+world_half={
+"type": "float",
+"value": 2048.0
+}
+far_half={
+"type": "float",
+"value": 12288.0
+}
