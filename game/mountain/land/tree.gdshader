@@ -47,9 +47,9 @@ void fragment() {
 	vec3 dir = target / far;
 	float along = dot(VERTEX, dir);
 	float beside = length(VERTEX - dir * along);
-	float open = (1.0 - smoothstep(2.4, 4.6, beside)) * (1.0 - smoothstep(far - 5.5 - beside * 1.5, far - 2.5 - beside * 1.5, along));
+	float open = (1.0 - smoothstep(2.8, 4.4, beside)) * (1.0 - smoothstep(far - 5.5 - beside * 1.5, far - 2.5 - beside * 1.5, along));
 	float grid = pattern(FRAGCOORD.xy);
-	if ((grid < open * 0.88 || grid >= fades.x || grid < fades.y) && !IN_SHADOW_PASS) {
+	if ((grid < open * 1.1 || grid >= fades.x || grid < fades.y) && !IN_SHADOW_PASS) {
 		discard;
 	}
 	vec4 c = texture(branch_tex, UV);

@@ -45,6 +45,10 @@ func _physics_process(delta: float) -> void:
 		if absf(off.y) < 2.2 and off.x * off.x + off.z * off.z < reach * reach:
 			_rests[i] = 0.5
 			_knock(i, rider.velocity)
+
+
+## Between the movement steps too, so they swing evenly on fast screens.
+func _process(delta: float) -> void:
 	for i: int in _awake.duplicate():
 		var spring := _bend[i]
 		spring.step(delta)

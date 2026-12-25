@@ -4,8 +4,6 @@ render_mode cull_disabled;
 
 #include "built.gdshaderinc"
 
-uniform float strain = 0.0; // shivers more when pulled hard
-
 varying flat int stuff;
 varying vec3 paint;
 
@@ -13,8 +11,8 @@ void vertex() {
 	stuff = stuff_code(COLOR.a) % 16;
 	paint = COLOR.rgb;
 	float high = smoothstep(4.0, 7.0, VERTEX.y);
-	float t = TIME * (5.0 + strain * 6.0) + VERTEX.z * 1.7 + MODEL_MATRIX[3].x * 0.1;
-	VERTEX += NORMAL * sin(t + VERTEX.x * 2.3) * (0.012 + 0.035 * strain) * high * smoothstep(-0.6, 1.8, VERTEX.z);
+	float t = TIME * 5.0 + VERTEX.z * 1.7;
+	VERTEX += NORMAL * sin(t + VERTEX.x * 2.3) * 0.012 * high * smoothstep(-0.6, 1.8, VERTEX.z);
 }
 
 void fragment() {

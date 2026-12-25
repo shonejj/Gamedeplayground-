@@ -14,9 +14,12 @@ func test_soft_things_move_evenly() -> void:
 		await _watch("the wing", pace, _fly, func() -> Vector3: return _game.body._swing.at)
 		await _watch("a pole", pace, _knock_pole, _pole)
 		await _watch("a bridge", pace, _step_on_bridge, _bridge)
-		var flyer: Crowd.Flyer = _game.crowd._flyers[0]
+		var flyer: Crowd.Flyer = (_game.get_node("Crowd") as Crowd)._flyers[0]
 		await _watch(
-			"another wing", pace, func() -> void: pass, func() -> Vector3: return flyer.node.position
+			"another wing",
+			pace,
+			func() -> void: pass,
+			func() -> Vector3: return flyer.node.position
 		)
 	Engine.time_scale = 1.0
 
@@ -31,10 +34,12 @@ func _watch(what: String, pace: String, begin: Callable, place: Callable) -> voi
 	var speeds := 0.0
 	var changes := 0.0
 	var time := 0.0
+	var delta := get_process_delta_time()
 	while time < 1.5:
 		Engine.time_scale = PACES[pace] if PACES[pace] > 0.0 else _random.randf_range(0.35, 1.8)
+		# This arrives before anything has moved in the new picture: what is to be seen now took the
+		# time of the picture before.
 		await get_tree().process_frame
-		var delta := get_process_delta_time()
 		time += delta
 		var now: Vector3 = place.call()
 		var speed := (now - before) / delta
@@ -43,6 +48,7 @@ func _watch(what: String, pace: String, begin: Callable, place: Callable) -> voi
 			changes += (speed - last).length_squared()
 		last = speed
 		before = now
+		delta = get_process_delta_time()
 	var shaky := sqrt(changes / maxf(speeds, 1e-9))
 	print("  soft: %-12s at %-6s changes its speed by %3.0f %%" % [what, pace, shaky * 100.0])
 	_check(speeds > 1e-6 and shaky < SHAKY, "%s moves evenly at %s (%.2f)" % [what, pace, shaky])
@@ -64,8 +70,7 @@ func _knock_pole() -> void:
 
 
 func _pole() -> Vector3:
-	var gates := _gates()
-	return gates._shown.get_instance_transform(3) * Vector3(0.0, 1.5, 0.0) - gates.spots[3].origin
+	return _gates()._bend[3].at
 
 
 func _gates() -> Gates:

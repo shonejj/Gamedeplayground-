@@ -8,7 +8,7 @@ export GODOT="${GODOT:-.tools/godot}"
 [ -x "$GODOT" ] || GODOT="$(command -v godot)"
 BIN=""
 [ -d .venv/bin ] && BIN=".venv/bin/"
-SCENES="mountain feel ice boards legs front lift overlap world cosy"
+SCENES="mountain feel ice boards legs front soft lift overlap world cosy"
 
 "${BIN}gdformat" --check game
 "${BIN}gdlint" game
@@ -64,6 +64,7 @@ legs
 front
 world land view
 cosy
+soft
 play
 GROUPS
 fi | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'play {}'

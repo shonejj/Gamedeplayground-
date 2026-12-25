@@ -42,9 +42,9 @@ void fragment() {
 		vec3 dir = target / far;
 		float along = dot(VERTEX, dir);
 		float beside = length(VERTEX - dir * along);
-		float open = (1.0 - smoothstep(2.6, 5.0, beside)) * (1.0 - smoothstep(far - 5.5 - beside * 1.5, far - 2.5 - beside * 1.5, along));
+		float open = (1.0 - smoothstep(3.0, 4.6, beside)) * (1.0 - smoothstep(far - 5.5 - beside * 1.5, far - 2.5 - beside * 1.5, along));
 		float grid = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-		if (grid < open * 0.86) {
+		if (grid < open * 1.1) {
 			discard;
 		}
 	}

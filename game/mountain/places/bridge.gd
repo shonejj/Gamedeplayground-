@@ -22,11 +22,17 @@ var _planks: MultiMesh
 var _places: Array[Transform3D] = []
 var _rope: ShaderMaterial
 var _last_foot := 0.0
+## How far every link hangs down and out: at the last movement step, and at the one before.
+var _bend := PackedVector2Array()
+var _bend_before := PackedVector2Array()
+var _is_near := false
 
 
 func _ready() -> void:
 	_down.resize(LINKS)
 	_down_speed.resize(LINKS)
+	_bend.resize(LINKS)
+	_bend_before.resize(LINKS)
 	deck.dip = _down
 	var across := Vector3.RIGHT.rotated(Vector3.UP, deck.yaw)
 	var count := int(deck.half.y * 2.0 / PLANK)
@@ -68,7 +74,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if rider.position.distance_to(deck.centre) > deck.half.y + NEAR:
+	_is_near = rider.position.distance_to(deck.centre) < deck.half.y + NEAR
+	if not _is_near:
 		return
 	var p := (rider.position - deck.centre).rotated(Vector3.UP, -deck.yaw)
 	var is_on := absf(p.x) < deck.half.x and absf(p.z) < deck.half.y
@@ -91,7 +98,15 @@ func _physics_process(delta: float) -> void:
 	if is_on:  # it takes you along
 		var across := Vector3.RIGHT.rotated(Vector3.UP, deck.yaw)
 		rider.position += across * (deck.out(p.z) - before)
-	_show()
+	_bend_before = _bend.duplicate()
+	for i in LINKS:
+		_bend[i] = Vector2(_down[i], _side.at.x * sin(PI * i / (LINKS - 1)))
+
+
+## Drawn between two movement steps, like the rider, so it sways evenly on every screen.
+func _process(_delta: float) -> void:
+	if _is_near:
+		_show(Engine.get_physics_interpolation_fraction())
 
 
 func _sink(delta: float, spot: float, weight: float) -> void:
@@ -108,12 +123,11 @@ func _sink(delta: float, spot: float, weight: float) -> void:
 	deck.dip = _down
 
 
-func _show() -> void:
+func _show(part: float) -> void:
 	var across := Vector3.RIGHT.rotated(Vector3.UP, deck.yaw)
 	var bend := PackedVector2Array()
 	for i in LINKS:
-		var free := sin(PI * i / (LINKS - 1))
-		bend.append(Vector2(_down[i], _side.at.x * free))
+		bend.append(_bend_before[i].lerp(_bend[i], part))
 	_rope.set_shader_parameter("bend", bend)
 	for i in _places.size():
 		var k := float(i) / (_places.size() - 1) * (LINKS - 1)
