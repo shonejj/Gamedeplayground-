@@ -244,8 +244,20 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		const counted = answer.body.pipeThrough(new TransformStream({
 			transform(bytes, out) { fetched += bytes.length; showLoading(); out.enqueue(bytes); },
 		}));
-		await kept.put(url, new Response(counted, { headers: { "content-type": "application/octet-stream" } }));
+		const stored = kept.put(url, new Response(counted, { headers: { "content-type": "application/octet-stream" } }));
+		await Promise.race([stored, stalled()]);
 		return kept.match(url);
+	}
+
+	// Fails when nothing has arrived for a while. The package is then loaded the usual way.
+	function stalled() {
+		return new Promise((_, fail) => {
+			let before = -1;
+			const watch = setInterval(() => {
+				if (fetched === before) { clearInterval(watch); fail(new Error("stalled")); }
+				before = fetched;
+			}, 12000);
+		});
 	}
 
 	// --- Loading ------------------------------------------------------------------------------------
