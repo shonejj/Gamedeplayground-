@@ -16,7 +16,7 @@ Every asset and library in the game. **Add a line here whenever you add somethin
 | Fredoka (font) | The Fredoka Project Authors | SIL Open Font License 1.1 | From Google Fonts. A few letters of it are also inside the loading page. Licence text in `game/mountain/ui` |
 | Sprites, tiles and icon of the earlier prototype | This project, with `tools/sprites` and `tools/textures` | Same as the project | Original |
 | Pixelify Sans (font, earlier prototype) | The Pixelify Sans Project Authors | SIL Open Font License 1.1 | Licence text in `game/assets/fonts` |
-| Godot Engine | Juan Linietsky, Ariel Manzur and contributors | MIT | Show the licence in the game's credits screen before 1.0 |
+| Godot Engine | Juan Linietsky, Ariel Manzur and contributors | MIT | Show the licence in the game's credits screen before 1.0. The browser version uses a smaller, changed build, see `tools/engine` |
 
 AI-made pictures, sound or music in the game: **none so far**. The code, 3D model recipes, sound recipes and the melodies were written with Claude.
 

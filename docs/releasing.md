@@ -70,6 +70,13 @@ Example: `feat: add the ember throw ability`.
 
 Browser screenshots from every check are kept for 14 days under **Actions > Checks > Artifacts**.
 
+## The engine of the browser version
+
+`tools/engine/web.zip` is Godot 4.8 made smaller, with a few changes so that it loads faster and needs less memory. It is kept in the repository, so nothing has to be done for a normal release. After moving to another Godot version, or when something new works everywhere except in the browser:
+
+1. Look at `tools/engine/web.py`. It lists which parts of the engine are in.
+2. Run `tools/engine/build_web_engine.sh`. It downloads Godot's source, applies `web.patch`, and builds `web.zip` again.
+
 ## iPhone and iPad
 
 Apple only allows building on a Mac. GitHub's free Mac machine compiles an unsigned app to prove that it builds. To install it on a phone or publish it you need:

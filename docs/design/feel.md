@@ -64,4 +64,24 @@ Real light in the air (volumetric fog) needs Godot's biggest renderer, which bro
 - The mountain is stored ready to use, not worked out at the start.
 - Browsers prepare each kind of material the first time it is drawn, and that is a hitch ([Godot: pipeline compilation](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html)). So the game shows every material once behind the loading picture.
 - Only things near enough to see are drawn: people, poles, lamps and benches in groups of 130 m.
-- Memory in the browser stays level: 182 MB for the game, the same after 660 pictures as at the start.
+- A tiny first scene shows the loading picture and a bar at once, and loads the rest behind it.
+- The Windows, Linux and Android apps come with their shaders translated already ([Godot: shader baker](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html)). Before, the first start did that.
+- The game remembers which picture quality a device manages, and starts with it.
+
+### In the browser
+
+Phones close a page that takes too much memory, so this is where most of the work went. Measured on the same machine, without a graphics card:
+
+| | 0.3.0 | 0.3.1 |
+|---|---|---|
+| Engine to download and compile | 37 MB | 18 MB |
+| Memory of the page | 632 MB | 436 MB |
+| Of that, the game itself | 182 MB | 101 MB |
+| Graphics programs to prepare before the start | 125 | 54 |
+| Opened until ready | 24 s | 16 s |
+
+- **A smaller engine.** `tools/engine` builds Godot without the parts this game does not use.
+- **Nothing waits.** Our engine asks for all graphics programs at once and lets the browser prepare them side by side. The original waits for each one, and the page is frozen meanwhile.
+- **Music comes from the page.** The engine would unpack the whole piece into 45 MB first.
+- **It comes back by itself.** When the browser takes the graphics away or closes the page, the game starts again in the same place with a lighter picture.
+- **Always the newest version.** Up to 0.3.0 a helper in the browser could go on showing the old game after a release. That helper is gone.

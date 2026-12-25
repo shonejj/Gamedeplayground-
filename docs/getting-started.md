@@ -40,6 +40,7 @@ docker compose -f tools/docker/compose.yaml run --rm toolbox tools/build_assets.
 | `tools/build_assets.sh` | Rebuild the mountain, models, sounds and music |
 | `tools/export.sh web` | Build one platform (or several: `web linux android`) |
 | `node tools/web_test.cjs build/web` | Test the web build in a real browser, as a computer and as a phone held both ways (needs `npm i playwright`) |
+| `tools/engine/build_web_engine.sh` | Build the small engine of the browser version again (rarely needed) |
 | `tools/look.sh --play build/look ski glide` | Take pictures of short played scenes |
 | `tools/listen.sh build/listen` | Record and measure the sound |
 | `tools/film.sh film.mp4` | Film scripted scenes of the game (Linux, needs `xvfb` and `ffmpeg`) |
