@@ -174,9 +174,17 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	addEventListener("pagehide", () => forget("alive"));
 	document.addEventListener("visibilitychange", () => (document.hidden ? forget("alive") : stillAlive()));
 
+	// Without its graphics there is nothing to draw, only errors to collect.
+	function stopDrawing() {
+		const next = requestAnimationFrame(() => {});
+		for (let i = Math.max(0, next - 50); i <= next; i++) cancelAnimationFrame(i);
+		window.requestAnimationFrame = () => 0;
+	}
+
 	function trouble(text, canRestart) {
 		if (isOver) return;
 		isOver = true;
+		stopDrawing();
 		if (window.gameMusic) window.gameMusic(false);
 		if (canRestart) noteTrouble(window.gameLevel, window.gamePlace || null);
 		forget("alive");
@@ -189,7 +197,11 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	}
 	const AGAIN = "Tap to go on where you were", BY_ITSELF = "One moment, a quick breather";
 	const restart = () => trouble(past && Date.now() - past.when < SOON && past.count >= 2 ? AGAIN : BY_ITSELF, true);
-	canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); restart(); });
+	canvas.addEventListener("webglcontextlost", (e) => {
+		e.preventDefault();
+		e.stopImmediatePropagation(); // the engine would put an alert in the way
+		restart();
+	});
 	addEventListener("unhandledrejection", (e) => { if (e.reason instanceof WebAssembly.RuntimeError) restart(); });
 	addEventListener("error", (e) => { if (e.error instanceof WebAssembly.RuntimeError) restart(); });
 
@@ -284,9 +296,10 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		canvas.focus();
 	};
 	stillAlive();
-	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
-	if (missing.length) {
-		trouble("This browser is too old for the game. " + missing.join(", "), false);
+	// Old browsers lack 3D graphics, but so do new ones with hardware acceleration off or after a crash.
+	if (Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED }).length) {
+		trouble("This browser gives the game no 3D graphics. Turn on hardware acceleration in its settings, or try another browser.", false);
+		cover.addEventListener("click", () => location.reload());
 		return;
 	}
 	engine.startGame({
