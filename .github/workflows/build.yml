@@ -11,6 +11,7 @@ on:
       - tools/package.sh
       - tools/install_godot.sh
       - tools/versions.env
+      - tools/engine/**
       - game/export_presets.cfg
   workflow_call:
     inputs:
@@ -35,6 +36,8 @@ jobs:
         with: { ref: "${{ inputs.ref }}" }
       - uses: ./.github/actions/setup-godot
         with: { templates: "true" }
+      - name: A screen and graphics card made of software, to translate the shaders
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-vulkan-drivers
       - name: Point Godot at the Android SDK and Java
         run: |
           mkdir -p ~/.config/godot
