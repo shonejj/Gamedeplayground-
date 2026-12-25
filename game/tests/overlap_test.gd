@@ -55,4 +55,7 @@ func test_roofs_are_slippery() -> void:
 		_rider.state = Rider.State.AIR
 		await _wait(6.0)
 		var is_out := _land.solids.is_free(_rider.position, 0.2)
-		_check(is_out and _rider.height < 0.5, "off the roof at %s" % _rider.position)
+		_check(
+			is_out and _rider.height < 0.5,
+			"off the roof at %s, %s" % [_rider.position, _rider.height]
+		)

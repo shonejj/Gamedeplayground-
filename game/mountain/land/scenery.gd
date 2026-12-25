@@ -135,15 +135,16 @@ func _wall_in(kind: int, place: Transform3D) -> void:
 	var roof := walls.add(place, Vector3(-out.x, edge, -out.y), Vector3(out.x, edge, out.y), "roof")
 	roof.roof = Solids.Roof.GABLE
 	roof.rise = steep * out.y * place.basis.get_scale().y
-	walls.add(place, Vector3(-half.x - 1.3, -1.0, -2.05), Vector3(-half.x, 2.0, 2.05), "firewood")
+	# What leans on a wall reaches into the house, so that the way out of it is never through there.
+	walls.add(place, Vector3(-half.x - 1.3, -1.0, -2.05), Vector3(0.0, 2.0, 2.05), "firewood")
 	var door := -0.24 * size.x
 	var front := half.y + (2.2 if kind == 1 else 0.0)
 	land.ways.add(place, Vector3(door - 0.9, 0.0, front), Vector3(door + 0.9, 3.0, front + 3.0))
 	if kind == 1:
 		var porch := Vector3(half.x, HOUSE_BASE + 1.0, half.y + 2.15)
-		walls.add(place, Vector3(-half.x, -1.0, half.y), porch, "porch")
+		walls.add(place, Vector3(-half.x, -1.0, 0.0), porch, "porch")
 	elif kind == 2:
-		var from := Vector3(half.x, HOUSE_BASE + 2.6, -2.1)
+		var from := Vector3(0.0, HOUSE_BASE + 2.6, -2.1)
 		walls.add(place, from, Vector3(half.x + 1.2, HOUSE_BASE + 3.7, 2.1), "balcony")
 
 
