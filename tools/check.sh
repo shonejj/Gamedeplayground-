@@ -17,7 +17,7 @@ log="$("$GODOT" --headless --path game --import 2>&1)"
 if grep -E 'ERROR|WARNING' <<< "$log"; then exit 1; fi
 
 # A test that does not load would leave an empty scene running for ever.
-for scene in mountain_test feel_test ice_test boards_test legs_test; do
+for scene in mountain_test feel_test ice_test boards_test cosy_test legs_test; do
   log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 "res://tests/$scene.tscn" -- none 2>&1 || true)"
   if grep -A3 'Parse Error' <<< "$log"; then exit 1; fi
 done
@@ -38,6 +38,7 @@ if [ $# -gt 0 ]; then
   play mountain_test "$@"
   play feel_test "$@"
   play ice_test "$@"
+  play cosy_test "$@"
   play boards_test "$@"
   play legs_test "$@"
   exit
@@ -58,6 +59,8 @@ play ice_test skaters around & jobs+=($!)
 play boards_test runs_ & jobs+=($!)
 play boards_test snow_suits turning half grab slides presses every marks choice choose others & jobs+=($!)
 play legs_test & jobs+=($!)
+play cosy_test rest hot snowballs & jobs+=($!)
+play cosy_test bell every things_stand & jobs+=($!)
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 exit $failed
