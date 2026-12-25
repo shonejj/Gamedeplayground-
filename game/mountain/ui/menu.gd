@@ -55,6 +55,7 @@ func _ready() -> void:
 	_pennants = Pennants.new()
 	for part: Control in [_pennants, _go, _entries]:
 		_front.add_child(part)
+	_front.minimum_size_changed.connect(_arrange, CONNECT_DEFERRED)
 	for plan: Array in [
 		["map", "Map", _on_map],
 		["gear", "Ride", func() -> void: _open_gear()],
@@ -276,7 +277,7 @@ class SurePage:
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(words)
 		var row := HFlowContainer.new()
-		row.custom_minimum_size.x = 536.0
+		row.custom_minimum_size.x = 416.0
 		row.alignment = FlowContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("h_separation", 16)
 		add_child(row)
@@ -284,7 +285,7 @@ class SurePage:
 		for pair: Array in [[_keep, "Keep my flags"], [again, "Start over"]]:
 			var button: Button = pair[0]
 			button.text = pair[1]
-			button.custom_minimum_size = Vector2(250.0, 72.0)
+			button.custom_minimum_size = Vector2(200.0, 72.0)
 			row.add_child(button)
 		_keep.pressed.connect(func() -> void: not_sure.emit())
 		again.pressed.connect(func() -> void: sure.emit())

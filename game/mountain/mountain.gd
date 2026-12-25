@@ -88,13 +88,12 @@ func _ready() -> void:
 		_quality.weather.set_shadows(0.0)
 		await _picture()
 		_quality.apply()
-	everything.finish(_quality.has_shadows())
+	everything.finish()
 	for i in 3:
 		await _picture()
 	await WarmUp.all_ready()
 	await Pictures.first_ones()
 	is_ready = true
-	_quality.set_process(true)
 	_veil.lift()
 	Loading.finish()
 	Page.mark("ready")
@@ -102,6 +101,9 @@ func _ready() -> void:
 	if before != Vector3.INF:
 		camera.closeness = 1.0
 		menu.go()  # straight on after trouble, without the title
+	await WarmUp.prepare(self, _quality.has_shadows(), _quality.weather.environment)
+	Page.mark("everything ready")
+	_quality.set_process(true)
 
 
 func _picture() -> void:

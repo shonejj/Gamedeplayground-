@@ -4,6 +4,7 @@ extends Node3D
 ##
 ## The graphics driver translates each kind of surface when it is first drawn, which takes a while.
 ## A browser cannot prepare that earlier, so a run would stumble when something new comes into view.
+## There only what the title shows is waited for. The rest gets ready while the title is up.
 
 const AWAY := 6.0
 const COLUMNS := 14
@@ -18,18 +19,28 @@ static var _prepared: Array[bool] = []  # with shadows, without shadows
 var _camera: Camera3D
 var _sees := 0
 var _shown := 0
+var _needed := 0  # so many of them are in the first view; they come first
 
 
 ## Call it with the finished game, show_more() before each picture until all is out, then finish().
 static func of(game: Node, camera: Camera3D) -> WarmUp:
 	var all := WarmUp.new()
 	var seen := {}
-	for node in game.find_children("*", "GeometryInstance3D", true, false):
+	var is_web := OS.has_feature("web")
+	var walls := camera.get_frustum() if is_web else ([] as Array[Plane])
+	for node: GeometryInstance3D in game.find_children("*", "GeometryInstance3D", true, false):
 		var key := _kind(node)
-		if key == "" or key in seen:
+		if key == "":
 			continue
-		seen[key] = true
-		all.add_child(_sample(node))
+		var is_needed := not is_web or _is_in_view(node, camera.global_position, walls)
+		if key not in seen:
+			seen[key] = _sample(node)
+			all.add_child(seen[key])
+		elif not is_needed or (seen[key] as Node).get_index() < all._needed:
+			continue
+		if is_needed:
+			all.move_child(seen[key], 0)
+			all._needed += 1
 	var i := 0
 	for sample: Node3D in all.get_children():
 		sample.position = Vector3(i % COLUMNS - COLUMNS / 2.0, i / COLUMNS - 2.0, 0.0) * 0.4
@@ -47,11 +58,11 @@ static func of(game: Node, camera: Camera3D) -> WarmUp:
 ## Brings out the next few things to draw. A browser gets all at once, because it prepares many side
 ## by side (tools/engine). Returns which part of the work is behind it, up to 1.
 func show_more() -> float:
-	for i in get_child_count() if OS.has_feature("web") else AT_ONCE:
-		if _shown < get_child_count():
+	for i in _needed if OS.has_feature("web") else AT_ONCE:
+		if _shown < _needed:
 			(get_child(_shown) as Node3D).visible = true
 			_shown += 1
-	return float(_shown) / maxi(get_child_count(), 1)
+	return float(_shown) / maxi(_needed, 1)
 
 
 ## How much of what was brought out is ready, up to 1. Our browser engine prepares everything at the
@@ -66,19 +77,22 @@ static func ready_part() -> float:
 	return 1.0 - float(waiting) / _most
 
 
-func finish(had_shadows: bool) -> void:
-	_prepared.append(had_shadows)
+func finish() -> void:
 	_camera.cull_mask = _sees
 	if OS.has_feature("web"):
 		_camera.remove_child(self)
 		_spare = self
+		for sample: Node3D in get_children():
+			sample.visible = true
 	else:
 		queue_free()
 
 
-## In a browser, surfaces with and without shadows are different programs, and only one kind is
-## there from the start. This prepares the other kind beside the game, in a tiny hidden picture.
+## In a browser, what the title did not show is not ready yet, and surfaces with and without shadows
+## are different programs. This prepares one kind beside the game, in a tiny hidden picture.
 static func prepare(near: Node, has_shadows: bool, environment: Environment) -> void:
+	while _spare and _spare.get_parent():
+		await RenderingServer.frame_post_draw  # one kind after the other
 	if _spare == null or has_shadows in _prepared:
 		return
 	_prepared.append(has_shadows)
@@ -114,6 +128,21 @@ static func all_ready() -> void:
 			since = Time.get_ticks_msec()
 		part = ready_part()
 		Loading.tell(part)
+
+
+## Is some of it before the camera, and neither too close nor too far to be drawn?
+static func _is_in_view(node: GeometryInstance3D, from: Vector3, walls: Array[Plane]) -> bool:
+	if not node.is_visible_in_tree():
+		return false
+	var box := node.global_transform * node.get_aabb()
+	var away := box.get_center().distance_to(from)
+	var wide := box.size.length() * 0.5
+	if node.visibility_range_end > 0.0 and away - wide > node.visibility_range_end:
+		return false
+	for wall in walls:
+		if wall.distance_to(box.get_support(-wall.normal)) > 0.0:
+			return false
+	return true
 
 
 ## Things with the same answer look alike to the driver.

@@ -32,7 +32,7 @@ func _ready() -> void:
 		var tab := Button.new()
 		tab.text = NAMES[i]
 		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(170.0, 54.0)
+		tab.custom_minimum_size = Vector2(170.0, 60.0)
 		tab.pressed.connect(_show.bind(i))
 		tab.focus_entered.connect(_show.bind(i))
 		tab.set_meta("device", i)

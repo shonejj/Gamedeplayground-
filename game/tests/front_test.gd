@@ -15,6 +15,7 @@ const FINGER := 40.0  # dots on the smallest phones that a fingertip needs
 
 func _resize(to: Vector2i) -> void:
 	get_window().size = to
+	Page.fit(get_window())
 	for i in 3:
 		await get_tree().process_frame
 
@@ -105,6 +106,8 @@ func test_front_every_window_shape() -> void:
 		_check(get_window().size == size, "the window is %s" % size)
 		for by_finger: bool in [false, true]:
 			Keys.device = Keys.Device.TOUCH if by_finger else Keys.Device.KEYBOARD
+			Page.is_handheld = by_finger
+			Page.fit(get_window())
 			var where := "%dx%d%s" % [size.x, size.y, " by finger" if by_finger else ""]
 			await _show_title()
 			_check_page("title " + where, by_finger)
@@ -130,6 +133,7 @@ func test_front_every_window_shape() -> void:
 				menu._sheet.close()
 			menu.close()
 	_back_to_play()
+	Page.is_handheld = false
 	await _resize(before)
 
 

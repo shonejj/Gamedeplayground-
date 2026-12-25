@@ -7,9 +7,14 @@ extends Node
 ## the game sideways, and this node turns the places of fingers and the mouse to match. It must
 ## see every event before anybody else, so it adds itself at the very end of the tree.
 
-const SMALL_SCREEN := 1.18
+const WIDE := Vector2(1280.0, 720.0)  # so big is everything thought to be drawn, see fit()
+const UPRIGHT := Vector2(640.0, 900.0)
+const PHONE := 1.3  # this much bigger on something held in the hands
+const TABLET := 1.12
 
 static var is_turned := false
+## A phone or a tablet, where fingers need bigger buttons.
+static var is_handheld := OS.has_feature("mobile")
 ## tools/web_test.cjs wants to know where the player is.
 static var is_watched := false
 static var _next_tell := 0
@@ -25,32 +30,29 @@ var _on_change: JavaScriptObject  # kept here, or the browser could not call it 
 static func attach(tree: SceneTree) -> void:
 	if tree.root.has_node("Page"):
 		return
+	if OS.has_feature("web"):
+		is_handheld = bool(JavaScriptBridge.eval("window.gameHandheld === true", true))
+		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
+	Keys.teach_menus()
 	fit(tree.root)
 	tree.root.size_changed.connect(fit.bind(tree.root))
-	if OS.has_feature("web"):
-		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
 	var page := Page.new()
 	page.name = "Page"
 	page.process_mode = PROCESS_MODE_ALWAYS
 	tree.root.add_child.call_deferred(page)
 
 
-## How big everything is written and drawn: the same on all wide screens, somewhat bigger on phones,
-## and by the width in upright windows. web/page.html does the same for its opening picture.
+## How big everything is written and drawn: the same on all wide screens, bigger on phones, and by
+## the width in upright windows. web/page.html does the same for its opening picture.
 static func fit(window: Window) -> void:
 	if not is_instance_valid(window):
 		return
-	var base := Vector2(1280.0, 720.0)
-	if window.size.x < window.size.y * 1.1:
-		base = Vector2(640.0, 900.0)
-	elif is_small_screen():
-		base /= SMALL_SCREEN
+	var size := Vector2(window.size)
+	var base := UPRIGHT if size.x < size.y * 1.1 else WIDE
+	if is_handheld:
+		base /= PHONE if maxf(size.x, size.y) > minf(size.x, size.y) * 1.5 else TABLET
 	if window.content_scale_size != Vector2i(base):
 		window.content_scale_size = Vector2i(base)
-
-
-static func is_small_screen() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 ## The part of the screen without round corners, camera holes and the line at the bottom.

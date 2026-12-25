@@ -31,9 +31,12 @@ SEED = 11
 HUT = (0.150, 0.50)
 #: Where the skier comes down, in dots of the picture: how far right, how far down, how wide the turns are.
 WAY = [
-    (806, 262, 0), (800, 300, 3), (826, 350, 7), (856, 410, 11), (838, 470, 15),
-    (800, 530, 20), (812, 590, 27), (880, 650, 36), (965, 712, 40), (1040, 762, 20), (1085, 788, 0),
+    (668, 432, 0), (656, 492, 9), (672, 548, 15), (728, 602, 21), (822, 648, 25), (940, 682, 25),
+    (1068, 704, 17), (1160, 713, 7), (1212, 712, 0),
 ]
+#: Low wooded hills that reach into the valley from both sides, one behind the other, with mist between
+#: them: which side, how far away, how high, and how far towards the middle.
+HILLS = [(-1, 1.45, 0.075, 0.13), (1, 2.0, 0.105, -0.10), (-1, 2.75, 0.15, 0.06), (1, 3.6, 0.21, -0.20)]
 
 
 def branch(field, x, y, from_, way, long, steep, rng, depth):
@@ -119,6 +122,10 @@ def land(x, y):
     height = valley + (far - valley) * smoothstep(1.7, 3.2, y)
     front = np.exp(-(((y - 0.50) / 0.62) ** 2))
     knoll = 0.046 * np.exp(-(((x - HUT[0]) / 0.075) ** 2) - ((y - HUT[1]) / 0.09) ** 2)
+    for side, away, high, reach in HILLS:
+        across = side * x / np.maximum(y, 0.1) + side * -reach
+        long = smoothstep(0.0, 0.42, across) * (1.0 + 0.35 * fbm(x / 0.5, y / 0.5, 31 + int(away * 10), 3))
+        height = height + high * long * np.exp(-(((y - away) / (0.17 * away)) ** 2))
     return height + knoll + front * (0.085 + 0.20 * np.abs(x - 0.05) ** 1.15)
 
 
@@ -220,6 +227,15 @@ def fir(seed):
     return mesh
 
 
+def on_picture(x, y, z):
+    """Where a place is seen, in dots of the picture."""
+    long = WIDE / 2 / math.tan(math.radians(VIEW / 2))
+    up, turn = z - EYE[2], math.radians(PITCH)
+    deep = y * math.cos(turn) + up * math.sin(turn)
+    high = up * math.cos(turn) - y * math.sin(turn)
+    return WIDE / 2 + long * x / deep, HIGH / 2 - long * high / deep
+
+
 def make_woods():
     surface("needles", (0.028, 0.045, 0.050))
     surface("white", (0.72, 0.78, 0.86))
@@ -227,7 +243,7 @@ def make_woods():
     rng = np.random.default_rng(5)
     spots = []
     # A few great ones frame the picture, more at both sides, then thinner woods up the valley.
-    for side, y in [(-1, 0.085), (-1, 0.105), (-1, 0.125), (-1, 0.16), (-1, 0.20), (1, 0.095), (1, 0.12), (1, 0.15), (1, 0.21)]:
+    for side, y in [(-1, 0.16), (-1, 0.20), (-1, 0.23), (1, 0.21), (1, 0.24)]:
         spots.append((side * y * rng.uniform(0.47, 0.60) + side * 0.004, y))
     for _ in range(190):
         side = -1.0 if rng.random() < 0.55 else 1.0
@@ -236,15 +252,22 @@ def make_woods():
     for _ in range(9000 if not QUICK else 4000):
         y = rng.uniform(1.0, 6.2)
         spots.append((rng.uniform(-0.7, 0.7) * y, y))
+    for side, away, _, reach in HILLS:
+        for _ in range(2200 if not QUICK else 900):
+            y = away * (1.0 + rng.normal(0.0, 0.12))
+            spots.append((side * (rng.uniform(0.03, 0.75) + side * reach) * y, y))
     x, y = np.array(spots).T
     z = land(x, y)
+    on_hill = len(x) - len(HILLS) * (2200 if not QUICK else 900)
+    line = np.array(swings()).reshape(-1, 2)
+    seen = np.stack(on_picture(x, y, z), axis=-1)
     patch = fbm(x * 0.9 + 5.0, y * 0.9, 90, 3)
     slope = (land(x, y + 0.02) - z) / 0.02
     for i in range(len(x)):
         is_near = y[i] < 1.0
-        if not is_near and (patch[i] < 0.02 + rng.normal(0, 0.10) or z[i] > 0.75 or slope[i] > 0.75):
+        if not is_near and (patch[i] < (0.02 if i < on_hill else -0.28) + rng.normal(0, 0.10) or z[i] > 0.75 or slope[i] > 0.75):
             continue
-        if 1.0 < y[i] < 3.5 and abs(x[i] - 0.11 * y[i]) < 0.10 * y[i]:
+        if not is_near and np.min(np.hypot(*(line - seen[i] + (0.0, 8.0)).T)) < 24.0:
             continue  # room for the skier
         if abs(x[i] - HUT[0]) < 0.022 and y[i] < HUT[1] + 0.01:
             continue  # and for the view of the hut
@@ -433,7 +456,10 @@ def swings():
     x, y, wide = (np.interp(along, steps, way[:, i]) for i in range(3))
     x, y = ndimage.gaussian_filter1d(x, 6, mode="nearest"), ndimage.gaussian_filter1d(y, 6, mode="nearest")
     turn = np.cumsum(1.0 / (7.0 + wide * 1.35)) * (along[1] - along[0]) * 1.9
-    return [round(float(v), 1) for pair in zip(x + np.sin(turn) * wide, y) for v in pair]
+    ahead = np.stack([np.gradient(x), np.gradient(y)])
+    ahead /= np.hypot(*ahead)
+    aside = np.sin(turn) * wide
+    return [round(float(v), 1) for pair in zip(x + ahead[1] * aside, y - ahead[0] * aside) for v in pair]
 
 
 def main():

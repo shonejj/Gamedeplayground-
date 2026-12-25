@@ -5,6 +5,8 @@ extends CanvasLayer
 
 signal ride_wanted(up: bool)
 
+const SOFT_LANDING := 3.0  # metres a second towards the ground
+
 @export var rider: Rider
 @export var flags: Flags
 
@@ -31,6 +33,11 @@ func _ready() -> void:
 	flags.raised.connect(_on_flag_raised)
 	flags.arrived.connect(func(place: String) -> void: show_place(place, ""))
 	rider.wing_opened.connect(Journey.learn.bind("wing"))
+	# What the hands feel, on pads that can shake. Only what is worth it.
+	rider.landed.connect(_feel_landing)
+	rider.bumped.connect(Keys.rumble.bind(0.35, 0.12))
+	rider.wing_opened.connect(Keys.rumble.bind(0.2, 0.15))
+	rider.fell.connect(func(_push: Vector3) -> void: Keys.rumble(0.7, 0.3))
 
 
 func _process(delta: float) -> void:
@@ -193,3 +200,8 @@ func _build() -> void:
 		)
 		bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+func _feel_landing(hard: float) -> void:
+	if hard > SOFT_LANDING:
+		Keys.rumble(clampf(hard / 16.0, 0.15, 0.7), 0.16)

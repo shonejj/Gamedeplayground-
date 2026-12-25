@@ -30,6 +30,8 @@ func _ready() -> void:
 			continue
 		get_window().size = SIZES[size_name]
 		var is_touch := size_name in ["phone", "small", "tablet"]
+		Page.is_handheld = is_touch
+		Page.fit(get_window())
 		Keys.device = Keys.Device.TOUCH if is_touch else Keys.Device.KEYBOARD
 		for i in 4:
 			await get_tree().process_frame

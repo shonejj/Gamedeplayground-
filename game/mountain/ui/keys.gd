@@ -65,9 +65,25 @@ static func notice(event: InputEvent) -> void:
 		if device != Device.PAD or pad != event.device:
 			pad = event.device
 			brand = brand_of(Input.get_joy_name(pad))
+			teach_menus()
 		device = Device.PAD
 	elif event is InputEventScreenTouch:
 		device = Device.TOUCH
+
+
+## Godot's menus know the cross of a pad, but no button for yes and no. On Nintendo pads the two are
+## the other way round.
+static func teach_menus() -> void:
+	var yes := JOY_BUTTON_B if brand == Brand.NINTENDO else JOY_BUTTON_A
+	var no := JOY_BUTTON_A if brand == Brand.NINTENDO else JOY_BUTTON_B
+	for pair: Array in [["ui_accept", yes], ["ui_cancel", no]]:
+		for event in InputMap.action_get_events(pair[0]):
+			if event is InputEventJoypadButton:
+				InputMap.action_erase_event(pair[0], event)
+		var press := InputEventJoypadButton.new()
+		press.device = -1  # any pad
+		press.button_index = pair[1]
+		InputMap.action_add_event(pair[0], press)
 
 
 ## A real mouse, not a finger that is passed on as one.
