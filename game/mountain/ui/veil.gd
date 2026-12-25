@@ -2,13 +2,16 @@ class_name Veil
 extends CanvasLayer
 ## Snow light over the whole screen, while the player is brought somewhere else.
 
-const TIME := 0.35
+var time := 0.35
 
 var _white := ColorRect.new()
 
 
-func _ready() -> void:
+func _init() -> void:
 	layer = 20
+
+
+func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	_white.color = Color("eef4fb")
 	_white.modulate.a = 0.0
@@ -38,5 +41,5 @@ func behind(change: Callable) -> void:
 
 func _fade(to: float) -> void:
 	var tween := create_tween()
-	tween.tween_property(_white, "modulate:a", to, TIME)
+	tween.tween_property(_white, "modulate:a", to, time)
 	await tween.finished

@@ -1,20 +1,29 @@
 class_name Quality
 extends Node
-## Keeps the game smooth: when pictures take too long or come unevenly, it gives up a little beauty,
-## step by step. When there is time to spare it tries to be more beautiful, once.
+## Keeps the game smooth: when pictures take too long or come unevenly, it first draws a little less
+## sharply, which nobody sees, and only then gives up some beauty, step by step. When there is time
+## to spare it takes back what it gave up, slowly. A machine that cannot do 60 pictures a second
+## gets an even 30: that looks smoother than a mixture of both. The player may also choose.
 
-## How long a frame may take on average, in seconds.
-const SLOW := 1.0 / 42.0
-## Shadows and sharpness only go when it is worse than this. Many phones run at 30 to save power.
-const TOO_SLOW := 1.0 / 26.0
-const VERY_SLOW := 1.0 / 14.0
-const FAST := 1.0 / 57.0
+## All in parts of the time a picture should take.
+const SLOW := 1.4  # longer than this is too slow
+const VERY_SLOW := 2.2  # then a little less sharpness will not do
+const FAST := 1.06
+const ROOM := 0.6  # only try more when the game itself is done after this part
+
+const FULL_PACE := 1.0 / 60.0
+const HALF_PACE := 1.0 / 30.0
+const HOPELESS := 1.0 / 14.0  # seconds: straight to the simplest picture
 const LATE := 0.1  # more than this part of the pictures late looks like stutter
+const EVEN := 0.02
 const SMOOTH := 0.0185  # seconds: so many pictures a second are enough for smooth movement
 const SLOWEST := 0.045  # never make it slower than this to keep it even
 const LAST := 3
 const OWN_CARD := 2  # RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, a name browsers do not know
 const CALM := 5  # so many good spells of two seconds before trying more
+const PATIENT := 60  # and at most so many, when trying more went wrong before
+const SOFTEST := 0.75  # how much less sharp a level may get before the next one
+const SHARPER := 0.0834
 
 ## For each level: how many lines the picture has (phone screens have far more than a picture this
 ## size needs), how fine the ground is, up to where trees have branches (all of them, half of them),
@@ -46,6 +55,9 @@ var _skip := 3  # the first pictures after loading do not count
 var _uneven := 0  # so many spells of two seconds in a row with too many late pictures
 var _calm := 0
 var _best := 0  # never go above this level again
+var _sharp := 1.0
+var _aim := FULL_PACE  # seconds from one picture to the next
+var _patience := CALM
 
 
 func _ready() -> void:
@@ -59,6 +71,7 @@ func _ready() -> void:
 	if Page.wanted_level() >= 0:
 		level = Page.wanted_level()
 		_best = level
+		Journey.settings.quality = -1  # after trouble the game knows better
 	apply()
 	get_window().size_changed.connect(_fit)
 
@@ -113,27 +126,67 @@ func _judge(pace: Vector3) -> void:
 	if _uneven >= 2 and pace.y * 2.0 < SMOOTH and Page.take_every(2):
 		# A screen with 120 pictures a second: an even 60 looks smoother than a mixture of both.
 		_uneven = 0
-	elif level == LAST:
-		if _uneven >= 3:
-			_even_out(pace)
-	elif pace.x > (TOO_SLOW if level == LAST - 1 else SLOW) or _uneven >= 2:
-		_best = maxi(_best, level + 1)
-		_go_to(LAST if pace.x > VERY_SLOW else level + 1)
-	elif pace.x < FAST and pace.z < 0.02 and level > _best:
+	elif pace.x > _aim * SLOW or _uneven >= 2:
+		_calm = 0
+		_do_less(pace)
+	elif pace.x < _aim * FAST and pace.z < EVEN and _work() < _aim * ROOM:
 		_calm += 1
-		if _calm >= CALM:
-			_go_to(level - 1)
+		if _calm >= _patience:
+			_do_more()
 	else:
 		_calm = 0
 
 
+func _do_less(pace: Vector3) -> void:
+	_patience = mini(_patience * 2, PATIENT)
+	if level >= LAST - 1 and _aim < HALF_PACE and pace.z < EVEN and pace.x < HALF_PACE * FAST:
+		# An even 30 already. Many phones do that to save power, and nothing would make it faster.
+		_aim = HALF_PACE
+	elif _sharp > SOFTEST and pace.x < _aim * VERY_SLOW and _work() < _aim:
+		_sharp = maxf(_sharp - SHARPER, SOFTEST)
+		_uneven = 0
+		_skip = 3
+		_fit()
+	elif level < LAST and not _is_chosen():
+		_best = maxi(_best, level + 1)
+		_sharp = 1.0
+		_go_to(LAST if pace.x > HOPELESS else level + 1)
+	else:
+		_even_out(pace)
+
+
+func _do_more() -> void:
+	_calm = 0
+	if _sharp < 1.0:
+		_sharp = minf(_sharp + SHARPER, 1.0)
+		_skip = 3
+		_fit()
+	elif level > _best and not _is_chosen():
+		_sharp = SOFTEST
+		_go_to(level - 1)
+
+
+## Seconds the game itself needs for a picture, without the graphics card. Only browsers tell:
+## elsewhere the wait for the screen is part of it.
+func _work() -> float:
+	return Performance.get_monitor(Performance.TIME_PROCESS) if OS.has_feature("web") else 0.0
+
+
+func _is_chosen() -> bool:
+	return int(Journey.settings.quality) >= 0
+
+
 ## Even the simplest picture does not keep up with the screen: half as many pictures, but evenly.
+## With twice the time for each there may be room for the shadows again.
 func _even_out(pace: Vector3) -> void:
 	_uneven = 0
-	if pace.y * 2.0 > SLOWEST:
+	if _aim >= HALF_PACE or pace.y * 2.0 > SLOWEST:
 		return
 	if not Page.take_every(2):
 		Engine.max_fps = roundi(0.5 / pace.y)
+	_aim = HALF_PACE
+	_best = mini(_best, LAST - 1)
+	_patience = CALM
 
 
 func has_shadows() -> bool:
@@ -154,6 +207,9 @@ func _go_to(next: int) -> void:
 
 
 func apply() -> void:
+	if _is_chosen():
+		# Phones stop a page that takes too much memory, so there the richest one is not on offer.
+		level = clampi(int(Journey.settings.quality), maxi(_first_guess() - 1, 0), LAST)
 	_fit()
 	Page.tell_level(level)
 	get_viewport().msaa_3d = EDGES[level]
@@ -171,4 +227,4 @@ func apply() -> void:
 
 func _fit() -> void:
 	var lines := minf(get_window().size.x, get_window().size.y)
-	get_viewport().scaling_3d_scale = clampf(LINES[level] / maxf(lines, 1.0), 0.25, 1.0)
+	get_viewport().scaling_3d_scale = clampf(LINES[level] * _sharp / maxf(lines, 1.0), 0.25, 1.0)

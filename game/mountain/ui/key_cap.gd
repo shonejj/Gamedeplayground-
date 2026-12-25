@@ -17,9 +17,11 @@ var action := "":
 
 var _text := ""
 var _is_round := false
+var _device := -1  # the one in use, unless it is for a certain one
 
 
-func _init(for_action := "") -> void:
+func _init(for_action := "", device := -1) -> void:
+	_device = device
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size_flags_vertical = SIZE_SHRINK_CENTER
 	action = for_action
@@ -31,8 +33,9 @@ func _ready() -> void:
 
 ## Call it when the player may have changed to another device.
 func refresh() -> void:
-	var text := Keys.of(action)
-	var is_round := text in SIGNS or text.length() == 1 and Keys.device == Keys.Device.PAD
+	var device := (_device if _device >= 0 else int(Keys.device)) as Keys.Device
+	var text := Keys.of(action, device)
+	var is_round := text in SIGNS or text.length() == 1 and device == Keys.Device.PAD
 	if text == _text and is_round == _is_round and custom_minimum_size.y > 0.0:
 		return
 	_text = text

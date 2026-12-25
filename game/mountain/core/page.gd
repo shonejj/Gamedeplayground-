@@ -7,25 +7,50 @@ extends Node
 ## the game sideways, and this node turns the places of fingers and the mouse to match. It must
 ## see every event before anybody else, so it adds itself at the very end of the tree.
 
+const SMALL_SCREEN := 1.18
+
 static var is_turned := false
 ## tools/web_test.cjs wants to know where the player is.
 static var is_watched := false
 static var _next_tell := 0
 static var _insets := Vector4.ZERO  # left, top, right and bottom, as parts of the screen
 
+static var _left := Callable()
+
 var _is_busy := false
+var _on_leave: JavaScriptObject
 var _on_change: JavaScriptObject  # kept here, or the browser could not call it any more
 
 
 static func attach(tree: SceneTree) -> void:
 	if tree.root.has_node("Page"):
 		return
+	fit(tree.root)
+	tree.root.size_changed.connect(fit.bind(tree.root))
 	if OS.has_feature("web"):
 		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
 	var page := Page.new()
 	page.name = "Page"
 	page.process_mode = PROCESS_MODE_ALWAYS
 	tree.root.add_child.call_deferred(page)
+
+
+## How big everything is written and drawn: the same on all wide screens, somewhat bigger on phones,
+## and by the width in upright windows. web/page.html does the same for its opening picture.
+static func fit(window: Window) -> void:
+	if not is_instance_valid(window):
+		return
+	var base := Vector2(1280.0, 720.0)
+	if window.size.x < window.size.y * 1.1:
+		base = Vector2(640.0, 900.0)
+	elif is_small_screen():
+		base /= SMALL_SCREEN
+	if window.content_scale_size != Vector2i(base):
+		window.content_scale_size = Vector2i(base)
+
+
+static func is_small_screen() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 ## The part of the screen without round corners, camera holes and the line at the bottom.
@@ -64,14 +89,24 @@ static func can_fill() -> bool:
 	return OS.has_feature("pc")
 
 
+## Calls this when the page is no longer seen. Phones do not say so in any other way.
+static func on_left(call: Callable) -> void:
+	_left = call
+
+
+static func is_full() -> bool:
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("!!document.fullscreenElement", true))
+	return DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
+
+
 ## To the whole screen or back. Browsers only allow it right after a tap.
 static func fill() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.gameFullscreen()", true)
 		return
-	var is_full := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.WINDOW_MODE_WINDOWED if is_full() else DisplayServer.WINDOW_MODE_FULLSCREEN
 	)
 
 
@@ -125,7 +160,14 @@ func _ready() -> void:
 	_on_change = JavaScriptBridge.create_callback(_read)
 	var window := JavaScriptBridge.get_interface("window")
 	window.gameChanged = _on_change
+	_on_leave = JavaScriptBridge.create_callback(_leave)
+	window.gameLeft = _on_leave
 	JavaScriptBridge.eval("window.gameTell && window.gameTell()", true)
+
+
+func _leave(_nothing: Array) -> void:
+	if _left.is_valid():
+		_left.call()
 
 
 ## Called by the page: is it turned, and the four insets.

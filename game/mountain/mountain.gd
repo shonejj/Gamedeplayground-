@@ -11,6 +11,7 @@ var is_ready := false  # everything has been drawn once
 var lifts: Array[Lift] = []
 
 var _veil := Veil.new()
+var _flight := TitleFlight.new()
 var _lost := 0.0
 var _lost_at := Vector3.ZERO
 
@@ -48,8 +49,11 @@ func _ready() -> void:
 	menu.map_wanted.connect(_open_map)
 	menu.settings_changed.connect(apply_settings)
 	map.closed.connect(func() -> void: get_tree().paused = false)
+	Input.joy_connection_changed.connect(_on_pad_changed)
+	Page.on_left(_take_a_break)
 	flags.raised.connect(func(_id: String, _place: String) -> void: menu.settings_changed.emit())
-	put_at_flag(Journey.last_flag if Journey.last_flag != "" else START_FLAG)
+	var first := Journey.last_flag if Journey.last_flag != "" else START_FLAG
+	put_at_flag(first)
 	var before := Page.place_before_trouble()
 	if before != Vector3.INF:
 		rider.place(before, rider.heading)
@@ -57,14 +61,20 @@ func _ready() -> void:
 		land.refresh(camera.position)
 	apply_settings()
 	rider.set_physics_process(false)
-	camera.closeness = 0.0
-	camera.from_title = true
 	hud.visible = false
 	touch.visible = false
-	menu.show_title()
+	camera.closeness = 0.0
+	_flight.land = land
+	add_child(_flight)
+	var eye: Camera3D = camera
+	if before == Vector3.INF:
+		_flight.begin(first, camera)
+		land.refresh(_flight.position)
+		menu.show_title()
+		eye = _flight
 	_music.begin()
 	# Drawing for the first time takes long. Do it behind the loading picture.
-	var everything := WarmUp.of(self, camera)
+	var everything := WarmUp.of(self, eye)
 	var done := 0.0
 	while done < 1.0:
 		done = everything.show_more()
@@ -82,6 +92,7 @@ func _ready() -> void:
 	for i in 3:
 		await _picture()
 	await WarmUp.all_ready()
+	await Pictures.first_ones()
 	is_ready = true
 	_quality.set_process(true)
 	_veil.lift()
@@ -89,6 +100,7 @@ func _ready() -> void:
 	Page.mark("ready")
 	print("GAME_READY")
 	if before != Vector3.INF:
+		camera.closeness = 1.0
 		menu.go()  # straight on after trouble, without the title
 
 
@@ -225,7 +237,7 @@ func _ride(up: bool) -> void:
 func _start() -> void:
 	rider.set_physics_process(true)
 	hud.visible = true
-	camera.fly_in()
+	_flight.lead_to(camera)
 
 
 func _restart() -> void:
@@ -241,7 +253,22 @@ func _open_map() -> void:
 	map.open()
 
 
+## The player looks somewhere else, or the pad fell asleep: the game waits.
+func _take_a_break() -> void:
+	if is_ready and rider.is_physics_processing() and not get_tree().paused:
+		menu.open()
+
+
+func _on_pad_changed(pad: int, is_there: bool) -> void:
+	if not is_there and Keys.device == Keys.Device.PAD and Keys.pad == pad:
+		_take_a_break()
+
+
 func _notification(what: int) -> void:
 	# Phones may close the game at any time once it is in the background.
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Journey.save()
+	# In tests other windows come and go, so only when it runs by itself.
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		if is_node_ready() and get_tree().current_scene == self:
+			_take_a_break()

@@ -3,8 +3,8 @@
     .venv/bin/python tools/world/make_opening.py [quick]
 
 The page around the browser version and the loading scene of the apps fade from one to the other while
-everything loads. Writes both pictures, a tiny blurred one that fits into the page itself, and the line
-the skier draws. The mountain here is its own, made for this picture; it takes about three minutes."""
+everything loads. Writes both pictures, a tiny blurred one that fits into the page itself, another one
+for the moment before an app can draw anything, and the line the skier draws. The mountain here is its own, made for this picture; it takes about three minutes."""
 
 import base64
 import io
@@ -79,7 +79,8 @@ def raise_mountains():
     }
     rng = np.random.default_rng(SEED)
     for at, high, long, steep, turns in [
-        ((0.15, 9.3), 3.15, 4.4, 1.55, (-2.45, -1.62, -0.72, 0.5, 2.5)),  # the giant, with ridges towards us
+        ((0.42, 9.3), 2.55, 4.5, 1.35, (-2.75, -2.15, -1.5, 2.9)),  # the giant, with ridges to the left and towards us
+        ((0.42, 9.3), 2.35, 3.2, 1.9, (-0.72, 0.5)),
         ((-3.9, 11.4), 1.95, 3.0, 1.3, (-2.2, -1.2, -0.2, 1.5)),
         ((4.2, 11.2), 2.15, 3.2, 1.35, (-2.7, -1.7, -0.8, 1.2)),
         ((-6.4, 8.6), 1.5, 2.8, 1.1, (-2.0, -0.9, 0.3, 2.0)),
@@ -91,6 +92,11 @@ def raise_mountains():
     ]:
         for turn in turns:
             branch(field, x, y, (*at, high), turn, long * rng.uniform(0.85, 1.1), steep, rng, 2)
+    # Its top is a horn that leans to the right: long and stepped on one side, a wall on the other.
+    dx, dy = field["x"] - 0.50, field["y"] - 9.3
+    away = np.hypot(dx, dy)
+    fall = 1.35 + 2.5 * smoothstep(-0.25, 0.75, dx / (away + 1e-6))
+    field["h"] = np.maximum(field["h"], 3.45 * (np.exp(-away * fall / 3.45) - END) / (1.0 - END))
     high = field["h"]
     rise = smoothstep(0.02, 0.7, high)
     high = high * (0.90 + 0.22 * ridged(field["x"] / 1.3, field["y"] / 1.3, 31, 5))
@@ -262,7 +268,7 @@ def make_hut():
     """Somebody is home: warm windows at the end of the way down."""
     wood, snow = surface("wood", (0.045, 0.028, 0.020)), bpy.data.materials["white"]
     glow = surface("glow", (0.0, 0.0, 0.0), (1.0, 0.50, 0.16))
-    glow.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 5.0
+    glow.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 2.0
     x, y = HUT
     z = float(land(np.array([x]), np.array([y]))[0])
     unit = 0.001
@@ -270,8 +276,8 @@ def make_hut():
     bpy.context.scene.collection.objects.link(hut)
     for thing in [
         box("walls", (9 * unit, 7 * unit, 5 * unit), (0, 0, 2.5 * unit), (0, 0, 0), wood),
-        box("left", (6.6 * unit, 9 * unit, 0.9 * unit), (-2.8 * unit, 0, 6.3 * unit), (0, -0.62, 0), snow),
-        box("right", (6.6 * unit, 9 * unit, 0.9 * unit), (2.8 * unit, 0, 6.3 * unit), (0, 0.62, 0), snow),
+        box("left", (7.6 * unit, 8.6 * unit, 0.8 * unit), (-2.75 * unit, 0, 6.5 * unit), (0, -0.785, 0), snow),
+        box("right", (7.6 * unit, 8.6 * unit, 0.8 * unit), (2.75 * unit, 0, 6.5 * unit), (0, 0.785, 0), snow),
         box("gable", (6.0 * unit, 6.9 * unit, 6.0 * unit), (0, 0, 3.9 * unit), (0, math.pi / 4, 0), wood),
         box("one", (1.6 * unit, 0.3 * unit, 1.7 * unit), (-2.2 * unit, -3.6 * unit, 2.7 * unit), (0, 0, 0), glow),
         box("two", (1.6 * unit, 0.3 * unit, 1.7 * unit), (2.0 * unit, -3.6 * unit, 2.7 * unit), (0, 0, 0), glow),
@@ -281,7 +287,7 @@ def make_hut():
         thing.parent = hut
     hut.location, hut.rotation_euler, hut.scale = (x, y, z), (0, 0, -0.45), (1.6, 1.6, 1.6)
     lamp = bpy.data.lights.new("lamp", "POINT")
-    lamp.color, lamp.energy, lamp.shadow_soft_size = (1.0, 0.55, 0.22), 0.0011, 0.002
+    lamp.color, lamp.energy, lamp.shadow_soft_size = (1.0, 0.55, 0.22), 0.006, 0.002
     shine = bpy.data.objects.new("lamp", lamp)
     shine.location = (x - 0.006, y - 0.014, z + 0.007)
     bpy.context.scene.collection.objects.link(shine)
@@ -388,8 +394,10 @@ def develop(shade, sun, lamps, where, colors):
     up = np.where(is_sky, 0.0, where[..., 2])
     rise = np.maximum(np.abs(up - EYE[2]), 1e-3)
     thin = 0.42  # kilometres until the mist is much thinner
+    low = 0.045  # and a thin layer that lies on the valley floor, between the woods
+    sea = far * low / rise * np.abs(np.exp(-EYE[2] / low) - np.exp(-np.maximum(up, 0.0) / low))
     deep = far * thin / rise * np.abs(np.exp(-np.maximum(EYE[2], 0.0) / thin) - np.exp(-np.maximum(up, 0.0) / thin))
-    air = 1.0 - np.exp(-(far * 0.034 + deep * 0.17) * colors["mist"])
+    air = 1.0 - np.exp(-(far * 0.034 + deep * 0.17 + sea * 0.75 * smoothstep(1.0, 3.0, far)) * colors["mist"])
     air = np.where(is_sky, 0.0, np.where(far < 0.9, air * 0.4, air))[..., None]
     hue = mix(rgb(colors["air"]), rgb(colors["glow"]), glow[..., None] * colors["shine"] * 0.8)
     first = 0.55 + 0.75 * smoothstep(0.25, 2.3, up)[..., None]  # the first light touches the top
@@ -402,7 +410,7 @@ def develop(shade, sun, lamps, where, colors):
             x, y = int(rng.random() * wide), int(rng.random() ** 1.5 * high * 0.42)
             if is_sky[max(y - 2, 0) : y + 3, max(x - 2, 0) : x + 3].all():
                 light[y, x] += rng.random() ** 3 * colors["stars"]
-    grain = np.random.default_rng(2).normal(0.0, 0.0045, (high, wide, 1))  # no steps in the sky
+    grain = np.random.default_rng(2).normal(0.0, 0.0085, (high, wide, 1))  # no steps in the sky
     dark = 1.0 - 0.09 * (((across - 0.5) * 2.0) ** 2 + ((down - 0.5) * 1.6) ** 2)[..., None] ** 1.3
     return Image.fromarray((np.clip(np.clip(light, 0, 1) ** (1 / 2.2) * dark + grain, 0, 1) * 255).astype(np.uint8))
 
@@ -451,8 +459,10 @@ def main():
     line = swings()
     for name, colors in (("night", NIGHT), ("dawn", DAWN)):
         picture = develop(shade, moon if name == "night" else sun, lamps, where, colors)
-        picture.save(GAME / f"web/opening_{name}.webp", quality=74, method=6)
+        picture.save(GAME / f"web/opening_{name}.webp", quality=82, method=6)
         if name == "night":
+            start = picture.resize((160, 90), Image.LANCZOS).filter(ImageFilter.GaussianBlur(2.2))
+            start.save(GAME / "ui/opening_start.png", optimize=True)
             tiny = picture.resize((48, 27), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8))
             file = io.BytesIO()
             tiny.save(file, "webp", quality=40, method=6)

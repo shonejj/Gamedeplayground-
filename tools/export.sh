@@ -19,7 +19,8 @@ finish_web() {
   for _ in 1 2; do "$GODOT" --headless --path "$small" --import >> build/web_pictures.log 2>&1 || true; done
   python3 tools/web_split.py "$1" "$small"
   rm -f "$1/index.png" "$1/index.offline.html"
-  mv "$1/index.144x144.png" "$1/index.icon.png" # the engine puts in a picture twenty times this size
+  cp game/mountain/web/opening_*.webp "$1/"
+  cp "$1/index.144x144.png" "$1/index.icon.png" # the engine puts in a picture twenty times this size
   build="$(cat "$1/index.pck" "$1/index.wasm" "$1/index.js" | sha256sum | cut -c1-12)"
   sed -i.bak "s/BUILD_NUMBER/$build/g" "$1/index.html" && rm "$1/index.html.bak"
   cp game/mountain/web/farewell.js "$1/index.service.worker.js"

@@ -91,8 +91,8 @@ static func brand_of(pad_name: String) -> Brand:
 
 
 ## The name of the key or button, "" on a touch screen.
-static func of(action: String) -> String:
-	match device:
+static func of(action: String, on := device) -> String:
+	match on:
 		Device.TOUCH:
 			return ""
 		Device.PAD:

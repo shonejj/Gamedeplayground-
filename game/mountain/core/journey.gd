@@ -14,7 +14,10 @@ var best_combo := 0
 var points := 0
 ## Hints the player has already followed.
 var learned := {}
-var settings := {"sound": true, "music": true, "blur": false, "wing": 0}
+## quality: -1 lets the game choose, 0 to 3 from the best picture to the simplest one.
+var settings := {
+	"sound": true, "music": true, "blur": false, "rumble": true, "quality": -1, "wing": 0
+}
 ## How rich a picture this device manages, see quality.gd.
 var look := {}
 ## The flag chosen on the map, or "" for the nearest one not reached yet.

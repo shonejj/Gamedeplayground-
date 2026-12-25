@@ -16,7 +16,16 @@ from pathlib import Path
 HEADER = 112  # bytes before the first file, as in Godot's own packages
 ALIGN = 32
 #: Only needed before the page shows the game, or by other systems.
-LEAVE_OUT = ("mountain/ui/app_icon.png", "mountain/ui/dawn.png")
+LEAVE_OUT = (
+    "mountain/ui/app_icon.png",
+    "mountain/ui/opening_start.png",
+    "mountain/ui/opening.json",
+    "mountain/web/opening_night.webp",
+    "mountain/web/opening_dawn.webp",
+    "mountain/web/farewell.js",
+    "mountain/web/page.html",
+    "mountain/web/music.m4a",
+)
 
 
 def read_package(path):
@@ -83,6 +92,9 @@ def main():
     size = (web / "index.pck").stat().st_size
     page = web / "index.html"
     text = page.read_text().replace('"PICTURE_LIST"', json.dumps(page_list))
+    opening = json.loads(Path("game/mountain/ui/opening.json").read_text())
+    text = text.replace('"OPENING_LINE"', json.dumps(opening["line"], separators=(",", ":")))
+    text = text.replace("OPENING_SMALL", opening["small"])
     page.write_text(re.sub(r'"index\.pck":\s*\d+', f'"index.pck":{size}', text))
     phone = sum((p.get("light") or p["full"])[1] for p in page_list)
     print(

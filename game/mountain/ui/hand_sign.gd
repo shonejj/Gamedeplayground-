@@ -9,24 +9,23 @@ const SIZE := Vector2(46.0, 46.0)
 const KEY := 23.0
 
 var _what := ""
-var _icon: Texture2D
+var _device: Keys.Device
 var _keys: Array[String] = []
 var _time := 0.0
 
 
-func _init(what := "") -> void:
+func _init(what := "", device := Keys.device) -> void:
 	_what = what
+	_device = device
 	mouse_filter = MOUSE_FILTER_IGNORE
 	custom_minimum_size = SIZE
 	size_flags_vertical = SIZE_SHRINK_CENTER
-	if what not in ["move", "look", "flick"]:
-		_icon = load("res://mountain/ui/icon_%s.png" % what)
 
 
 func _ready() -> void:
-	if _what == "move" and Keys.device == Keys.Device.KEYBOARD:
+	if _what == "move" and _device == Keys.Device.KEYBOARD:
 		for action: String in ["move_up", "move_left", "move_down", "move_right"]:
-			_keys.append(Keys.of(action))
+			_keys.append(Keys.of(action, _device))
 		custom_minimum_size = Vector2(KEY * 3.0 + 6.0, KEY * 2.0 + 3.0)
 
 
@@ -38,15 +37,18 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var middle := size / 2.0
-	if _icon:
+	if _what not in ["move", "look", "flick"]:
 		var push := 1.0 - 0.10 * smoothstep(0.6, 1.0, sin(_time * 3.0))
-		draw_texture_rect(_icon, Rect2(middle - SIZE / 2.0 * push, SIZE * push), false)
+		Icons.paint(self, "ring", middle, SIZE.x * push, WHITE)
+		Icons.paint(self, _what, middle, SIZE.x * 0.56 * push, WHITE)
 	elif not _keys.is_empty():
 		_draw_keys()
-	elif _what == "move":
+	elif _what == "move" or _what == "look" and _device == Keys.Device.PAD:
 		draw_circle(middle, 20.0, FAINT, false, 2.0, true)
 		var out := Vector2(sin(_time * 1.7), -cos(_time * 1.1)) * 9.0
 		draw_circle(middle + out, 9.5, WHITE, true, -1.0, true)
+	elif _what == "look" and _device == Keys.Device.KEYBOARD:
+		_draw_mouse(middle)
 	else:
 		# A finger on its way, with a trail behind it.
 		var part := fposmod(_time * (0.9 if _what == "look" else 1.3), 1.4)
@@ -56,6 +58,18 @@ func _draw() -> void:
 		var at := from.lerp(middle * 2.0 - from, way)
 		draw_line(from, at, Color(WHITE, 0.4 * clear), 7.0, true)
 		draw_circle(at, 8.0, Color(WHITE, clear), true, -1.0, true)
+
+
+## A mouse with one button held down, moving to and fro.
+func _draw_mouse(middle: Vector2) -> void:
+	var at := middle + Vector2(sin(_time * 2.0) * 7.0, 0.0)
+	var body := StyleBoxFlat.new()
+	body.bg_color = FAINT
+	body.border_color = WHITE
+	body.set_border_width_all(2)
+	body.set_corner_radius_all(12)
+	draw_style_box(body, Rect2(at - Vector2(12.0, 18.0), Vector2(24.0, 36.0)))
+	draw_circle(at + Vector2(-5.5, -8.0), 4.5, WHITE, true, -1.0, true)
 
 
 func _draw_keys() -> void:
