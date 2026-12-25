@@ -71,7 +71,9 @@ func _ready() -> void:
 		done = everything.show_more()
 		await _picture()
 		Loading.tell(done * WarmUp.ready_part())
+	Page.mark("brought out")
 	await WarmUp.all_ready()
+	Page.mark("surfaces ready")
 	if not OS.has_feature("web"):
 		# Once without shadows, for the day a slow device has to leave them out.
 		_quality.weather.set_shadows(0.0)
@@ -85,6 +87,7 @@ func _ready() -> void:
 	_quality.set_process(true)
 	_veil.lift()
 	Loading.finish()
+	Page.mark("ready")
 	print("GAME_READY")
 	if before != Vector3.INF:
 		menu.go()  # straight on after trouble, without the title
