@@ -36,8 +36,9 @@ jobs:
       - run: |
           npm install --no-save playwright@1.66.1
           npx playwright install --with-deps ${{ matrix.browser }}
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri
           mkdir -p build/shots
-          BROWSER=${{ matrix.browser }} node tools/web_test.cjs build/web build/shots
+          BROWSER=${{ matrix.browser }} xvfb-run -a -s "-screen 0 1280x720x24" node tools/web_test.cjs build/web build/shots
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "browser-screenshots-${{ matrix.browser }}", path: build/shots, retention-days: 14 }

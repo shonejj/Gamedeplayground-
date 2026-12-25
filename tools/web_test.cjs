@@ -4,7 +4,8 @@
 // as a browser does when memory runs out, and checks that the game goes on in the same place by itself.
 //   node tools/web_test.cjs build/web [folder for screenshots] [desktop|phone|upright...]
 // Without a graphics card everything is drawn by the processor, so give it a few minutes.
-// BROWSER=firefox or webkit (what iPhones use) tests that one, only as a computer.
+// BROWSER=firefox or webkit (what iPhones use) tests that one, only as a computer. Firefox has 3D graphics
+// only when it has a screen, so without one run it with xvfb-run.
 const playwright = require("playwright");
 const { devices } = playwright;
 const fs = require("fs"), http = require("http"), path = require("path");
@@ -29,6 +30,21 @@ const frames = (page, count) => page.evaluate((n) => new Promise((done) => {
 
 const distance = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
 
+// How much brightness differs across the picture, out of 255. Close to 0 means there is nothing to see.
+async function contrast(page) {
+  const picture = (await page.screenshot()).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + data;
+    await image.decode();
+    const small = Object.assign(document.createElement("canvas"), { width: 64, height: 36 }).getContext("2d");
+    small.drawImage(image, 0, 0, 64, 36);
+    const all = small.getImageData(0, 0, 64, 36).data.filter((_, i) => i % 4 === 1);
+    const middle = all.reduce((a, b) => a + b, 0) / all.length;
+    return Math.sqrt(all.reduce((a, b) => a + (b - middle) ** 2, 0) / all.length);
+  }, picture);
+}
+
 async function comesBack(page) {
   await page.evaluate(() => {
     window.gameWas = true;
@@ -45,12 +61,18 @@ async function run(browser, url, name, options, start, move) {
   const log = [];
   page.on("console", (m) => log.push(m.text()));
   page.on("pageerror", (e) => log.push("ERROR " + e));
+  page.on("dialog", (d) => { log.push(`ERROR a box in the way: ${d.message()}`); d.dismiss(); });
   const opened = Date.now();
   await page.addInitScript(() => { window.gameWatched = true; });
   await page.goto(url);
   page.setDefaultTimeout(PATIENCE * 1000);
   await page.waitForSelector("#cover.gone, #cover.trouble", { state: "attached" });
   const ready = (Date.now() - opened) / 1000;
+  const trouble = await page.evaluate(() => {
+    const cover = document.getElementById("cover");
+    return cover.classList.contains("trouble") ? cover.innerText.replace(/\s+/g, " ") : "";
+  });
+  if (trouble) throw new Error(`the page says: ${trouble}`);
   const shot = (n) => shots && page.screenshot({ path: `${shots}/web_${name}_${n}.png` });
   await shot("title");
   await start(page);
@@ -61,11 +83,13 @@ async function run(browser, url, name, options, start, move) {
   const to = await page.evaluate(() => window.gamePlace);
   const moved = distance(from, to);
   await shot("game");
+  const seen = await contrast(page);
+  if (seen < 12) log.push("ERROR there is hardly anything in the picture");
   if (name === "desktop" && !(await comesBack(page))) log.push("ERROR did not go on where it was");
   await context.close();
   const errors = log.filter((l) => /ERROR/.test(l) && !/GL Driver Message/.test(l));
   const ok = !errors.length && moved > 1;
-  console.log(`${ok ? "OK  " : "FAIL"} ${name}: ready after ${ready.toFixed(0)} s, moved ${moved.toFixed(1)} m, took ${((Date.now() - opened) / 1000).toFixed(0)} s`);
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}: ready after ${ready.toFixed(0)} s, moved ${moved.toFixed(1)} m, contrast ${seen.toFixed(0)}, took ${((Date.now() - opened) / 1000).toFixed(0)} s`);
   errors.slice(0, 5).forEach((e) => console.log("     " + e));
   return ok;
 }
@@ -96,7 +120,10 @@ server.listen(0, async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   const kind = process.env.BROWSER || "chromium";
   if (kind !== "chromium") only.splice(0, only.length, "desktop"); // fingers need Chromium
-  const browser = await playwright[kind].launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  const browser = await playwright[kind].launch({
+    headless: kind !== "firefox",
+    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
+  });
   // Drawn without a graphics card, so with few pixels: newer browsers take seconds for a big picture.
   const { defaultBrowserType, ...phone } = { ...devices["iPhone 13 landscape"], deviceScaleFactor: 0.6 };
   const { defaultBrowserType: _, ...upright } = { ...devices["iPhone 13"], deviceScaleFactor: 0.6 };
