@@ -16,6 +16,8 @@ const HAND_HOME := Vector2(0.30, 2.10)
 const FOOT_HOME := Vector2(0.25, 0.54)
 ## From the fist to the tip of the axe, in the figure's own metres.
 const AXE := Vector3(0.0, 0.395, -0.17)
+const SHOULDER := 1.86  # metres above the point the body stands on
+const ARM := 0.80  # as far as a hand can reach from there, with the chest at the wall
 const TOE := Vector3(0.0, 0.0, -0.17)  # from the middle of a sole
 const REST_AFTER := 1.6  # seconds without a move
 
@@ -103,6 +105,21 @@ func take_pose(delta: float) -> void:
 	else:
 		_climb(delta)
 	_solve(delta)
+
+
+## The highest hold a hand can reach there: where the wall leans back, that is further down.
+## later: metres the body goes up before the hand arrives.
+func _hand_hold(spot: Vector2, later: float) -> Vector3:
+	var into := -_place.basis.z.normalized()
+	var there := _hold(spot)
+	for again in 4:
+		var deep := (there - _place.origin).dot(into) + 0.15
+		var high := spot.y - later - SHOULDER
+		if Vector2(deep, high).length() < ARM or spot.y - later < 1.62:
+			break
+		spot.y -= 0.12
+		there = _hold(spot)
+	return there
 
 
 ## A hold there on the wall. spot: metres to the right and up.
@@ -196,7 +213,8 @@ func _move(k: int, creep: Vector2, stays: float, delta: float) -> void:
 			ahead = creep * minf(ascent.leap, (1.0 - limb.t) * limb.takes) * 0.6
 		var spot := _home(k) + ahead
 		var rough := Vector2(sin(spot.y * 7.0 + k * 2.0), cos(spot.x * 9.0 + k)) * 0.05
-		var there := _hold(spot + rough)
+		var later := creep.y * (1.0 - limb.t) * limb.takes
+		var there := _hand_hold(spot + rough, later) if k < 2 else _hold(spot + rough)
 		limb.at = there if before == 0.0 else limb.at.lerp(there, 0.35)
 	var out := _place.basis.z / RiderBody.SIZE
 	var t := limb.t
@@ -315,8 +333,9 @@ func _solve(delta: float) -> void:
 	if ascent.mode == Ascent.Mode.TOP:
 		goal = Vector3(0.0, lerpf(0.80, 0.93, stands), lerpf(0.32, 0.0, stands))
 	else:
-		# Where the rock bulges the body keeps its distance.
-		goal.z += clampf(near, 0.0, 0.35) * 0.8
+		# Where the rock bulges the body keeps its distance, and it leans in where the wall leans back.
+		goal.z += clampf(near + 0.12, -0.36, 0.0) * 0.55
+		goal.z += clampf(near, 0.0, 0.55) * 0.92
 	goal.y += clampf(body._hips.at.y * 0.5, -0.08, 0.05)
 	_hips = _hips.lerp(goal, quick)
 	_twist = lerpf(_twist, reach, 1.0 - exp(-10.0 * delta))
@@ -404,7 +423,9 @@ func _place_hand(i: int, hold: Vector3, stands: float) -> void:
 	var from := figure.shoulder(i, hand)
 	var near := 0.26 - hand.distance_to(from)
 	hand.z -= maxf(near, 0.0) * 2.0 * (1.0 - stands) * sin(limb.t * PI) * (1.0 - axe)
-	hand.z = minf(hand.z, lerpf(from.z - lerpf(0.20, 0.10, axe), hand.z, stands))
+	# In front of the chest, but where the rock leans over it reaches straight up beside the head.
+	var room := lerpf(0.20, 0.10, axe) * (1.0 - smoothstep(0.0, 0.55, hand.y - from.y))
+	hand.z = minf(hand.z, lerpf(from.z - room, hand.z, stands))
 	figure.hands[i] = hand
 	figure.elbows[i] = figure.easy_elbow(i, hand)
 	var flat := Vector3(side, -0.15, 0.25).lerp(Vector3(side * 0.3, 0.0, 1.0), stands)

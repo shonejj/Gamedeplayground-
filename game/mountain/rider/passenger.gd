@@ -18,6 +18,9 @@ var _rider: Rider
 var _path: Array[Vector3] = []
 var _let_go := false  # of the stick, since asking for a lift
 var _stuck := 0.0
+var _nearest := INF  # to the next point of the way, so far
+var _side := 0.0  # on which things are walked around, kept until clear of them
+var _clear := 0.0  # seconds since the last touch
 var _down := 0.0  # 0 standing in front of the chair, 1 sitting
 var _from := Vector3.ZERO  # where the player stood before sitting down
 
@@ -31,6 +34,7 @@ func come(path: Array[Vector3]) -> void:
 	_path = path
 	_let_go = false
 	_stuck = 0.0
+	_nearest = INF
 
 
 ## Nearly there: time to fetch a car.
@@ -91,32 +95,41 @@ func _go(delta: float, fastest: float) -> bool:
 		if to.length() < (0.10 if is_last else 0.9):
 			_path.pop_front()
 			_stuck = 0.0
+			_nearest = INF
 		else:
 			var slow := 1.0 + to.length() * 3.5 if is_last else INF
 			want = to.normalized() * minf(fastest, slow)
 			_look_to(atan2(-to.x, -to.z), 9.0, delta)
 	var flat := Vector3(_rider.velocity.x, 0.0, _rider.velocity.z)
 	_rider.velocity = flat.lerp(want, 1.0 - exp(-12.0 * delta))
-	var before := _rider.position
 	_rider.position += _rider.velocity * delta
-	if step == Step.COME:
-		_walk_around(want, before, delta)
+	if step == Step.COME and want != Vector3.ZERO:
+		_walk_around(want, delta)
 	_rider.stand_here()
 	return is_done
 
 
-func _walk_around(want: Vector3, before: Vector3, delta: float) -> void:
-	if _stuck > STUCK or want == Vector3.ZERO:
+## Two things side by side would send somebody to and fro between them, so the side is kept.
+func _walk_around(want: Vector3, delta: float) -> void:
+	if _stuck > STUCK:
 		return
+	_clear += delta
+	if _clear > 0.4:
+		_side = 0.0
 	var hit := _rider.land.touching(_rider.position, 0.42)
 	if hit.z > 0.0:
 		var out := Vector3(_rider.position.x - hit.x, 0.0, _rider.position.z - hit.y).normalized()
 		_rider.position += out * hit.z
 		var along := out.cross(Vector3.UP)
-		along *= 1.0 if along.dot(want) >= 0.0 else -1.0
-		_rider.position += along * want.length() * 0.6 * delta
-	var gained := (_rider.position - before).dot(want.normalized())
-	_stuck = _stuck + delta if gained < want.length() * delta * 0.15 else 0.0
+		if _side == 0.0:
+			_side = 1.0 if along.dot(want) >= 0.0 else -1.0
+		_clear = 0.0
+		_rider.position += along * _side * want.length() * 0.6 * delta
+	var left := Vector2(_path[0].x - _rider.position.x, _path[0].z - _rider.position.z).length()
+	_stuck += delta
+	if left < _nearest - 0.02:
+		_nearest = left
+		_stuck = 0.0
 
 
 func _look_to(where: float, quick: float, delta: float) -> void:

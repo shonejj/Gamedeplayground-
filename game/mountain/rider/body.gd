@@ -110,6 +110,7 @@ var _hips := Spring.new(13.0, 0.42)
 var _arms := Spring.new(10.0, 0.30)
 var _swing := Spring.new(1.7, 0.24)  # hanging under the wing
 var _whirled := Vector2.ZERO  # spin and flip as drawn
+var _glance := 0.0  # where the head looks, to the side
 var _roll := 0.0
 var _skid := 0.0
 var _turned := 0.0
@@ -447,8 +448,9 @@ func _look_around(twist: float) -> void:
 	var aside := clampf(rider.bank * -0.55, -0.6, 0.6) + twist * 0.3
 	if rider.speed() < 0.6:
 		aside = sin(_time * 0.53) * 0.35 + sin(_time * 0.31 + 1.0) * 0.35
+	_glance = lerpf(_glance, aside, 1.0 - exp(-9.0 * get_process_delta_time()))
 	figure.look = (
-		Basis(Vector3.UP, aside)
+		Basis(Vector3.UP, _glance)
 		* Basis(Vector3.RIGHT, _pose[LOOK] - 0.08)
 		* Basis(Vector3.BACK, -_roll * 0.25 * (1.0 - _air))
 	)

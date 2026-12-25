@@ -7,6 +7,8 @@ const STROLL := 2.3  # metres per second, with the stick pushed half way
 const WALK_SPEED := 5.2  # a light run, or this world would be too wide
 const RUN_SPEED := 8.4
 const CRAWL_SPEED := 3.6  # along the slope, on hands and feet
+const RUSH := 5.0  # metres per second upwards that no legs can do
+const HAUL := 3.0  # what they do instead, where there is nothing to hold on to
 const TOO_STEEP := 0.80  # metres up per metre forward: from here on the hands help
 
 var rider: Rider
@@ -23,6 +25,7 @@ var _among_rocks := false
 var _floor := Vector3.UP  # which way the ground faces there
 var _no_grab := 0.0
 var _climb_rest := 0.0  # no skis for a moment after climbing
+var _upward := 0.0  # how fast the ground rises under somebody who keeps going
 
 
 func _init(of: Rider) -> void:
@@ -81,12 +84,29 @@ func step(delta: float) -> void:
 	flat = flat.lerp(want, 1.0 - exp(-(8.0 if push > 0.1 else 10.0) * delta))
 	if push <= 0.1 and flat.length() < 0.15:
 		flat = Vector3.ZERO
+	_go(flat, form, deck == null, delta)
+
+
+func _go(flat: Vector3, form: Vector3, on_land: bool, delta: float) -> void:
+	var start := rider.position
 	rider.velocity = flat
 	rider.position += flat * delta
 	rider.bank = 0.0
 	rider.drifting = false
 	rider._stay_between_rails()
 	var bottom := _find_floor(delta)
+	var rises := (bottom - start.y) / delta if on_land else 0.0
+	_upward = lerpf(_upward, clampf(rises, 0.0, 30.0), 1.0 - exp(-14.0 * delta))
+	if _upward > RUSH and rises > HAUL:
+		# Nobody runs up a wall: hold on to it, or go up slowly.
+		rider.position = start
+		_upward = 0.0 if ascent.grab(flat.normalized(), 1.6) else _upward
+		if ascent.mode != Ascent.Mode.NONE:
+			return
+		rider.velocity = flat * HAUL / rises
+		rider.position += rider.velocity * delta
+		rider.climbing = true
+		bottom = _find_floor(delta)
 	if _goes_over_an_edge(bottom) or (_among_rocks and rider.position.y - bottom > 1.4):
 		rider._leave_ground()
 		return

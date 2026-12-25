@@ -223,9 +223,14 @@ func _step_out(place: Transform3D, velocity: Vector3, delta: float) -> void:
 				_lift(foot)
 		if not foot.is_down:
 			var t := (p - stays) / (1.0 - stays) if in_air else 1.0
+			var is_new := foot.t == 0.0
 			foot.t = minf(maxf(foot.t, t), foot.t + delta * 5.5)
 			var left := (1.0 - foot.t) * (1.0 - stays) / beat
-			foot.stands = _print(_home(place, i) + velocity * left + ahead, place, i)
+			var next := _print(_home(place, i) + velocity * left + ahead, place, i)
+			if not is_new:
+				# Over an edge the ground is suddenly a metre lower, and the leg must not snap.
+				next.origin.y = move_toward(foot.stands.origin.y, next.origin.y, delta * 8.0)
+			foot.stands = next
 			if foot.t >= 1.0:
 				_put_down(foot, Stride.strike(_speed))
 
@@ -383,4 +388,6 @@ func _support(i: int, place: Transform3D, back: Transform3D, delta: float) -> vo
 	var much := smoothstep(0.0, 1.0, _crawl)
 	figure.hands[i] = figure.hands[i].lerp(fist - figure.fist(i), much)
 	figure.elbows[i] = figure.elbows[i].lerp(Vector3(side * 0.7, -0.2, 0.8), much)
-	figure.poles[i] = figure.poles[i].slerp(Vector3(side, 0.0, 0.3).normalized(), much)
+	# The fist turns before the arm comes down: in line with the arm it would flip over.
+	var turns := smoothstep(0.0, 0.45, _crawl)
+	figure.poles[i] = figure.poles[i].slerp(Vector3(side, 0.0, 0.3).normalized(), turns)

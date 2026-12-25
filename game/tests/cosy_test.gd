@@ -55,6 +55,14 @@ func test_rest_with_keys() -> void:
 	await _tap("interact")
 	await _wait(1.0)
 	_check(_rider.pastime.sweeping > 0.0, "which you do")
+	var near := INF
+	for i in 25:
+		await _wait(0.1)
+		var skis := _things()._gear.global_position
+		for hand: int in [Figure.LEFT + Figure.HAND, Figure.RIGHT + Figure.HAND]:
+			var at := _game.body.frame() * _game.body.figure.bones[hand].origin
+			near = minf(near, Vector2(at.x - skis.x, at.z - skis.z).length())
+	_check(near > 0.45, "without touching the skis (%.2f m)" % near)
 	Input.action_press("move_up")
 	await _wait(1.1)
 	_check(_rider.state != Rider.State.PASTIME, "any push gets you up")

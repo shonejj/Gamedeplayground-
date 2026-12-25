@@ -2,8 +2,11 @@ extends Playing
 ## Walking and climbing: feet that do not slide, hands that touch the rock, and a body that never
 ## jumps from one pose to another. Run with tools/check.sh.
 
-
 ## Everything that is measured while the player does something.
+
+const FLAT := Vector2(-304, 1376)  # sixty level metres to the east of it
+
+
 class Watch:
 	var slid := 0.0  # the furthest a standing boot moved while it stood, in metres
 	var off_ground := 0.0  # the furthest a standing boot was above or below the ground
@@ -122,8 +125,7 @@ func _watch_wall(seen: Watch, climbing: Climbing, place: Transform3D) -> void:
 
 func test_steps_do_not_slide() -> void:
 	for how: Array in [[0.55, 0.0, "strolling"], [1.0, 0.3, "jogging"], [1.0, 3.0, "running"]]:
-		var at := Vector2(-40, 800)
-		_put(at, at + Vector2(30, 60))
+		_put(FLAT, FLAT + Vector2(60, 0))
 		Input.action_press("move_up", how[0])
 		await _wait(0.6 + how[1])
 		var seen := await _watch(1.6)
@@ -135,7 +137,8 @@ func test_steps_do_not_slide() -> void:
 
 
 func test_steps_start_stop_and_turn() -> void:
-	_put(Vector2(-40, 800), Vector2(-10, 860))
+	_put(FLAT, FLAT + Vector2(60, 0))
+	await _wait(0.5)
 	var presses := [["move_up"], [], ["move_right"], ["move_left"], [], ["move_down"], []]
 	var worst := Watch.new()
 	for keys: Array in presses:
@@ -161,7 +164,7 @@ func test_steps_start_stop_and_turn() -> void:
 
 
 func test_steps_idle_ends_at_once() -> void:
-	_put(Vector2(-40, 800), Vector2(-10, 860))
+	_put(FLAT, FLAT + Vector2(60, 0))
 	await _wait(0.5)
 	var idling := _game.body.gait.idling
 	for habit: String in Idling.HABITS:
@@ -257,7 +260,7 @@ func test_wall_over_the_top() -> void:
 	var bone := ""
 	var tried := 0
 	for skip in 5:
-		_climb_at(steep(_land, 62.0, 86.0, true, 5.0, skip))
+		_climb_at(_under_an_edge(skip))
 		await _wait(0.1)  # being put there is a jump, that does not count
 		var seconds := 0.0
 		var got_up := false
@@ -297,6 +300,28 @@ func _tell(seen: Watch) -> String:
 		)
 		+ " jump %.2f, jerk %.3f %s" % [seen.moved, seen.jerk, seen.path]
 	)
+
+
+## A steep place from which it is not far to where the wall ends.
+func _under_an_edge(skip: int) -> Vector3:
+	for k in 60:
+		var spot := steep(_land, 62.0, 86.0, true, 5.0, k)
+		var at := spot
+		var up := 0.0
+		var lies := 0.0  # metres of flatter ground in a row
+		while up < 30.0 and lies < 4.0:
+			var form := _land.round_at(at.x, at.z)
+			var rise := Vector2(form.y, form.z)
+			lies = lies + 1.0 if rise.length() < Ascent.EDGE * 0.8 else 0.0
+			var way := rise.normalized() / maxf(rise.length(), 1.0)
+			at += Vector3(way.x, 0.0, way.y)
+			up += 1.0
+		if lies >= 4.0:
+			skip -= 1
+			if skip < 0:
+				return spot
+	print("  no edge like that")
+	return Vector3.ZERO
 
 
 ## A place that is so steep, in degrees, and of rock or not, and goes on like that for some way up.
