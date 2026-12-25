@@ -207,6 +207,9 @@ func _board_sit() -> void:
 	_rider.state = Rider.State.SKI
 	await _wait(1.6)
 	await _eight("board_sit", 2.6, 4.8, 1.2, 0.30)
+	await _eight("board_sit_a", 1.2, 4.0, 1.0, 0.02)
+	Input.action_press("move_up")
+	await _eight("board_sit_b", 2.6, 4.0, 1.0, 0.08)
 
 
 func _hanging() -> void:

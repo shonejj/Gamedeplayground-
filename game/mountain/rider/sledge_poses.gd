@@ -220,7 +220,8 @@ func untie() -> void:
 
 func let_go() -> void:
 	_at = _body._frame.global_transform * _ride.shown()
-	_speed = _rider.velocity * Vector3(1.05, 0.0, 1.05)
+	var aside := _rider.forward().cross(Vector3.UP) * (3.2 if _rider.bank <= 0.0 else -3.2)
+	_speed = _rider.velocity * Vector3(1.1, 0.0, 1.1) + aside
 	_whirl = 3.2 if _rider.bank > 0.0 else -3.2
 
 

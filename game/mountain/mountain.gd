@@ -10,6 +10,8 @@ const LOST_AFTER := 7.0
 var is_ready := false  # everything has been drawn once
 var lifts: Array[Lift] = []
 
+var gear_screen := GearScreen.new()
+
 var _veil := Veil.new()
 var _lost := 0.0
 var _lost_at := Vector3.ZERO
@@ -37,6 +39,7 @@ func _ready() -> void:
 		add_child(lift)
 		lifts.append(lift)
 	add_child(_veil)
+	add_child(gear_screen)
 	if Loading.now == null:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
@@ -47,6 +50,9 @@ func _ready() -> void:
 	menu.started.connect(_start)
 	menu.restarted.connect(_restart)
 	menu.map_wanted.connect(_open_map)
+	menu.gear_wanted.connect(gear_screen.open)
+	gear_screen.picked.connect(apply_settings)
+	gear_screen.closed.connect(menu.refresh)
 	menu.settings_changed.connect(apply_settings)
 	map.closed.connect(func() -> void: get_tree().paused = false)
 	flags.raised.connect(func(_id: String, _place: String) -> void: menu.settings_changed.emit())

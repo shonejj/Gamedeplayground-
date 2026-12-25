@@ -20,7 +20,7 @@ const TOE_SIDE: Array[float] = [
 	0.690, 0.10, 0.00, 0.02, -0.16, 0.10, 0.22, 0.46, -0.06, -0.10, 0.40, -0.34, -0.16
 ]
 const HEEL_SIDE: Array[float] = [
-	0.620, -0.15, 0.02, 0.62, 0.46, 0.46, 0.40, 0.40, -0.18, -0.30, 0.36, -0.10, -0.36
+	0.610, -0.16, 0.02, 0.40, 0.30, 0.46, 0.40, 0.44, -0.10, -0.26, 0.42, -0.02, -0.34
 ]
 const TUCKED: Array[float] = [
 	0.560, 0.00, -0.02, 0.62, 0.62, 0.34, 0.36, 0.24, -0.30, -0.30, 0.20, -0.42, 0.10
@@ -155,6 +155,8 @@ func change(from: Rider.State, to: Rider.State) -> void:
 	_hop = 0.24 if is_new_on else 0.0
 	if is_new_on:
 		body._fade_time = 0.42
+		if _gear.kind == Gear.Kind.BOARD:
+			Soundscape.hit("strap", rider.position, 0.5)
 	if to == Rider.State.FALL:
 		sledge.let_go()
 	if to != Rider.State.WALK and to != Rider.State.WAIT:
@@ -232,7 +234,9 @@ func _stand_sideways(delta: float) -> void:
 	hips += Vector3(body._hips.at.x, 0.0, body._hips.at.z)
 	var hung := Vector3(0.0, 0.90 + body._hips.at.y * 0.3, 0.0)
 	hips = hips.lerp(hung, air)
-	hips = hips.lerp(lies.origin - toes * 0.44 + Vector3.UP * 0.17, _sit)
+	hips = hips.lerp(lies.origin - toes * 0.52 + Vector3.UP * 0.15, _sit)
+	if _sit > 0.1:
+		body.figure.knees = [Vector3.UP + toes * 0.3, Vector3.UP + toes * 0.3]
 	if air > 0.0:
 		lies = lies.interpolate_with(_board_in_air(hips, s), air)
 	_put_feet(s, delta)
@@ -644,6 +648,16 @@ func show(delta: float) -> void:
 ## Where the gear was drawn last, in the space of the figure.
 func shown() -> Transform3D:
 	return _shown
+
+
+## Whether it runs over snow right now, and leaves marks and throws powder.
+func is_on_snow() -> bool:
+	return rider.state == Rider.State.SKI and rider.land.deck_at(rider.position) == null
+
+
+## The middle of the board or sledge in the world, along its own axes.
+func in_world() -> Transform3D:
+	return body._frame.global_transform * lies
 
 
 func keep() -> void:

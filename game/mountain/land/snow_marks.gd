@@ -59,6 +59,8 @@ func _physics_process(delta: float) -> void:
 	_stepping_in = 0.3 if rider.state == Rider.State.WALK else maxf(0.0, _stepping_in - delta)
 	if rider.state == Rider.State.SKATE:
 		_mark_blades()
+	elif rider.gear.kind != Gear.Kind.SKIS:
+		_mark_gear()
 	else:
 		_mark_skis()
 	_mark_boots()
@@ -132,6 +134,47 @@ func _mark_skis() -> void:
 		var depth := lerpf(0.85, 0.45, minf(across * 1.6, 1.0)) * soft
 		var pushed := (0.40 + 0.6 * minf(across * 2.0, 1.0)) * soft
 		line(i, ski.origin - side * half, ski.origin + side * half, depth, pushed)
+
+
+## A board draws one line: a wide shallow one when it lies flat, a narrow deep one under its
+## edge, and a band when it slides across. A powder surfer ploughs a trench, a sledge has two
+## runners.
+func _mark_gear() -> void:
+	if not body.ride.is_on_snow() or _stepping_in > 0.0:
+		lift(0)
+		lift(1)
+		return
+	var at := body.ride.in_world()
+	var along := -at.basis.z.normalized()
+	var way := rider.velocity.normalized() if rider.speed() > 0.6 else along
+	var side := way.cross(Vector3.UP).normalized()
+	var across := absf(along.dot(side))
+	var soft := _softness(at.origin)
+	var least := maxf(0.12, AREA / _pixels * 1.8)
+	if rider.gear.kind == Gear.Kind.SLEDGE:
+		var heels := 1.0 if rider.braking else 0.0
+		var half := least * 0.85 + 0.12 * heels + 0.5 * across
+		for i in 2:
+			var runner := at.origin + side * (0.22 + 0.10 * heels) * (-1.0 if i == 0 else 1.0)
+			line(
+				i,
+				runner - side * half,
+				runner + side * half,
+				0.8 * soft,
+				(0.3 + 0.7 * heels) * soft
+			)
+		return
+	var is_wide := rider.gear.kind == Gear.Kind.SURFER
+	var edge := clampf(absf(body.ride.tilt) * 1.8, 0.0, 1.0)
+	var flat := 0.30 if is_wide else 0.19
+	var half := maxf(lerpf(flat, flat * 0.62, edge), least) + 0.72 * across
+	var middle_of := at.origin + side * signf(body.ride.tilt) * edge * flat * 0.8
+	var depth := lerpf(0.55, 0.95, edge) * soft * (1.0 - 0.4 * minf(across * 1.5, 1.0))
+	var pushed := (0.35 + 0.45 * edge + 0.4 * minf(across * 2.0, 1.0)) * soft
+	if is_wide:
+		depth = minf(depth * 1.25, 1.0)
+		pushed = minf(pushed * 1.5, 1.0)
+	line(0, middle_of - side * half, middle_of + side * half, depth, pushed)
 
 
 ## Thin white lines on the ice, one for each skate that stands on it.
