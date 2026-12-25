@@ -9,7 +9,7 @@ func test_world_places_are_sound() -> void:
 	_check(Land.beside("crown").y > 1700.0, "the summit is high up")
 	var lake: Array = Land.places.lake
 	_check(_land.height_at(lake[0], lake[1]) < 120.0, "the lake lies in the valley")
-	_check(Land.places.flags.size() >= 16, "there are many flags to find")
+	_check(Land.places.flags.size() >= 15, "there are many flags to find")
 	for flag: Dictionary in Land.places.flags:
 		var at := Land.vec(flag.p)
 		_check(

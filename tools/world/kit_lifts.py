@@ -148,21 +148,27 @@ def tower(k):
     p, tall = Part(k), TOWERS[k]
     base, neck = foot(tall), 0.62
     thick = 1 + tall / 60  # tall ones are made of stouter steel, which also flickers less from far away
+    bend = max(tall * 0.6, tall - 9.0)  # slim from here up, where cars pass close by
+
+    def half(y):
+        return base + (neck - base) * min(y / bend, 1.0)
+
     levels = [0.0]
     while levels[-1] < tall - 1.2:
-        wide = base + (neck - base) * levels[-1] / tall
+        wide = half(levels[-1])
         levels.append(levels[-1] + max(1.35, wide * 1.35))
     levels = np.array(levels) * tall / levels[-1]
 
     def corner(sx, sz, y):
-        w = base + (neck - base) * y / tall
+        w = half(y)
         return np.array([sx * w, y, sz * w])
 
     legs = ((-1, -1), (1, -1), (1, 1), (-1, 1))
     for sx, sz in legs:
-        a, b = corner(sx, sz, 0), corner(sx, sz, tall)
+        a, b = corner(sx, sz, 0), corner(sx, sz, bend)
         # Deep feet: on a slope one side of them shows.
-        p.beam(a + (a - b) / tall * 2.0, b, 0.20 * thick, 0.20 * thick, "steel", (0, 0, 1), cuts=max(2, int(tall / 6)))
+        p.beam(a + (a - b) / bend * 2.0, b, 0.20 * thick, 0.20 * thick, "steel", (0, 0, 1), cuts=max(2, int(tall / 6)))
+        p.beam(b, corner(sx, sz, tall), 0.20 * thick, 0.20 * thick, "steel", (0, 0, 1), cuts=2)
         p.box((a[0], -1.1, a[2]), (1.1 * thick, 2.9, 1.1 * thick), "concrete", 0.86)
         p.box((a[0], 0.40, a[2]), (0.5 * thick, 0.08, 0.5 * thick), "iron")
     for i, y in enumerate(levels):
@@ -174,12 +180,13 @@ def tower(k):
                 p.beam(corner(*a, y), corner(*b, levels[i + 1]), 0.075 * thick, 0.075 * thick, "steel")
                 p.beam(corner(*b, y), corner(*a, levels[i + 1]), 0.075 * thick, 0.075 * thick, "steel")
     # Ladder up one side.
-    a, b = corner(0, 1, 0.3), corner(0, 1, tall)
     out = np.array([0, 0, 0.12])
-    for x in (-0.2, 0.2):
-        p.beam(a + out + [x, 0, 0], b + out + [x, 0, 0], 0.045, 0.045, "steel")
+    for y0, y1 in ((0.3, bend), (bend, tall)):
+        a, b = corner(0, 1, y0), corner(0, 1, y1)
+        for x in (-0.2, 0.2):
+            p.beam(a + out + [x, 0, 0], b + out + [x, 0, 0], 0.045, 0.045, "steel")
     for y in np.arange(0.6, min(tall, 30), 0.65):  # higher up nobody can see the rungs
-        q = a + (b - a) * (y / tall) + out
+        q = corner(0, 1, y) + out
         p.beam(q - [0.2, 0, 0], q + [0.2, 0, 0], 0.03, 0.03, "steel")
     return p
 

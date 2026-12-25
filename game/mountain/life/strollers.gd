@@ -118,7 +118,8 @@ func _find_way(place: String, loop: Vector2) -> PackedVector2Array:
 					best = cost[j] + bend * bend
 					came = j
 			var p := middle + _ring(i, loop) * WIDER[k]
-			var is_open := _is_open(Vector3(p.x, land.height_at(p.x, p.y), p.y))
+			var before := middle + _ring(i - 1, loop) * WIDER[k]
+			var is_open := _is_open(p) and _is_open((p + before) / 2.0)
 			next.append(best + absf(WIDER[k] - 1.0) * 8.0 + (0.0 if is_open else 500.0))
 			back.append(came)
 		cost = next
@@ -132,8 +133,9 @@ func _find_way(place: String, loop: Vector2) -> PackedVector2Array:
 	return path
 
 
-func _is_open(at: Vector3) -> bool:
-	return land.touching(at, ASIDE + 0.5) == Vector4.ZERO
+func _is_open(at: Vector2) -> bool:
+	var there := Vector3(at.x, land.height_at(at.x, at.y), at.y)
+	return land.touching(there, ASIDE + 0.8) == Vector4.ZERO
 
 
 ## Not a perfect ring: paths wander a little.

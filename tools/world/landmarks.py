@@ -10,12 +10,12 @@ FALLS = (-204.0, -1138.0, 0.0, 1.0)  # the rim, and which way it falls
 
 
 def place(h):
-    """For each one: x, y, z, how far it is turned, its size. The waterfall: its rim and its direction."""
+    """For each one: x, y, z, how far it is turned, its size. The foot of the ring lies under the snow. The waterfall: its rim and its direction."""
     def ground(x, z):
         return float(at(h, x, z))
 
     return {
-        "gate": [GATE[0], ground(*GATE) + 2.0, GATE[1], float(np.arctan2(-0.80, 0.60)), 10.0],
+        "gate": [GATE[0], ground(*GATE) - 12.0, GATE[1], float(np.arctan2(-0.80, 0.60)), 10.0],
         "door": [DOOR[0], land.LAKE[3], DOOR[1], 0.0, 10.0],
         "falls": [FALLS[0], ground(*FALLS[:2]), FALLS[1], FALLS[2], FALLS[3]],
     }

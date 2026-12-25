@@ -258,6 +258,8 @@ func _change(state: Rider.State) -> void:
 	if state == Rider.State.PASTIME:
 		pastimes.begin()
 	wear_skis()
+	if state == Rider.State.RIDE and rider.lift.plan.kind == "chair":
+		_fade_time = Passenger.SIT_TIME  # the knees bend while the body goes down
 	if state == Rider.State.GLIDE:
 		_swing.at = Vector3(0.6, 0.0, 0.0)
 		_swing.speed = Vector3.ZERO
