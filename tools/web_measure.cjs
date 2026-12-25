@@ -1,5 +1,6 @@
 // What the browser version costs, counted while it runs: what is downloaded, how long the page is too busy
 // to answer, how much memory the game, its pictures and its models take, and how many shaders are prepared.
+// LIST=1 also names the biggest pictures and models.
 //   node tools/web_measure.cjs build/web [phone|desktop] [seconds to play] [?look=2 or other settings]
 // Speed itself says little on a machine without a graphics card. These numbers are the same everywhere.
 const { chromium, devices } = require("playwright");
@@ -40,21 +41,32 @@ function watch() {
   const note = (key, group, bytes) => { const old = sizes.get(key) || 0; sizes.set(key, bytes); t[group] += bytes - old; };
   const target = (x) => (x >= 0x8515 && x <= 0x851A ? 0x8513 : x);
   wrap("bindTexture", ([where, what]) => { bound[where] = what; });
-  const picture = (where, level, layer, bytes) => {
+  t.all = new Set();
+  t.biggest = () => {
+    const names = {};
+    for (const x of t.all) {
+      const bytes = x.tally ? Object.values(x.tally).reduce((a, b) => a + b, 0) : 0;
+      if (bytes > 3e5) names[x.name] = (names[x.name] || 0) + bytes;
+    }
+    for (const [key, bytes] of sizes) if (bytes > 3e5) { const name = `model of ${(bytes / 1e6).toFixed(2)} MB`; names[name] = (names[name] || 0) + bytes; }
+    return Object.entries(names).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([name, bytes]) => `${(bytes / 1e6).toFixed(1)} ${name}`);
+  };
+  const picture = (where, level, layer, bytes, name) => {
     const what = bound[target(where)];
     if (!what) return;
-    if (!what.tally) what.tally = {};
+    if (!what.tally) { what.tally = {}; t.all.add(what); }
+    if (level === 0) what.name = name;
     const key = level + ":" + layer;
     t.pictures += bytes - (what.tally[key] || 0);
     what.tally[key] = bytes;
   };
-  wrap("texImage2D", (a) => { if (a.length >= 9) { picture(a[0], a[1], a[0], a[3] * a[4] * texel(a[2]) / 8); if (a[8]) t.uploads++; } });
-  wrap("texImage3D", (a) => picture(a[0], a[1], 0, a[3] * a[4] * a[5] * texel(a[2]) / 8));
-  wrap("compressedTexImage2D", (a) => { picture(a[0], a[1], a[0], a.length > 7 && a[8] ? a[8] : a[6].byteLength || a[6]); t.uploads++; });
-  wrap("compressedTexImage3D", (a) => { picture(a[0], a[1], 0, a.length > 8 && a[9] ? a[9] : a[7].byteLength || a[7]); t.uploads++; });
-  wrap("texStorage2D", (a) => { let all = 0; for (let i = 0; i < a[1]; i++) all += Math.max(1, a[3] >> i) * Math.max(1, a[4] >> i) * texel(a[2]) / 8; picture(a[0], 0, 0, all); });
-  wrap("texStorage3D", (a) => { let all = 0; for (let i = 0; i < a[1]; i++) all += Math.max(1, a[3] >> i) * Math.max(1, a[4] >> i) * a[5] * texel(a[2]) / 8; picture(a[0], 0, 0, all); });
-  wrap("deleteTexture", ([what]) => { if (what && what.tally) { for (const b of Object.values(what.tally)) t.pictures -= b; what.tally = null; } });
+  wrap("texImage2D", (a) => { if (a.length >= 9) { picture(a[0], a[1], a[0], a[3] * a[4] * texel(a[2]) / 8, `${a[3]}x${a[4]} 0x${a[2].toString(16)}`); if (a[8]) t.uploads++; } });
+  wrap("texImage3D", (a) => picture(a[0], a[1], 0, a[3] * a[4] * a[5] * texel(a[2]) / 8, `${a[3]}x${a[4]}x${a[5]} 0x${a[2].toString(16)}`));
+  wrap("compressedTexImage2D", (a) => { picture(a[0], a[1], a[0], a.length > 7 && a[8] ? a[8] : a[6].byteLength || a[6], `${a[3]}x${a[4]} packed 0x${a[2].toString(16)}`); t.uploads++; });
+  wrap("compressedTexImage3D", (a) => { picture(a[0], a[1], 0, a.length > 8 && a[9] ? a[9] : a[7].byteLength || a[7], `${a[3]}x${a[4]}x${a[5]} packed 0x${a[2].toString(16)}`); t.uploads++; });
+  wrap("texStorage2D", (a) => { let all = 0; for (let i = 0; i < a[1]; i++) all += Math.max(1, a[3] >> i) * Math.max(1, a[4] >> i) * texel(a[2]) / 8; picture(a[0], 0, 0, all, `${a[3]}x${a[4]} stored 0x${a[2].toString(16)}`); });
+  wrap("texStorage3D", (a) => { let all = 0; for (let i = 0; i < a[1]; i++) all += Math.max(1, a[3] >> i) * Math.max(1, a[4] >> i) * a[5] * texel(a[2]) / 8; picture(a[0], 0, 0, all, `${a[3]}x${a[4]}x${a[5]} stored 0x${a[2].toString(16)}`); });
+  wrap("deleteTexture", ([what]) => { t.all.delete(what); if (what && what.tally) { for (const b of Object.values(what.tally)) t.pictures -= b; what.tally = null; } });
   let vertexArray = null;
   wrap("bindVertexArray", ([what]) => { vertexArray = what; });
   wrap("bindBuffer", ([where, what]) => { if (where === 0x8893 && vertexArray) vertexArray.elements = what; else bound["b" + where] = what; });
@@ -92,7 +104,7 @@ const mb = (bytes) => (bytes / 1e6).toFixed(1).padStart(6) + " MB";
     await page.waitForSelector("#cover.gone", { state: "attached" });
     const ready = (Date.now() - from) / 1000;
     await page.evaluate(() => { window.tally.ready = performance.now(); });
-    const state = () => page.evaluate(() => ({ ...window.tally, heap: window.gameHeap(), script: performance.memory ? performance.memory.usedJSHeapSize : 0, busy: window.tally.busy }));
+    const state = () => page.evaluate(() => ({ ...window.tally, all: null, heap: window.gameHeap(), script: performance.memory ? performance.memory.usedJSHeapSize : 0, busy: window.tally.busy }));
     const first = await state();
     console.log(`\n${visit}, ${kind}: can play after ${ready.toFixed(1)} s`);
     let total = 0;
@@ -112,6 +124,7 @@ const mb = (bytes) => (bytes / 1e6).toFixed(1).padStart(6) + " MB";
       await page.keyboard.down("w");
       await page.waitForTimeout(seconds * 1000);
       const b = await state();
+      if (process.env.LIST) console.log("    " + (await page.evaluate(() => window.tally.biggest())).join("\n    "));
       const n = Math.max(b.frames - a.frames, 1);
       console.log(`  play:  ${memory(b)}; ${b.lateProgram} shaders late`);
       console.log(`  each picture: ${((b.draws - a.draws) / n).toFixed(0)} drawing steps, ${((b.corners - a.corners) / n / 3000).toFixed(0)} thousand triangles (${n} pictures)`);

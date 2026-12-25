@@ -40,7 +40,6 @@ func _ready() -> void:
 	if Loading.now == null:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
-	hud.rescue_wanted.connect(_rescue)
 	menu.rescue_wanted.connect(_rescue)
 	map.travel_wanted.connect(travel)
 	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
@@ -170,21 +169,15 @@ func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
+	if _lost > LOST_AFTER:
+		hud.offer("rescue", "Back to the last flag", _rescue, -1)
 	var lift := lift_here()
-	if lift == null:
-		var is_lost := _lost > LOST_AFTER
-		hud.offer(false, false, is_lost)
-		if is_lost and Input.is_action_just_pressed("interact"):
-			_rescue()
-		return
-	var stop := lift.station_near(rider.position)
-	var up := lift.goes_up_from(stop)
-	var down := stop > 0
-	hud.offer(up, down, false)
-	if Input.is_action_just_pressed("interact"):
-		_ride(up)
-	elif Input.is_action_just_pressed("trick") and up and down:
-		_ride(false)
+	if lift:
+		var stop := lift.station_near(rider.position)
+		if lift.goes_up_from(stop):
+			hud.offer("ride_up", "Ride up", hud.ride_wanted.emit.bind(true), 2)
+		if stop > 0:
+			hud.offer("ride_down", "Ride down", hud.ride_wanted.emit.bind(false), 1)
 
 
 ## Counts how long somebody has been trying to leave a place.
@@ -226,7 +219,6 @@ func lift_here() -> Lift:
 func _ride(up: bool) -> void:
 	var lift := lift_here()
 	if lift:
-		Sfx.play("tap")
 		lift.ask(rider, up)
 
 
