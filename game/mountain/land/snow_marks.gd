@@ -175,6 +175,7 @@ func _mark_gear() -> void:
 		depth = minf(depth * 1.25, 1.0)
 		pushed = minf(pushed * 1.5, 1.0)
 	line(0, middle_of - side * half, middle_of + side * half, depth, pushed)
+	lift(1)
 
 
 ## Thin white lines on the ice, one for each skate that stands on it.

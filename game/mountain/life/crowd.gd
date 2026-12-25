@@ -39,6 +39,7 @@ var _skiers: Array[Skier] = []
 var _idlers := Idlers.new()
 var _flyers: Array[Flyer] = []
 var _throng := Throng.new()
+var _sledges: MultiMesh
 var _time := 0.0
 var _turn := 0  # which group of people out of sight moves now
 var _free_lanes: Array[int] = []
@@ -117,6 +118,9 @@ func _process(delta: float) -> void:
 			nearest = skier.place.origin
 		if skier.is_seen:
 			_throng.put(i, skier.place, skier.pose())
+		if skier is Sledger and skier.clock == _time:
+			var bigger := skier.place.scaled_local(Vector3.ONE * People.SIZE)
+			_sledges.set_instance_transform(skier.number, bigger)
 	var n := _skiers.size()
 	for flyer in _flyers:
 		_fly(n, flyer)
@@ -176,13 +180,14 @@ func _leave_tracks(skier: Skier) -> void:
 	if not is_near:
 		_free_lanes.append(skier.lane)
 		skier.lane = -1
+	var on_board := skier.moves == Skier.ON_BOARD
 	for k in 2:
-		if not is_near or not skier.is_up():
+		if not is_near or not skier.is_up() or (on_board and k == 1):
 			marks.lift(lane + k)
 			continue
 		var side := place.basis.x.normalized()
-		var at := place.origin + side * (k * 0.44 - 0.22)
-		var wide := 0.07 if skier is Skater else 0.17
+		var at := place.origin + side * (0.0 if on_board else k * 0.44 - 0.22)
+		var wide := 0.07 if skier is Skater else (0.24 if on_board else 0.17)
 		marks.line(lane + k, at - side * wide, at + side * wide, 0.30, 0.35)
 
 
@@ -194,6 +199,7 @@ static func tints(count: int, random: RandomNumberGenerator) -> Array[Color]:
 
 
 func _add_skiers(random: RandomNumberGenerator) -> void:
+	var sledges: Array[Transform3D] = []
 	for run: Array in Land.places.runs.values():
 		var points := PackedVector3Array()
 		for p: Array in run:
@@ -202,13 +208,23 @@ func _add_skiers(random: RandomNumberGenerator) -> void:
 			continue  # too flat to ski
 		var line := SkiLine.new(points)
 		for i in int(line.length / 1000.0 * SKIERS_PER_KM):
-			var skier := Skier.new()
+			var on_sledge := i % 9 == 4
+			var skier := Sledger.new() if on_sledge else Skier.new()
+			if i % 3 == 0:
+				skier.moves = Skier.ON_BOARD
 			skier.line = line
 			skier.along = random.randf() * line.length
 			skier.pace = random.randf_range(6.5, 12.5)
 			skier.sway = random.randf_range(2.0, 8.0)
 			skier.phase = random.randf() * TAU
 			_skiers.append(skier)
+			if on_sledge:
+				skier.pace *= 0.8
+				skier.sway *= 0.5
+				skier.number = sledges.size()
+				sledges.append(Transform3D())
+	_sledges = Kit.many(self, "sledge", sledges).multimesh
+	(get_child(-1) as MultiMeshInstance3D).custom_aabb = Throng.WORLD
 
 
 ## Most go round the rink, all the same way. Others do the whole lake, and a few practise figures.
@@ -264,6 +280,18 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 	for seat in land.seats:
 		if random.randf() < 0.8:
 			_idlers.add(seat, "bench", random.randf())
+	# A few snowboarders have a rest at the edge of the runs.
+	for run: Array in Land.places.runs.values():
+		for i in range(9, run.size() - 6, 23):
+			var across := (Land.vec(run[i + 1]) - Land.vec(run[i])).cross(Vector3.UP).normalized()
+			var at := Land.vec(run[i]) + across * (11.0 if i % 2 else -11.0)
+			at.y = land.height_at(at.x, at.z)
+			var up := land.normal_at(at.x, at.z, 2.0)
+			var is_steep := up.y < 0.985 and up.y > 0.80
+			if is_steep and land.touching(at, 1.5) == Vector4.ZERO:
+				# They look down the slope, so the board lies across it.
+				var way := Vector3(up.z, 0.0, -up.x)
+				_idlers.add(Transform3D(Skier.facing(way, up), at), "board_sit", random.randf())
 	# Small groups in the village and by the flags.
 	var groups: Array[Vector3] = [Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-436, 0, 446)]
 	_gather(Vector3(-60, 0, 786), 24.0, 22, random)

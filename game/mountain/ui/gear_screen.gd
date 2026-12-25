@@ -6,6 +6,8 @@ extends CanvasLayer
 signal picked
 signal closed
 
+const NEAR := 3.6  # metres to a rack
+
 var picker := GearPicker.new()
 
 var _done := Button.new()
@@ -36,6 +38,16 @@ func _ready() -> void:
 	_done.pressed.connect(close)
 	all.add_child(_done)
 	picker.picked.connect(picked.emit)
+
+
+## Whether somebody stands on foot in front of a ski rack.
+func is_at_rack(rider: Rider) -> bool:
+	if rider.state != Rider.State.WALK:
+		return false
+	for rack in rider.land.racks:
+		if rack.origin.distance_squared_to(rider.position) < NEAR * NEAR:
+			return true
+	return false
 
 
 func open() -> void:

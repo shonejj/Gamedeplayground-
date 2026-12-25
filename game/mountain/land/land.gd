@@ -27,6 +27,7 @@ static var places: Dictionary
 var decks: Array[Deck] = []
 var ovals: Array[Oval] = []  # swept ice on the lake
 var seats: Array[Transform3D] = []  # where people sit down
+var racks: Array[Transform3D] = []  # where the rider can take something else to ride on
 var ground: ShaderMaterial
 var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
 var trees: PackedFloat32Array

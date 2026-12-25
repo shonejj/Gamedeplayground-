@@ -170,15 +170,19 @@ func test_grab_and_turn_together() -> void:
 
 func test_slides_down_like_a_leaf() -> void:
 	_take("snowboard")
-	var spot := _on_run("Moonlight", 0.4)
-	_put(spot[0], spot[1], 0.5)
-	var down := (spot[1] - spot[0]).normalized()
+	var at := _steep_place()
+	var form := _land.round_at(at.x, at.y)
+	var down := -Vector2(form.y, form.z).normalized()
+	print("  a slope of %d degrees" % rad_to_deg(atan(Vector2(form.y, form.z).length())))
+	_put(at, at + down * 10.0, 0.5)
 	var aside := Vector2(-down.y, down.x)
 	var start := _rider.position
 	var far := Vector2.ZERO
 	for k in 2:
 		for i in 24:
-			_steer_to(_flat() + aside * (30.0 if k == 0 else -30.0))
+			form = _land.round_at(_rider.position.x, _rider.position.z)
+			var across := Vector2(form.z, -form.y).normalized()
+			_steer_to(_flat() + across * (30.0 if k == 0 else -30.0))
 			await _wait(0.1)
 			_check_leaf(i)
 		var off := _flat() - Vector2(start.x, start.z)
@@ -188,6 +192,19 @@ func test_slides_down_like_a_leaf() -> void:
 	_check(far.dot(aside) > 2.0, "slides to one side (%.1f m)" % far.dot(aside))
 	_check(back.dot(aside) < far.dot(aside) - 2.0, "and back without turning round")
 	_check(_rider.position.y < start.y - 1.0, "and down (%.1f m)" % (start.y - _rider.position.y))
+
+
+func _steep_place() -> Vector2:
+	var best := Vector2.ZERO
+	var most := 0.0
+	for title: String in Land.places.runs:
+		for point: Array in Land.places.runs[title]:
+			var form := _land.round_at(point[0], point[2])
+			var rise := Vector2(form.y, form.z).length()
+			if rise > most and rise < 0.7:
+				most = rise
+				best = Vector2(point[0], point[2])
+	return best
 
 
 func _check_leaf(i: int) -> void:

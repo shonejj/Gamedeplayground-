@@ -44,6 +44,7 @@ func _ready() -> void:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
 	hud.rescue_wanted.connect(_rescue)
+	hud.gear_wanted.connect(gear_screen.open)
 	menu.rescue_wanted.connect(_rescue)
 	map.travel_wanted.connect(travel)
 	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
@@ -178,8 +179,11 @@ func _physics_process(delta: float) -> void:
 	var lift := lift_here()
 	if lift == null:
 		var is_lost := _lost > LOST_AFTER
-		hud.offer(false, false, is_lost)
-		if is_lost and Input.is_action_just_pressed("interact"):
+		var rack := gear_screen.is_at_rack(rider)
+		hud.offer(false, false, is_lost and not rack, rack)
+		if rack and Input.is_action_just_pressed("interact"):
+			gear_screen.open()
+		elif is_lost and Input.is_action_just_pressed("interact"):
 			_rescue()
 		return
 	var stop := lift.station_near(rider.position)

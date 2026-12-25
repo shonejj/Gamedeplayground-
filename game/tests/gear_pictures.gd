@@ -30,7 +30,8 @@ func _pictures() -> void:
 	air.ambient_light_energy = 0.9
 	_game.camera.environment = air
 	RenderingServer.set_default_clear_color(Color(0, 0, 0, 0))
-	view.disable_3d = false
+	for other: String in ["Land", "Scenery", "Forest", "Weather", "Crowd", "SoftEdges"]:
+		_game.get_node(other).visible = false
 	_rider.set_physics_process(false)
 	var sun := Land.vec(Land.places.to_sun)
 	for gear in Gear.all():
@@ -55,8 +56,10 @@ func _pictures() -> void:
 			var from := Basis(Vector3.UP, _rider.heading + how[1]) * Vector3(0.0, how[2], how[3])
 			_game.camera.position = middle + from * 1.55
 			_game.camera.look_at(middle)
+			view.disable_3d = false
 			for i in 3:
 				await RenderingServer.frame_post_draw
 			var image := view.get_texture().get_image()
+			view.disable_3d = true
 			var id: String = gear.looks[look] if gear.looks else gear.id
 			image.save_png(_folder.path_join("gear_%s.png" % id))
