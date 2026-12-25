@@ -4,8 +4,8 @@ extends Control
 ##
 ## Left half: a stick that appears under the thumb and comes along when the thumb goes further.
 ## Right half: drag to look around; flick up to jump or to open the wing, and in the air sideways to
-## spin or down to flip. Two fingers zoom. Big round buttons sit under the right thumb. Any finger
-## can press any button, so nobody has to let go of the stick first.
+## spin or down to flip. Two fingers zoom. Big round buttons sit under the right thumb, but only
+## while they do something. Any finger can press any button, so nobody has to let go of the stick.
 
 const LEFT := 0.44  # part of the screen that belongs to the stick
 const REACH := 74.0  # how far the thumb pushes the stick for full speed
@@ -14,7 +14,14 @@ const FLICK := 58.0  # length of a flick
 const FLICK_TIME := 0.20  # seconds
 const FLICK_SPEED := 520.0  # faster than this it may become a flick, slower it looks around
 const INK := Color(0.10, 0.18, 0.31)
-const HELD := Color(1.0, 0.86, 0.62)
+const PAPER := Color(0.97, 0.985, 1.0)
+const FINGER := 34.0  # a small button can still be hit this far from its middle
+## When there is something to do with a button. The others are always there.
+const USEFUL := {
+	"trick": [Rider.State.SKI, Rider.State.AIR, Rider.State.GLIDE, Rider.State.SKATE],
+	"tuck":
+	[Rider.State.SKI, Rider.State.AIR, Rider.State.GLIDE, Rider.State.SKATE, Rider.State.RIDE],
+}
 
 @export var rider: Rider
 @export var camera: RiderCamera
@@ -23,11 +30,11 @@ const HELD := Color(1.0, 0.86, 0.62)
 
 class Knob:
 	var action: String
-	var icon: Texture2D
 	var from_corner: Vector2  # of the middle, from the bottom right corner, or the top right one
 	var radius: float
 	var at := Vector2.ZERO
 	var finger := -1
+	var seen := 1.0  # goes away while it is of no use
 
 
 class Look:
@@ -54,15 +61,14 @@ var _safe := Rect2()
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	for plan: Array in [
-		["jump", Vector2(-104, -104), 62.0],
-		["trick", Vector2(-236, -84), 46.0],
-		["tuck", Vector2(-84, -236), 46.0],
-		["map", Vector2(-124, 46), 27.0],
-		["pause", Vector2(-52, 46), 27.0],
+		["jump", Vector2(-98, -98), 58.0],
+		["trick", Vector2(-222, -78), 43.0],
+		["tuck", Vector2(-78, -222), 43.0],
+		["map", Vector2(-126, 48), 26.0],
+		["pause", Vector2(-50, 48), 26.0],
 	]:
 		var knob := Knob.new()
 		knob.action = plan[0]
-		knob.icon = load("res://mountain/ui/icon_%s.png" % knob.action)
 		knob.from_corner = plan[1]
 		knob.radius = plan[2]
 		_knobs.append(knob)
@@ -90,9 +96,15 @@ func _process(delta: float) -> void:
 		if look.waits != Vector2.ZERO and _time - look.since > FLICK_TIME:
 			camera.look(look.waits)
 			look.waits = Vector2.ZERO
+	for knob in _knobs:
+		knob.seen = move_toward(knob.seen, 1.0 if _is_useful(knob) else 0.0, delta * 5.0)
 	var clear := 1.0 if _stick_finger >= 0 else 0.0
 	_seen = move_toward(_seen, clear, delta * 5.0)
 	queue_redraw()
+
+
+func _is_useful(knob: Knob) -> bool:
+	return knob.finger >= 0 or knob.action not in USEFUL or rider.state in USEFUL[knob.action]
 
 
 func _input(event: InputEvent) -> void:
@@ -101,13 +113,14 @@ func _input(event: InputEvent) -> void:
 		return
 	var touch: InputEventScreenTouch = event
 	if touch.pressed:
-		var button := hud.button_at(touch.position)
+		var button := hud.offers.button_at(touch.position)
 		if button:
 			_pressing[touch.index] = button
 			get_viewport().set_input_as_handled()
 	elif touch.index in _pressing:
-		if hud.button_at(touch.position) == _pressing[touch.index] and not touch.canceled:
-			hud.press(_pressing[touch.index])
+		var button: Button = _pressing[touch.index]
+		if hud.offers.button_at(touch.position) == button and not touch.canceled:
+			button.pressed.emit()
 		_pressing.erase(touch.index)
 		get_viewport().set_input_as_handled()
 
@@ -126,7 +139,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _put_down(finger: int, at: Vector2) -> void:
 	for knob in _knobs:
-		if knob.at.distance_to(at) < knob.radius * 1.18:
+		if _is_useful(knob) and knob.at.distance_to(at) < maxf(knob.radius * 1.18, FINGER):
 			if knob.finger < 0:
 				knob.finger = finger
 				_press(knob, true)
@@ -282,13 +295,17 @@ func _draw() -> void:
 	var home := Vector2(_safe.position.x + 132.0, _safe.end.y - 132.0)
 	var base := _base if _stick_finger >= 0 else home
 	var tip := _tip if _stick_finger >= 0 else home
-	var strength := lerpf(0.55, 0.85, _seen)
-	draw_circle(base, REACH + 16.0, Color(INK, 0.42 * strength), true, -1.0, true)
-	draw_arc(base, REACH + 16.0, 0.0, TAU, 64, Color(1, 1, 1, 0.9 * strength), 2.5, true)
-	draw_circle(tip, 33.0, Color(1, 1, 1, 0.95 * strength), true, -1.0, true)
+	var strength := lerpf(0.5, 0.85, _seen)
+	Icons.paint(self, "disc", base, (REACH + 14.0) * 2.0, Color(INK, 0.34 * strength))
+	Icons.paint(self, "ring", base, (REACH + 14.0) * 2.0, Color(1, 1, 1, 0.8 * strength))
+	Icons.paint(self, "disc", tip, 62.0, Color(PAPER, 0.95 * strength))
 	for knob in _knobs:
+		if knob.seen <= 0.01:
+			continue
 		var is_held := knob.finger >= 0
-		var grown := knob.radius * (1.08 if is_held else 1.0)
-		var tint := Color(HELD if is_held else Color.WHITE, 0.95 if is_held else 0.66)
-		var box := Rect2(knob.at - Vector2.ONE * grown, Vector2.ONE * grown * 2.0)
-		draw_texture_rect(knob.icon, box, false, tint)
+		var wide := knob.radius * 2.0 * (1.08 if is_held else lerpf(0.8, 1.0, knob.seen))
+		var ground := Color(PAPER, 0.95) if is_held else Color(INK, 0.40 * knob.seen)
+		var ink := INK if is_held else Color(1, 1, 1, 0.92 * knob.seen)
+		Icons.paint(self, "disc", knob.at, wide, ground)
+		Icons.paint(self, "ring", knob.at, wide, Color(1, 1, 1, 0.55 * knob.seen))
+		Icons.paint(self, knob.action, knob.at, wide * 0.52, ink)

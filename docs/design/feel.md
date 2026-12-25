@@ -87,9 +87,10 @@ Real light in the air (volumetric fog) needs Godot's biggest renderer, which bro
 - The mountain is stored ready to use, not worked out at the start.
 - Browsers prepare each kind of material the first time it is drawn, and that is a hitch ([Godot: pipeline compilation](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html)). So the game shows every material once behind the loading picture.
 - Only things near enough to see are drawn: people, poles, lamps and benches in groups of 130 m.
-- A tiny first scene shows the loading picture and a bar at once, and loads the rest behind it.
+- The opening picture is there at once: night turns to morning on the mountain while a tiny skier draws a line down to the hut. How far the skier is shows how much is loaded. It fades into the live mountain behind the title, and the name stays where it is.
+- The menu is the live mountain with one big button and a few round signs. It is the same for fingers, keys, mouse and pads, in wide and upright windows.
 - The Windows, Linux and Android apps come with their shaders translated already ([Godot: shader baker](https://docs.godotengine.org/en/stable/tutorials/performance/pipeline_compilations.html)). Before, the first start did that.
-- The game remembers which picture quality a device manages, and starts with it.
+- The game remembers which picture quality a device manages, and starts with it. When it gets slow, it first draws a little less sharply, which nobody sees, and only then leaves things out. What cannot do 60 pictures a second gets an even 30.
 
 ### In the browser
 
@@ -105,6 +106,8 @@ Phones close a page that takes too much memory, so this is where most of the wor
 
 - **A smaller engine.** `tools/engine` builds Godot without the parts this game does not use.
 - **Nothing waits.** Our engine asks for all graphics programs at once and lets the browser prepare them side by side. The original waits for each one, and the page is frozen meanwhile.
+- **Big pictures come one by one.** The first package holds tiny copies of the surface pictures. The real ones follow as files of their own and take their place: half as big ones for phones, full ones for computers once the game runs. They are kept, so the second visit loads nothing.
+- **What the title does not show can wait.** Its graphics programs get ready while the title is up.
 - **Music comes from the page.** The engine would unpack the whole piece into 45 MB first.
-- **It comes back by itself.** When the browser takes the graphics away or closes the page, the game starts again in the same place with a lighter picture.
+- **It comes back by itself.** When the browser takes the graphics away or closes the page, the game starts again in the same place with a lighter picture. After the third time in a row it waits for a tap.
 - **Always the newest version.** Up to 0.3.0 a helper in the browser could go on showing the old game after a release. That helper is gone.

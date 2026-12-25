@@ -7,25 +7,59 @@ extends Node
 ## the game sideways, and this node turns the places of fingers and the mouse to match. It must
 ## see every event before anybody else, so it adds itself at the very end of the tree.
 
+const WIDE := Vector2(1280.0, 720.0)  # so big is everything thought to be drawn, see fit()
+const UPRIGHT := Vector2(640.0, 900.0)
+const PHONE := 1.3  # this much bigger on something held in the hands
+const TABLET := 1.12
+
 static var is_turned := false
+## A phone or a tablet, where fingers need bigger buttons.
+static var is_handheld := OS.has_feature("mobile")
 ## tools/web_test.cjs wants to know where the player is.
 static var is_watched := false
 static var _next_tell := 0
 static var _insets := Vector4.ZERO  # left, top, right and bottom, as parts of the screen
 
+static var _left := Callable()
+
 var _is_busy := false
+var _on_leave: JavaScriptObject
 var _on_change: JavaScriptObject  # kept here, or the browser could not call it any more
 
 
 static func attach(tree: SceneTree) -> void:
 	if tree.root.has_node("Page"):
 		return
+	if OS.has_feature("web"):
+		is_handheld = bool(JavaScriptBridge.eval("window.gameHandheld === true", true))
+		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
+	Keys.teach_menus()
+	fit(tree.root)
+	tree.root.size_changed.connect(fit.bind(tree.root))
 	var page := Page.new()
 	page.name = "Page"
 	page.process_mode = PROCESS_MODE_ALWAYS
-	if OS.has_feature("web"):
-		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
 	tree.root.add_child.call_deferred(page)
+
+
+## How big everything is written and drawn: the same on all wide screens, bigger on phones, and by
+## the width in upright windows. web/page.html does the same for its opening picture.
+static func fit(window: Window) -> void:
+	if not is_instance_valid(window):
+		return
+	var size := Vector2(window.size)
+	var base := UPRIGHT if size.x < size.y * 1.1 else WIDE
+	if is_handheld:
+		base /= PHONE if maxf(size.x, size.y) > minf(size.x, size.y) * 1.5 else TABLET
+	if window.content_scale_size != Vector2i(base):
+		window.content_scale_size = Vector2i(base)
+
+
+## How big the name of the game is written, and how far from the top. The same as in web/page.html.
+static func name_place(screen: Vector2) -> Vector2i:
+	if screen.x < screen.y * 1.1:
+		return Vector2i(84, 58)
+	return Vector2i(92, 28) if screen.y < 640.0 else Vector2i(112, 58)
 
 
 ## The part of the screen without round corners, camera holes and the line at the bottom.
@@ -64,14 +98,24 @@ static func can_fill() -> bool:
 	return OS.has_feature("pc")
 
 
+## Calls this when the page is no longer seen. Phones do not say so in any other way.
+static func on_left(call: Callable) -> void:
+	_left = call
+
+
+static func is_full() -> bool:
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("!!document.fullscreenElement", true))
+	return DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
+
+
 ## To the whole screen or back. Browsers only allow it right after a tap.
 static func fill() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.gameFullscreen()", true)
 		return
-	var is_full := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.WINDOW_MODE_WINDOWED if is_full() else DisplayServer.WINDOW_MODE_FULLSCREEN
 	)
 
 
@@ -106,6 +150,13 @@ static func show_progress(part: float) -> void:
 		JavaScriptBridge.eval("window.gameProgress && window.gameProgress(%.2f)" % part, true)
 
 
+## Notes when a part of the start was done, for tools/web_measure.cjs and `--verbose`.
+static func mark(what: String) -> void:
+	if is_watched:
+		JavaScriptBridge.eval("performance.mark('%s')" % what, true)
+	print_verbose("START %5d ms  %s" % [Time.get_ticks_msec(), what])
+
+
 ## Takes the loading picture away.
 static func show_game() -> void:
 	if OS.has_feature("web"):
@@ -118,7 +169,14 @@ func _ready() -> void:
 	_on_change = JavaScriptBridge.create_callback(_read)
 	var window := JavaScriptBridge.get_interface("window")
 	window.gameChanged = _on_change
+	_on_leave = JavaScriptBridge.create_callback(_leave)
+	window.gameLeft = _on_leave
 	JavaScriptBridge.eval("window.gameTell && window.gameTell()", true)
+
+
+func _leave(_nothing: Array) -> void:
+	if _left.is_valid():
+		_left.call()
 
 
 ## Called by the page: is it turned, and the four insets.

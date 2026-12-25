@@ -14,10 +14,13 @@ var best_combo := 0
 var points := 0
 ## Hints the player has already followed.
 var learned := {}
+## quality: -1 lets the game choose, 0 to 3 from the best picture to the simplest one.
 var settings := {
 	"sound": true,
 	"music": true,
 	"blur": false,
+	"rumble": true,
+	"quality": -1,
 	"wing": 0,
 	"gear": "skis",
 	"gear_look": 0,

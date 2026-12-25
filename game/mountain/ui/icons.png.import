@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2i6eafdkv1ew"
-path="res://.godot/imported/icon_tuck.png-d4b2f2bbb80f385451a06a0c8d890889.ctex"
+uid="uid://da6dxgx70o160"
+path="res://.godot/imported/icons.png-ec8c2a0ed71fb0494290c584d8fed33f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mountain/ui/icon_tuck.png"
-dest_files=["res://.godot/imported/icon_tuck.png-d4b2f2bbb80f385451a06a0c8d890889.ctex"]
+source_file="res://mountain/ui/icons.png"
+dest_files=["res://.godot/imported/icons.png-ec8c2a0ed71fb0494290c584d8fed33f.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

@@ -4,25 +4,22 @@ extends CanvasLayer
 ## while a combo runs, one hint or lift button at the bottom. All of it fades when not needed.
 
 signal ride_wanted(up: bool)
-signal rescue_wanted
-signal gear_wanted
+
+const SOFT_LANDING := 3.0  # metres a second towards the ground
 
 @export var rider: Rider
 @export var flags: Flags
+
+var offers := Offers.new()
 
 var _place := VBoxContainer.new()
 var _place_name := Label.new()
 var _place_note := Label.new()
 var _tag := ComboTag.new()
 var _gain := Label.new()
-var _hint := PanelContainer.new()
-var _hint_text := Label.new()
-var _buttons := HBoxContainer.new()
-var _up := Button.new()
-var _down := Button.new()
-var _back := Button.new()
-var _change := Button.new()
+var _hint := HintLine.new()
 var _hint_id := ""
+var _hint_device := Keys.Device.KEYBOARD
 var _hint_time := 0.0
 var _place_tween: Tween
 
@@ -36,6 +33,11 @@ func _ready() -> void:
 	flags.raised.connect(_on_flag_raised)
 	flags.arrived.connect(func(place: String) -> void: show_place(place, ""))
 	rider.wing_opened.connect(Journey.learn.bind("wing"))
+	# What the hands feel, on pads that can shake. Only what is worth it.
+	rider.landed.connect(_feel_landing)
+	rider.bumped.connect(Keys.rumble.bind(0.35, 0.12))
+	rider.wing_opened.connect(Keys.rumble.bind(0.2, 0.15))
+	rider.fell.connect(func(_push: Vector3) -> void: Keys.rumble(0.7, 0.3))
 
 
 func _process(delta: float) -> void:
@@ -43,40 +45,10 @@ func _process(delta: float) -> void:
 	_choose_hint(delta)
 
 
-## Lift buttons for the station the rider stands on. Called every frame.
-## rescue: the rider has been trying to leave a place for a while.
-func offer(can_go_up: bool, can_go_down: bool, rescue: bool, rack := false) -> void:
-	_up.visible = can_go_up
-	_down.visible = can_go_down
-	_back.visible = rescue and not can_go_up and not can_go_down
-	_change.visible = rack
-	_change.text = Keys.label("interact", "Take another")
-	_buttons.visible = can_go_up or can_go_down or rescue or rack
-	_back.text = Keys.label("interact", "Back to the last flag")
-	_up.text = Keys.label("interact", "Ride up")
-	_down.text = Keys.label("trick" if can_go_up else "interact", "Ride down")
-	# Fingers are read in touch.gd, where every one of them counts.
-	var by_touch := Keys.device == Keys.Device.TOUCH
-	for button: Button in [_up, _down, _back, _change]:
-		button.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
-		button.custom_minimum_size = Vector2(210, 74) if by_touch else Vector2.ZERO
-
-
-## The button under a finger, if any.
-func button_at(where: Vector2) -> Button:
-	for button: Button in [_up, _down, _back, _change]:
-		if button.is_visible_in_tree() and button.get_global_rect().grow(12.0).has_point(where):
-			return button
-	return null
-
-
-func press(button: Button) -> void:
-	if button == _back:
-		rescue_wanted.emit()
-	elif button == _change:
-		gear_wanted.emit()
-	else:
-		ride_wanted.emit(button == _up)
+## Something the player can do here, see offers.gd. Call it in every physics step while it is
+## possible.
+func offer(id: String, text: String, run: Callable, rank := 0) -> void:
+	offers.offer(id, text, run, rank)
 
 
 func show_place(title: String, note: String) -> void:
@@ -130,78 +102,73 @@ func _follow_rider(delta: float) -> void:
 
 ## Teaches one thing at a time, and never again once the player has done it.
 func _choose_hint(delta: float) -> void:
-	var want := ""
-	var text := ""
-	var touch := Keys.device == Keys.Device.TOUCH
-	match rider.state:
-		Rider.State.WALK:
-			if "walk" not in Journey.learned:
-				want = "walk"
-				text = (
-					"Drag on the left to move" if touch else "Move with W A S D or the arrow keys"
-				)
-				if Keys.device == Keys.Device.PAD:
-					text = "Move with the left stick"
-				if rider.speed() > 2.0 and _hint_time > 3.0:
-					Journey.learn("walk")
-			elif touch and "look" not in Journey.learned:
-				want = "look"
-				text = "Drag on the right to look around, two fingers zoom"
-				if _hint_time > 7.0:
-					Journey.learn("look")
-			elif "ski" not in Journey.learned:
-				want = "downhill"
-				text = "Walk downhill and off you go"
-		Rider.State.SKI:
-			Journey.learn("ski")
-			if "tuck" not in Journey.learned and "walk" in Journey.learned:
-				want = "tuck"
-				text = Keys.label("tuck", "Hold to go faster")
-				if rider.tucked and _hint_time > 1.5:
-					Journey.learn("tuck")
-			elif "trick" not in Journey.learned:
-				want = "trick"
-				text = Keys.label("trick", "Hold to drift, or for tricks in the air")
-				if rider.drifting and _hint_time > 1.5:
-					Journey.learn("trick")
-			elif touch and "jump" not in Journey.learned:
-				want = "jump"
-				text = "Flick up to jump, and again in the air to fly"
-				if _hint_time > 6.0:
-					Journey.learn("jump")
-		Rider.State.SKATE:
-			if "whirl" not in Journey.learned:
-				want = "whirl"
-				text = Keys.label("trick", "Hold to spin on one foot")
-				if absf(rider.skating.whirled) > TAU * 2.0 or _hint_time > 14.0:
-					Journey.learn("whirl")
-		Rider.State.AIR:
-			if "wing" not in Journey.learned and rider.can_open_wing():
-				want = "wing"
-				text = Keys.label("jump", "Open your wing")
-		Rider.State.GLIDE:
-			if "fold" not in Journey.learned:
-				want = "fold"
-				text = (
-					"%s     %s" % [Keys.label("jump", "Fold the wing"), Keys.label("tuck", "Dive")]
-				)
-				if _hint_id == "fold" and _hint_time > 6.0:
-					Journey.learn("fold")
-		Rider.State.RIDE:
-			if "ride" not in Journey.learned:
-				want = "ride"
-				text = "%s     %s" % [Keys.label("jump", "Hop off"), Keys.label("tuck", "Faster")]
-				if _hint_id == "ride" and _hint_time > 8.0:
-					Journey.learn("ride")
-	if want != _hint_id:
+	var lesson := _lesson()
+	var want: String = lesson[0] if lesson else ""
+	if want != _hint_id or Keys.device != _hint_device:
 		_hint_id = want
+		_hint_device = Keys.device
 		_hint_time = 0.0
 		if want != "":
-			_hint_text.text = text
-			_hint.reset_size()
+			_hint.say(lesson.slice(1))
 	_hint_time += delta
-	var is_shown := want != "" and _hint_time > 0.4 and not _buttons.visible
+	var is_shown := want != "" and _hint_time > 0.4 and not offers.visible
 	_hint.modulate.a = move_toward(_hint.modulate.a, 1.0 if is_shown else 0.0, delta * 4.0)
+
+
+func _knows(what: String) -> bool:
+	return what in Journey.learned
+
+
+## Notes that something is understood, once it was done or seen long enough.
+func _learn(what: String, is_done: bool) -> void:
+	if is_done and _hint_id == what:
+		Journey.learn(what)
+
+
+## What to teach now: its name, then pairs of an action (or a picture for fingers) and a few words.
+func _lesson() -> Array:
+	var lesson := []
+	match rider.state:
+		Rider.State.WALK:
+			lesson = _lesson_on_foot()
+		Rider.State.SKI:
+			lesson = _lesson_on_skis()
+		Rider.State.SKATE:
+			_learn("whirl", absf(rider.skating.whirled) > TAU * 2.0 or _hint_time > 14.0)
+			lesson = ["whirl", ["trick", "Hold to spin on one foot"]]
+		Rider.State.AIR:
+			lesson = ["wing", ["jump", "Open your wing"]] if rider.can_open_wing() else []
+		Rider.State.GLIDE:
+			_learn("fold", _hint_time > 6.0)
+			lesson = ["fold", ["jump", "Fold the wing"], ["tuck", "Dive"]]
+		Rider.State.RIDE:
+			_learn("ride", _hint_time > 8.0)
+			lesson = ["ride", ["jump", "Hop off"], ["tuck", "Faster"]]
+	return [] if lesson and _knows(lesson[0]) else lesson
+
+
+func _lesson_on_foot() -> Array:
+	_learn("walk", rider.speed() > 2.0 and _hint_time > 3.0)
+	_learn("look", _hint_time > 7.0)
+	if not _knows("walk"):
+		return ["walk", ["move", "Move"]]
+	if Keys.device == Keys.Device.TOUCH and not _knows("look"):
+		return ["look", ["look", "Look around"]]
+	return ["ski", ["", "Go downhill and your skis start to run"]]
+
+
+func _lesson_on_skis() -> Array:
+	Journey.learn("ski")
+	_learn("tuck", rider.tucked and _hint_time > 1.5)
+	_learn("trick", rider.drifting and _hint_time > 1.5)
+	_learn("jump", _hint_time > 6.0)
+	if not _knows("tuck"):
+		return ["tuck", ["tuck", "Hold to go faster"]]
+	if not _knows("trick"):
+		return ["trick", ["trick", "Hold to drift"]]
+	if Keys.device == Keys.Device.TOUCH and not _knows("jump"):
+		return ["jump", ["flick", "Flick up to jump, and again to fly"]]
+	return []
 
 
 func _build() -> void:
@@ -226,17 +193,15 @@ func _build() -> void:
 	_gain.add_theme_constant_override("shadow_outline_size", 8)
 	_root.add_child(_gain)
 	_hint.modulate.a = 0.0
-	_hint.add_child(_hint_text)
-	_buttons.add_theme_constant_override("separation", 14)
-	_buttons.visible = false
-	for button: Button in [_up, _down, _back, _change]:
-		button.focus_mode = Control.FOCUS_NONE
-		button.pressed.connect(press.bind(button))
-		_buttons.add_child(button)
-	for bar: Control in [_hint, _buttons]:
+	for bar: Control in [_hint, offers]:
 		_root.add_child(bar)
 		bar.set_anchors_and_offsets_preset(
 			Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40
 		)
 		bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+func _feel_landing(hard: float) -> void:
+	if hard > SOFT_LANDING:
+		Keys.rumble(clampf(hard / 16.0, 0.15, 0.7), 0.16)

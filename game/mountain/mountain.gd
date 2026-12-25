@@ -13,6 +13,7 @@ var lifts: Array[Lift] = []
 var gear_screen := GearScreen.new()
 
 var _veil := Veil.new()
+var _flight := TitleFlight.new()
 var _lost := 0.0
 var _lost_at := Vector3.ZERO
 
@@ -44,21 +45,22 @@ func _ready() -> void:
 	if Loading.now == null:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
-	hud.rescue_wanted.connect(_rescue)
-	hud.gear_wanted.connect(gear_screen.open)
 	menu.rescue_wanted.connect(_rescue)
 	map.travel_wanted.connect(travel)
 	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
 	menu.started.connect(_start)
 	menu.restarted.connect(_restart)
 	menu.map_wanted.connect(_open_map)
-	menu.gear_wanted.connect(gear_screen.open)
 	gear_screen.picked.connect(apply_settings)
-	gear_screen.closed.connect(menu.refresh)
 	menu.settings_changed.connect(apply_settings)
 	map.closed.connect(func() -> void: get_tree().paused = false)
+	for layer: Node in [menu, map, gear_screen]:
+		layer.connect("visibility_changed", _show_touch)
+	Input.joy_connection_changed.connect(_on_pad_changed)
+	Page.on_left(_take_a_break)
 	flags.raised.connect(func(_id: String, _place: String) -> void: menu.settings_changed.emit())
-	put_at_flag(Journey.last_flag if Journey.last_flag != "" else START_FLAG)
+	var first := Journey.last_flag if Journey.last_flag != "" else START_FLAG
+	put_at_flag(first)
 	var before := Page.place_before_trouble()
 	if before != Vector3.INF:
 		rider.place(before, rider.heading)
@@ -66,36 +68,49 @@ func _ready() -> void:
 		land.refresh(camera.position)
 	apply_settings()
 	rider.set_physics_process(false)
-	camera.closeness = 0.0
-	camera.from_title = true
 	hud.visible = false
 	touch.visible = false
-	menu.show_title()
+	camera.closeness = 0.0
+	_flight.land = land
+	add_child(_flight)
+	var eye: Camera3D = camera
+	if before == Vector3.INF:
+		_flight.begin(first, camera)
+		land.refresh(_flight.position)
+		menu.show_title()
+		eye = _flight
 	_music.begin()
 	# Drawing for the first time takes long. Do it behind the loading picture.
-	var everything := WarmUp.of(self, camera)
+	var everything := WarmUp.of(self, eye)
 	var done := 0.0
 	while done < 1.0:
 		done = everything.show_more()
 		await _picture()
 		Loading.tell(done * WarmUp.ready_part())
+	Page.mark("brought out")
 	await WarmUp.all_ready()
+	Page.mark("surfaces ready")
 	if not OS.has_feature("web"):
 		# Once without shadows, for the day a slow device has to leave them out.
 		_quality.weather.set_shadows(0.0)
 		await _picture()
 		_quality.apply()
-	everything.finish(_quality.has_shadows())
+	everything.finish()
 	for i in 3:
 		await _picture()
 	await WarmUp.all_ready()
+	await Pictures.first_ones()
 	is_ready = true
-	_quality.set_process(true)
 	_veil.lift()
 	Loading.finish()
+	Page.mark("ready")
 	print("GAME_READY")
 	if before != Vector3.INF:
+		camera.closeness = 1.0
 		menu.go()  # straight on after trouble, without the title
+	await WarmUp.prepare(self, _quality.has_shadows(), _quality.weather.environment)
+	Page.mark("everything ready")
+	_quality.set_process(true)
 
 
 func _picture() -> void:
@@ -170,32 +185,27 @@ func _process(_delta: float) -> void:
 
 
 func _show_touch() -> void:
-	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
+	var is_busy := menu.visible or map.visible or gear_screen.visible
+	touch.visible = Keys.device == Keys.Device.TOUCH and not is_busy
 
 
 func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
-	# Right in front of a ski rack the rack counts, not the lift behind it.
-	var rack := gear_screen.is_at_rack(rider)
-	var lift := lift_here() if not rack else null
-	if lift == null:
-		var is_lost := _lost > LOST_AFTER
-		hud.offer(false, false, is_lost and not rack, rack)
-		if rack and Input.is_action_just_pressed("interact"):
-			gear_screen.open()
-		elif is_lost and Input.is_action_just_pressed("interact"):
-			_rescue()
+	if gear_screen.is_at_rack(rider):
+		# Right in front of a ski rack the rack counts, not the lift behind it.
+		hud.offer("gear", "Take another", gear_screen.open, 3)
 		return
-	var stop := lift.station_near(rider.position)
-	var up := lift.goes_up_from(stop)
-	var down := stop > 0
-	hud.offer(up, down, false)
-	if Input.is_action_just_pressed("interact"):
-		_ride(up)
-	elif Input.is_action_just_pressed("trick") and up and down:
-		_ride(false)
+	if _lost > LOST_AFTER:
+		hud.offer("rescue", "Back to the last flag", _rescue, -1)
+	var lift := lift_here()
+	if lift:
+		var stop := lift.station_near(rider.position)
+		if lift.goes_up_from(stop):
+			hud.offer("ride_up", "Ride up", hud.ride_wanted.emit.bind(true), 2)
+		if stop > 0:
+			hud.offer("ride_down", "Ride down", hud.ride_wanted.emit.bind(false), 1)
 
 
 ## Counts how long somebody has been trying to leave a place.
@@ -237,14 +247,13 @@ func lift_here() -> Lift:
 func _ride(up: bool) -> void:
 	var lift := lift_here()
 	if lift:
-		Sfx.play("tap")
 		lift.ask(rider, up)
 
 
 func _start() -> void:
 	rider.set_physics_process(true)
 	hud.visible = true
-	camera.fly_in()
+	_flight.lead_to(camera)
 
 
 func _restart() -> void:
@@ -260,7 +269,22 @@ func _open_map() -> void:
 	map.open()
 
 
+## The player looks somewhere else, or the pad fell asleep: the game waits.
+func _take_a_break() -> void:
+	if is_ready and rider.is_physics_processing() and not get_tree().paused:
+		menu.open()
+
+
+func _on_pad_changed(pad: int, is_there: bool) -> void:
+	if not is_there and Keys.device == Keys.Device.PAD and Keys.pad == pad:
+		_take_a_break()
+
+
 func _notification(what: int) -> void:
 	# Phones may close the game at any time once it is in the background.
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Journey.save()
+	# In tests other windows come and go, so only when it runs by itself.
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		if is_node_ready() and get_tree().current_scene == self:
+			_take_a_break()

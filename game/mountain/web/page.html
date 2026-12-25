@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<!-- The web page around the game: loading picture, landscape on phones, and help when something goes
-     wrong. Godot fills in the parts that start with a dollar sign. The letters of the title are a
-     small piece of Fredoka (mountain/ui/Fredoka.ttf, SIL Open Font License). -->
+<!-- The web page around the game: the opening picture, everything that is fetched, landscape on phones, and
+     help when something goes wrong. Godot fills in the parts that start with a dollar sign, and
+     tools/web_split.py those in capital letters. The letters are a small piece of Fredoka
+     (mountain/ui/Fredoka.ttf, SIL Open Font License). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -9,48 +10,60 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#a9c4e4">
+<meta name="theme-color" content="#31476f">
 <title>$GODOT_PROJECT_NAME</title>
+<link rel="preload" as="image" href="opening_night.webp?v=BUILD_NUMBER" fetchpriority="high">
 $GODOT_HEAD_INCLUDE
 <style>
 @font-face { font-family: Soft; src: url(data:font/woff2;base64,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) format("woff2"); }
 html, body {
-	margin: 0; width: 100%; height: 100%; overflow: hidden; background: #a9c4e4;
+	margin: 0; width: 100%; height: 100%; overflow: hidden; background: #31476f;
 	overscroll-behavior: none; touch-action: none;
 	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
-#stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
-#canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; background: #a9c4e4; }
+#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; --u: min(100vw / 1280, 100vh / 720); --name: 112; --top: 58; }
+#canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; background: #31476f; }
 #edges {
 	position: fixed; visibility: hidden; pointer-events: none;
 	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
+
+/* The opening: night turns to morning on the mountain while everything arrives, and a tiny skier comes down.
+   The name is where the title screen of the game has it (mountain/ui/menu.gd), so it stays when this goes. */
 #cover {
 	position: absolute; inset: 0; overflow: hidden; color: #fff; text-align: center;
-	background: linear-gradient(#7fa6d6, #bcd3ec 45%, #f7dcc0 72%, #f3e6dc);
-	transition: opacity .9s ease; font: 500 20px Soft, ui-rounded, "Segoe UI", system-ui, sans-serif;
+	background: linear-gradient(#22345c, #40598a 40%, #8f9fc4 62%, #4a5f8d);
+	transition: opacity 1.1s ease; font: 500 20px Soft, ui-rounded, "Segoe UI", system-ui, sans-serif;
 }
 #cover.gone { opacity: 0; pointer-events: none; }
-#cover svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+.view { position: absolute; inset: 0; background: 50% 20% / cover no-repeat; }
+#night { background-image: url(opening_night.webp?v=BUILD_NUMBER), url(OPENING_SMALL); }
+#dawn { opacity: 0; transition: opacity .5s linear; }
+#way { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mist { position: absolute; left: -40%; width: 180%; height: 34%; will-change: transform; }
+.mist.far { top: 50%; opacity: .5; animation: drift 46s ease-in-out infinite alternate; background: radial-gradient(38% 30% at 30% 50%, #dfe8f8b0, transparent), radial-gradient(30% 22% at 66% 58%, #dfe8f890, transparent); }
+.mist.near { top: 74%; opacity: .75; animation: drift 31s ease-in-out infinite alternate-reverse; background: radial-gradient(34% 36% at 22% 60%, #eaf0fbc0, transparent), radial-gradient(40% 30% at 72% 66%, #eaf0fba0, transparent); }
+@keyframes drift { from { transform: translateX(-7%); } to { transform: translateX(7%); } }
 .flakes {
-	position: absolute; left: -10%; right: -10%; top: -100%; height: 200%; opacity: .8; will-change: transform;
-	background-image: radial-gradient(circle, #fff 0 1.6px, transparent 2.4px), radial-gradient(circle, #ffffffb0 0 2.6px, transparent 3.6px), radial-gradient(circle, #ffffff90 0 1.2px, transparent 2px);
-	background-size: 170px 200px, 260px 400px, 110px 100px; background-position: 20px 40px, 90px 120px, 60px 10px;
-	animation: fall 16s linear infinite;
+	position: absolute; left: -10%; right: -10%; top: -400px; bottom: 0; opacity: .7; will-change: transform;
+	background-image: radial-gradient(circle, #fff 0 1.1px, transparent 1.9px), radial-gradient(circle, #ffffffa0 0 1.8px, transparent 2.8px), radial-gradient(circle, #ffffff80 0 .8px, transparent 1.5px);
+	background-size: 190px 200px, 310px 400px, 130px 100px; background-position: 20px 40px, 90px 120px, 60px 10px;
+	animation: fall 24s linear infinite;
 }
-.flakes + .flakes { animation-duration: 27s; opacity: .5; transform: scale(.7); }
-@keyframes fall { from { transform: translate(0, 0); } to { transform: translate(-60px, 400px); } }
-#wing { animation: drift 34s linear infinite; }
-@keyframes drift { from { transform: translate(-120px, 40px); } to { transform: translate(1100px, 170px); } }
-#words { position: absolute; left: 0; right: 0; top: 15%; text-shadow: 0 2px 22px #2b4a7a80; }
-h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui, sans-serif; letter-spacing: .01em; }
-#bar { width: min(260px, 46%); height: 8px; margin: 4vmin auto 0; border-radius: 9px; background: #ffffff55; overflow: hidden; }
-#done { height: 100%; border-radius: 9px; background: #fff; transform-origin: 0 50%; transform: scaleX(.02); transition: transform .3s ease-out; }
-#bar.busy #done { animation: breathe 1.6s ease-in-out infinite alternate; }
-@keyframes breathe { from { opacity: .45; } to { opacity: 1; } }
-#note { min-height: 1.4em; margin: 2.4vmin 8% 0; font-size: clamp(15px, 3.6vmin, 22px); }
-#cover.trouble #bar { display: none; }
-@media (prefers-reduced-motion: reduce) { .flakes, #wing { animation: none; } }
+.flakes + .flakes { animation-duration: 41s; opacity: .45; }
+@keyframes fall { from { transform: translate(0, 0); } to { transform: translate(-50px, 400px); } }
+h1 {
+	position: absolute; left: 0; right: 0; top: calc(var(--u) * var(--top)); margin: 0; line-height: 1.2;
+	font: 500 calc(var(--u) * var(--name))/1.2 Soft, ui-rounded, system-ui, sans-serif; letter-spacing: 0;
+	text-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 30) #1b2c5490;
+}
+#note {
+	position: absolute; left: 8%; right: 8%; bottom: max(calc(var(--u) * 46), env(safe-area-inset-bottom, 0px)); margin: 0;
+	font-size: max(15px, calc(var(--u) * 24)); line-height: 1.4; text-shadow: 0 1px 12px #1b2c54;
+}
+#cover.trouble #way { visibility: hidden; }
+#cover.trouble #note { bottom: 40%; font-size: max(17px, calc(var(--u) * 30)); }
+@media (prefers-reduced-motion: reduce) { .flakes, .mist { animation: none; } .flakes + .flakes { display: none; } }
 </style>
 </head>
 <body>
@@ -58,33 +71,79 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 <div id="stage">
 	<canvas id="canvas" tabindex="0">This game needs a browser that can draw on a canvas.</canvas>
 	<div id="cover">
-		<svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-			<circle cx="765" cy="335" r="150" fill="#fff3dc" opacity=".35"/><circle cx="765" cy="335" r="70" fill="#fff6e4" opacity=".6"/>
-			<path fill="#a9c1e0" d="M0 400 90 330 150 356 260 240 330 300 390 262 470 340 560 280 640 350 730 300 830 372 900 338 1000 390V560H0z"/>
-			<path fill="#dbe7f5" d="M260 240 330 300 306 306 286 290 262 312 236 286zM390 262 470 340 432 330 410 306 384 312 362 281zM560 280 640 350 600 336 572 320 540 326 520 309z"/>
-			<path fill="#c6d6ec" d="M0 460 120 400 230 430 350 372 470 428 600 392 740 440 860 402 1000 452V560H0z"/>
-			<path fill="#f4f8fd" d="M0 500C140 452 260 470 380 486S640 520 760 478 930 462 1000 470V560H0z"/>
-			<g fill="#5f7ea6"><path id="fir" d="M90 486 78 508h6l-10 16h32l-10-16h6zM126 480l-13 24h7l-12 18h34l-12-18h7zM160 492l-10 18h5l-9 13h28l-9-13h5zM806 470l-14 25h7l-13 20h40l-13-20h7zM848 466l-12 22h6l-11 17h34l-11-17h6zM886 474l-9 17h5l-8 13h24l-8-13h5zM926 462l-14 26h7l-13 20h40l-13-20h7z"/></g>
-			<g id="wing"><path fill="#fff" d="M0 40C20 8 80 8 100 40 80 28 20 28 0 40z"/><path fill="#e8785a" d="M18 27C36 14 64 14 82 27 64 21 36 21 18 27z"/><path stroke="#ffffffc0" stroke-width="1" d="M4 38 50 92 96 38M30 28 50 92 70 28" fill="none"/><circle cx="50" cy="95" r="4" fill="#33507c"/></g>
+		<div id="night" class="view"></div><div id="dawn" class="view"></div>
+		<div class="mist far"></div>
+		<svg id="way" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+			<path id="track" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+			<g id="skier"><circle r="13" fill="#fff" opacity=".16"/><path fill="#22335a" d="M-2.6-4.5h5.2l.8 6.5h-6.8zM-7 3.4 7 2v1.6L-7 5z"/><circle cy="-6.6" r="2.5" fill="#f2765a"/></g>
 		</svg>
+		<div class="mist near"></div>
 		<div class="flakes"></div><div class="flakes"></div>
-		<div id="words"><h1>Powderwing</h1><div id="bar"><div id="done"></div></div><div id="note"></div></div>
+		<h1>Powderwing</h1>
+		<p id="note" role="status">The sun is coming up</p>
 	</div>
 </div>
-<script src="$GODOT_URL?v=BUILD_NUMBER"></script>
 <script>
 "use strict";
 (function () {
-	const config = $GODOT_CONFIG;
 	const el = (id) => document.getElementById(id);
 	const stage = el("stage"), canvas = el("canvas"), cover = el("cover"), note = el("note");
 	const isHandheld = matchMedia("(hover: none) and (pointer: coarse)").matches;
+	const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	window.gameHandheld = isHandheld;
 	let isReady = false, isOver = false, isTurned = null;
+
+	// --- When something went wrong before -----------------------------------------------------------
+	// Phones take the graphics away, or the whole page, when they run out of memory. The game then
+	// starts again by itself in the same place, with a lighter picture and less to load.
+
+	const TROUBLE_LASTS = 24 * 3600 * 1000, SOON = 5 * 60 * 1000, STILL_WARM = 60 * 1000, BEAT = 3000;
+	const remember = (key, value) => { try { localStorage.setItem("powderwing-" + key, JSON.stringify(value)); } catch (e) { /* private window */ } };
+	const recall = (key) => { try { return JSON.parse(localStorage.getItem("powderwing-" + key)); } catch (e) { return null; } };
+	const forget = (key) => { try { localStorage.removeItem("powderwing-" + key); } catch (e) { /* private window */ } };
+
+	// How often it went wrong lately, and the simplest picture that did.
+	let past = recall("trouble");
+	if (!past || !past.when || Date.now() - past.when > TROUBLE_LASTS) past = null;
+	function noteTrouble(level, place) {
+		const isSoon = past && Date.now() - past.when < SOON;
+		past = { when: Date.now(), count: isSoon ? past.count + 1 : 1, look: Math.min(Math.max(level, past ? past.look : 0) + 1, 3), place };
+		remember("trouble", past);
+	}
+	// While the game runs it leaves a sign of life. When one is found here, the last run was cut off,
+	// unless it is so fresh that it must come from another window with the game.
+	let me = String(Date.now());
+	try { me = sessionStorage.getItem("powderwing-me") || me; sessionStorage.setItem("powderwing-me", me); } catch (e) { /* private window */ }
+	const last = recall("alive");
+	const isAnother = last && last.me !== me && Date.now() - last.when < BEAT + 500;
+	if (last && !isAnother && Date.now() - last.when < STILL_WARM) noteTrouble(last.level, last.place);
+	if (!isAnother) forget("alive");
+	const comesBack = past && Date.now() - past.when < STILL_WARM;
+	// Where to go on after trouble, or null. The game asks for it.
+	window.gameBack = comesBack && past.place ? past.place : null;
+	// ?look=0 to 3 at the end of the address: from the richest to the simplest picture.
+	const asked = location.search.match(/look=([0-3])/);
+	window.gameLook = asked ? Number(asked[1]) : past ? past.look : -1;
+	window.gameLevel = Math.max(window.gameLook, 1); // the game keeps this up to date
+	const stillAlive = () => {
+		if (!isOver && document.visibilityState === "visible") remember("alive", { me, when: Date.now(), level: window.gameLevel, place: window.gamePlace || null });
+	};
+	setInterval(stillAlive, BEAT);
+	addEventListener("pagehide", () => forget("alive"));
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) {
+			forget("alive");
+			if (window.gameLeft) window.gameLeft(); // the game waits
+		} else stillAlive();
+	});
+	stillAlive();
 
 	// --- The size of the picture, and landscape -----------------------------------------------------
 	// iPhone browsers offer no way to turn the screen, so an upright phone gets the picture lying on
 	// its side. The game turns the places of fingers to match (core/page.gd).
 
+	// Phone screens have more dots than anybody can see, and a 4K screen more than a browser can fill.
+	const MOST_DOTS = isHandheld ? 1.35e6 : 3.7e6;
 	function arrange() {
 		const wide = window.innerWidth, high = window.innerHeight;
 		if (!wide || !high) return;
@@ -93,8 +152,19 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		stage.style.width = w + "px";
 		stage.style.height = h + "px";
 		stage.style.transform = isTurned ? `translateX(${wide}px) rotate(90deg)` : "none";
-		// More than two dots for each point can hardly be seen, but they can crash a phone.
-		const dots = Math.min(window.devicePixelRatio || 1, 2);
+		// The same sizes as in the game, see fit() in core/page.gd.
+		const isUpright = w < h * 1.1, isPhone = Math.max(w, h) > Math.min(w, h) * 1.5;
+		const unit = (isUpright ? Math.min(w / 640, h / 900) : Math.min(w / 1280, h / 720)) * (!isHandheld ? 1 : isPhone ? 1.3 : 1.12);
+		stage.style.setProperty("--u", unit + "px");
+		// Low screens: a smaller name, so that the top of the mountain can be seen below it.
+		const isLow = h / unit < 640;
+		stage.style.setProperty("--name", isUpright ? 84 : isLow ? 92 : 112);
+		stage.style.setProperty("--top", isLow ? 28 : 58);
+		// The way of the skier lies exactly on the picture.
+		const k = Math.max(w / 1600, h / 900);
+		Object.assign(el("way").style, { width: k * 1600 + "px", height: k * 900 + "px", left: (w - k * 1600) / 2 + "px", top: (h - k * 900) * 0.2 + "px" });
+		const sharp = window.gameLook >= 3 ? 1 : 2;
+		const dots = Math.min(window.devicePixelRatio || 1, sharp, Math.sqrt(MOST_DOTS / (w * h)));
 		const cw = Math.round(w * dots), ch = Math.round(h * dots);
 		if (canvas.width !== cw || canvas.height !== ch) {
 			canvas.width = cw;
@@ -139,58 +209,69 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		addEventListener(kind, (e) => e.preventDefault(), { passive: false });
 	}
 
-	// --- When something goes wrong ------------------------------------------------------------------
-	// Phones take the graphics away, or the whole page, when they run out of memory. The game then
-	// starts again by itself with a lighter picture, in the same place.
+	// --- The opening ----------------------------------------------------------------------------------
 
-	const TROUBLE_LASTS = 24 * 3600 * 1000, SOON = 5 * 60 * 1000, STILL_WARM = 60 * 1000;
-	const remember = (key, value) => { try { localStorage.setItem("powderwing-" + key, JSON.stringify(value)); } catch (e) { /* private window */ } };
-	const recall = (key) => { try { return JSON.parse(localStorage.getItem("powderwing-" + key)); } catch (e) { return null; } };
-	const forget = (key) => { try { localStorage.removeItem("powderwing-" + key); } catch (e) { /* private window */ } };
-
-	// How often it went wrong lately, and the simplest picture that did.
-	let past = recall("trouble");
-	if (!past || !past.when || Date.now() - past.when > TROUBLE_LASTS) past = null;
-	function noteTrouble(level, place) {
-		const isSoon = past && Date.now() - past.when < SOON;
-		past = { when: Date.now(), count: isSoon ? past.count + 1 : 1, look: Math.min(Math.max(level, past ? past.look : 0) + 1, 3), place };
-		remember("trouble", past);
+	const LINE = "OPENING_LINE"; // where the skier goes, as x, y, x, y...
+	const lengths = [0];
+	for (let i = 2; i < LINE.length; i += 2) lengths.push(lengths[lengths.length - 1] + Math.hypot(LINE[i] - LINE[i - 2], LINE[i + 1] - LINE[i - 1]));
+	let shown = 0, wanted = 0, before = 0;
+	function draw() {
+		el("dawn").style.opacity = Math.min(shown * 1.05, 1).toFixed(3);
+		const far = lengths[lengths.length - 1] * shown;
+		let i = 1;
+		while (i < lengths.length - 1 && lengths[i] < far) i += 1;
+		const part = (far - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
+		const [x0, y0, x1, y1] = LINE.slice(i * 2 - 2, i * 2 + 2);
+		const x = x0 + (x1 - x0) * part, y = y0 + (y1 - y0) * part;
+		el("track").setAttribute("d", `M${LINE.slice(0, i * 2).join(" ")} ${x.toFixed(1)} ${y.toFixed(1)}`);
+		el("skier").setAttribute("transform", `translate(${x.toFixed(1)} ${(y - 3).toFixed(1)})${x1 < x0 ? " scale(-1 1)" : ""} rotate(18)`);
 	}
-	// While the game runs it leaves a sign of life. When one is found here, the last run was cut off.
-	const last = recall("alive");
-	forget("alive");
-	if (last && Date.now() - last.when < STILL_WARM) noteTrouble(last.level, last.place);
-	const comesBack = past && Date.now() - past.when < STILL_WARM;
-	// Where to go on after trouble, or null. The game asks for it.
-	window.gameBack = comesBack && past.place ? past.place : null;
-	// ?look=0 to 3 at the end of the address: from the richest to the simplest picture.
-	const asked = location.search.match(/look=([0-3])/);
-	window.gameLook = asked ? Number(asked[1]) : past ? past.look : -1;
+	function glide(now) {
+		if (isReady || isOver) return;
+		const step = Math.min((now - before) / 1000, 0.1);
+		before = now;
+		// Always a little further, so nobody thinks it has stopped, but never quite at the end.
+		wanted = Math.min(wanted + step * 0.004, 0.97);
+		const next = shown + (wanted - shown) * (1 - Math.exp(-step * 2.2));
+		if (next - shown > 0.0002) { shown = next; draw(); }
+		ownPicture(glide);
+	}
+	draw();
+	const ownPicture = window.requestAnimationFrame.bind(window);
+	ownPicture(glide);
+	const morning = new Image();
+	morning.onload = () => { el("dawn").style.backgroundImage = `url(${morning.src})`; };
+	morning.src = "opening_dawn.webp?v=BUILD_NUMBER";
+
+	// How far everything is. Downloads are the first part, the rest is the game getting ready.
+	const parts = {}; // name: [how much it weighs, how much of it is done]
+	const UNTIL = 0.62;
+	function tellPart(name, weight, done) {
+		parts[name] = [weight, done];
+		const all = Object.values(parts);
+		const sum = all.reduce((a, [w, d]) => a + w * d, 0) / all.reduce((a, [w]) => a + w, 0);
+		wanted = Math.max(wanted, sum * UNTIL);
+	}
+	window.gameProgress = (part) => { wanted = Math.max(wanted, UNTIL + part * (1 - UNTIL)); };
+
+	// --- When something goes wrong now --------------------------------------------------------------
+
 	// The game can ask for only every second picture, see core/quality.gd.
-	const nextPicture = window.requestAnimationFrame.bind(window);
-	let every = 1;
-	let turn = 0;
-	window.requestAnimationFrame = (draw) => nextPicture(function step(time) {
+	let every = 1, turn = 0;
+	window.requestAnimationFrame = (paint) => ownPicture(function step(time) {
 		turn += 1;
-		if (turn % every) nextPicture(step);
-		else draw(time);
+		if (turn % every) ownPicture(step);
+		else paint(time);
 	});
 	window.gameEvery = (nth) => {
 		if (every * nth > 4) return false;
 		every *= nth;
 		return true;
 	};
-	window.gameLevel = Math.max(window.gameLook, 1); // the game keeps this up to date
-	const stillAlive = () => {
-		if (!isOver && document.visibilityState === "visible") remember("alive", { when: Date.now(), level: window.gameLevel, place: window.gamePlace || null });
-	};
-	setInterval(stillAlive, 3000);
-	addEventListener("pagehide", () => forget("alive"));
-	document.addEventListener("visibilitychange", () => (document.hidden ? forget("alive") : stillAlive()));
 
 	// Without its graphics there is nothing to draw, only errors to collect.
 	function stopDrawing() {
-		const next = requestAnimationFrame(() => {});
+		const next = ownPicture(() => {});
 		for (let i = Math.max(0, next - 50); i <= next; i++) cancelAnimationFrame(i);
 		window.requestAnimationFrame = () => 0;
 	}
@@ -205,12 +286,13 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		cover.classList.remove("gone");
 		cover.classList.add("trouble");
 		note.textContent = text;
-		if (!canRestart) return;
-		if (past.count < 3) setTimeout(() => location.reload(), 600);
-		else cover.addEventListener("click", () => location.reload());
+		if (canRestart && past.count < 3) setTimeout(() => location.reload(), 600);
+		else for (const kind of ["click", "keydown"]) addEventListener(kind, () => location.reload(), { once: true });
 	}
-	const AGAIN = "Tap to go on where you were", BY_ITSELF = "One moment, a quick breather";
-	const restart = () => trouble(past && Date.now() - past.when < SOON && past.count >= 2 ? AGAIN : BY_ITSELF, true);
+	const restart = () => {
+		const isAgain = past && Date.now() - past.when < SOON && past.count >= 2;
+		trouble(isAgain ? "Tap to go on where you were" : "One moment, a quick breather", true);
+	};
 	canvas.addEventListener("webglcontextlost", (e) => {
 		e.preventDefault();
 		e.stopImmediatePropagation(); // the engine would put an alert in the way
@@ -229,6 +311,7 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		if (on && !music) {
 			music = new Audio();
 			music.loop = true;
+			music.preload = "none"; // it can wait until the game is there
 			const hasOgg = music.canPlayType('audio/ogg; codecs="vorbis"') !== "";
 			music.src = hasOgg ? "music.ogg" : "music.m4a"; // the second one is already softer
 			music.volume = hasOgg ? 0.56 : 1; // iPhones do not let a page choose
@@ -240,95 +323,170 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	for (const kind of ["pointerup", "touchend", "keydown"]) addEventListener(kind, playMusic, true);
 	document.addEventListener("visibilitychange", () => (document.hidden ? music && music.pause() : playMusic()));
 
-	// --- Always the newest game ---------------------------------------------------------------------
+	// --- Fetching everything --------------------------------------------------------------------------
 	// Versions up to 0.3.0 left a helper in the browser which kept handing out the old game.
 
 	if ("serviceWorker" in navigator) {
 		navigator.serviceWorker.getRegistrations().then((all) => { for (const old of all) old.unregister(); }).catch(() => {});
 	}
 	// tools/export.sh puts a new number here for each build. All files that belong together carry it.
-	const BUILD = "BUILD_NUMBER", KEEP = "powderwing-" + BUILD;
-	if (window.caches) {
-		caches.keys().then((names) => { for (const name of names) if (/^powderwing-/i.test(name) && name !== KEEP) caches.delete(name); }).catch(() => {});
-	}
-	// The big package goes to the browser's storage first and is read from there, so it does not have to
-	// fit into memory twice, and the next start does not download it again.
+	const BUILD = "BUILD_NUMBER", KEEP = "powderwing-files";
 	const load = window.fetch.bind(window);
-	let fetched = 0; // bytes of the package so far
-	window.fetch = async function (what, ...rest) {
-		if (typeof what !== "string" || !/^index\.(pck|wasm)$/.test(what)) return load(what, ...rest);
-		const url = `${what}?v=${BUILD}`;
-		const kept = what === "index.pck" && window.caches ? await caches.open(KEEP).catch(() => null) : null;
-		if (!kept) return load(url, ...rest);
-		return await kept.match(url).catch(() => null) || await fetchToKeep(kept, url).catch(() => null) || load(url, ...rest);
-	};
-	async function fetchToKeep(kept, url) {
-		const space = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : {};
-		if (space.quota && space.quota - space.usage < 150e6) return null;
-		const answer = await load(url);
-		if (!answer.ok || !answer.body) return null;
-		const counted = answer.body.pipeThrough(new TransformStream({
-			transform(bytes, out) { fetched += bytes.length; showLoading(); out.enqueue(bytes); },
-		}));
-		const stored = kept.put(url, new Response(counted, { headers: { "content-type": "application/octet-stream" } }));
-		await Promise.race([stored, stalled()]);
-		return kept.match(url);
-	}
+	const kept = window.caches ? caches.open(KEEP).catch(() => null) : Promise.resolve(null);
+	const wanting = new Set(); // everything this version uses; the rest is thrown away at the end
 
-	// Fails when nothing has arrived for a while. The package is then loaded the usual way.
-	function stalled() {
-		return new Promise((_, fail) => {
-			let before = -1;
-			const watch = setInterval(() => {
-				if (fetched === before) { clearInterval(watch); fail(new Error("stalled")); }
-				before = fetched;
-			}, 12000);
-		});
-	}
-
-	// --- Loading ------------------------------------------------------------------------------------
-
-	const engine = new Engine(Object.assign(config, { canvas, canvasResizePolicy: 0, serviceWorker: "" }));
-	// The first part of the bar is the download, the rest is the game getting ready.
-	const fill = (part) => { el("done").style.transform = `scaleX(${Math.max(part, 0.02)})`; };
-	let arrived = 0, expected = 0; // bytes the engine has and wants
-	function showLoading() {
-		const part = expected > 0 ? Math.min((arrived + fetched) / expected, 1) : 0;
-		if (isReady || part <= 0) return;
-		fill(part * 0.6);
-		if (part >= 1 && !el("bar").classList.contains("busy")) {
-			el("bar").classList.add("busy");
-			note.textContent = "Waxing the skis";
+	// Brings a file, from what the browser has kept or from the net. When the net breaks off or falls asleep,
+	// it goes on from there.
+	async function bring(url, size, name, weight) {
+		wanting.add(url);
+		tellPart(name, weight, 0);
+		const store = await kept;
+		const old = store && await store.match(url).catch(() => null);
+		if (old) {
+			const buffer = await old.arrayBuffer();
+			if (buffer.byteLength === size) { tellPart(name, weight, 1); return [buffer, true]; }
 		}
+		const all = new Uint8Array(size);
+		let at = 0;
+		for (let left = 4; at < size; left--) {
+			const stop = new AbortController();
+			let watch = 0;
+			const awake = () => { clearTimeout(watch); watch = setTimeout(() => stop.abort(), 15000); };
+			try {
+				awake();
+				const answer = await load(url, { signal: stop.signal, headers: at ? { range: `bytes=${at}-` } : {} });
+				if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+				if (at && answer.status !== 206) at = 0;
+				const reader = answer.body.getReader();
+				for (;;) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					if (at + value.length > size) throw new Error(`${url}: too long`);
+					all.set(value, at);
+					at += value.length;
+					tellPart(name, weight, at / size);
+					awake();
+				}
+				if (at < size) throw new Error(`${url}: cut short`);
+			} catch (e) {
+				if (left <= 1) throw e;
+				await new Promise((next) => setTimeout(next, 1200));
+			} finally { clearTimeout(watch); }
+		}
+		return [all.buffer, false];
 	}
-	window.gameProgress = (part) => fill(0.7 + part * 0.3);
+	async function keep(url, buffer) {
+		const store = await kept;
+		if (store) await store.put(url, new Response(buffer)).catch(() => {}); // no room is no problem
+	}
+
+	// The program. The browser translates it while it arrives, and keeps the translation for next time.
+	const program = (async () => {
+		const url = `index.wasm?v=${BUILD}`, weight = 5.2e6;
+		tellPart("program", weight, 0);
+		const module = await WebAssembly.compileStreaming(load(url)).catch(async () => WebAssembly.compile(await (await load(url)).arrayBuffer()));
+		tellPart("program", weight, 1);
+		return module;
+	})();
+	// The engine wants to do that by itself, but would keep two copies in memory meanwhile.
+	window.fetch = (what, ...rest) => (what === "index.wasm" ? Promise.resolve(new Response("-")) : load(what, ...rest));
+	WebAssembly.instantiateStreaming = async (_, imports) => {
+		const module = await program;
+		return { module, instance: await WebAssembly.instantiate(module, imports) };
+	};
+
+	// The game, with tiny copies of the big surface pictures.
+	const config = $GODOT_CONFIG;
+	const PACKAGE = `index.pck?v=${BUILD}`;
+	let game = bring(PACKAGE, config.fileSizes["index.pck"], "game", config.fileSizes["index.pck"]);
+
+	// The real pictures: half as big ones first, they are enough for phones. core/pictures.gd takes them.
+	const LIST = "PICTURE_LIST";
+	const isLight = isHandheld || window.gameLook >= 2 || navigator.deviceMemory < 4;
+	const arrived = [];
+	let isFull = false;
+	let missing = LIST.length;
+	async function bringPicture(one, size) {
+		const [file, bytes] = one[size] || one.full;
+		const url = `pictures/${file}`;
+		const [buffer, wasKept] = await bring(url, bytes, file, isReady ? 0 : bytes);
+		if (!wasKept) await keep(url, buffer);
+		arrived.push([one.path, file, buffer]);
+	}
+	async function bringPictures(size) {
+		const all = LIST.slice();
+		const next = async () => {
+			for (let one = all.shift(); one; one = all.shift()) await bringPicture(one, size).catch((e) => { missing -= 1; console.warn(String(e)); });
+		};
+		await Promise.all([next(), next(), next()]);
+	}
+	const pictures = (async () => {
+		if (isLight) return bringPictures("light");
+		const store = await kept;
+		const has = store ? await Promise.all(LIST.map((one) => store.match(`pictures/${one.full[0]}`))) : [];
+		return bringPictures(has.length && has.every(Boolean) ? "full" : "light").then(() => { isFull = has.length > 0 && has.every(Boolean); });
+	})();
+	window.gamePicturesMissing = () => missing;
+	window.gameNextPicture = function () {
+		if (!arrived.length) return null;
+		const [path, file, buffer] = arrived.shift();
+		engine.copyToFS(`/tmp/${file}`, buffer);
+		missing -= 1;
+		return `${path}\n/tmp/${file}`;
+	};
+
+	// Once the game can be seen: the finest pictures for computers, one after the other, and order in the cupboard.
+	async function bringRest() {
+		{
+			const [buffer, wasKept] = await game;
+			if (!wasKept) await keep(PACKAGE, buffer);
+			game = null; // the engine has its own copy by now
+		}
+		await pictures;
+		for (const one of isLight || isFull ? [] : LIST.filter((p) => p.light)) {
+			if (window.gameLevel >= 2 || isOver) break;
+			await bringPicture(one, "full").catch(() => {});
+		}
+		if (!window.caches) return;
+		for (const one of LIST) for (const [file] of [one.full, one.light || one.full]) wanting.add(`pictures/${file}`);
+		const all = new Set([...wanting].map((url) => new URL(url, location.href).href));
+		const store = await kept;
+		for (const old of store ? await store.keys() : []) if (!all.has(old.url)) store.delete(old);
+		for (const name of await caches.keys()) if (/^powderwing-/i.test(name) && name !== KEEP) caches.delete(name);
+	}
+
+	// --- The start ------------------------------------------------------------------------------------
+
 	window.gameReady = function () {
 		isReady = true;
 		arrange();
 		cover.classList.add("gone");
-		setTimeout(() => { if (!isOver) for (const f of cover.querySelectorAll(".flakes, svg")) f.remove(); }, 1500);
+		setTimeout(() => { if (!isOver) for (const f of cover.querySelectorAll(".flakes, .mist, .view, svg")) f.remove(); }, 1500);
 		canvas.focus();
+		setTimeout(() => bringRest().catch(() => {}), 1500);
 	};
-	stillAlive();
-	// Old browsers lack 3D graphics, but so do new ones with hardware acceleration off or after a crash.
-	if (Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED }).length) {
-		trouble("This browser gives the game no 3D graphics. Turn on hardware acceleration in its settings, or try another browser.", false);
-		cover.addEventListener("click", () => location.reload());
-		return;
-	}
-	engine.startGame({
-		onProgress(now, all) {
-			arrived = now;
-			expected = all;
-			showLoading();
-		},
-	}).catch((err) => {
-		console.error(err);
-		if (err instanceof WebAssembly.RuntimeError || err instanceof RangeError) { restart(); return; }
-		trouble("The mountain did not load. Tap to try again.", false);
-		cover.addEventListener("click", () => location.reload());
-	});
+	const cannot = () => trouble("The mountain did not load. Tap to try again.", false);
+	let engine = null;
+	window.gameStart = function () {
+		// Old browsers lack 3D graphics, but so do new ones with hardware acceleration off or after a crash.
+		if (Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED }).length) {
+			trouble("This browser gives the game no 3D graphics. Turn on hardware acceleration in its settings, or try another browser.", false);
+			return;
+		}
+		engine = new Engine(Object.assign(config, { canvas, canvasResizePolicy: 0, serviceWorker: "" }));
+		Promise.all([engine.init("index"), game.then(([buffer]) => engine.preloadFile(buffer, "index.pck")), program])
+			.then(() => engine.start({ args: ["--main-pack", "index.pck"] }))
+			.catch((err) => {
+				console.error(err);
+				if (err instanceof WebAssembly.RuntimeError || err instanceof RangeError) restart();
+				else cannot();
+			});
+	};
+	window.gameCannotStart = cannot;
+	program.catch(cannot);
+	game.catch(cannot);
 }());
 </script>
+<script async src="$GODOT_URL?v=BUILD_NUMBER" onload="gameStart()" onerror="gameCannotStart()"></script>
 </body>
 </html>

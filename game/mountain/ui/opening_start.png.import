@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvldqv1csu2l2"
-path="res://.godot/imported/icon_map.png-00723e50a91c3ac0bde5ba857f5054e5.ctex"
+uid="uid://clyvbg0umr2rp"
+path="res://.godot/imported/opening_start.png-d811d4eaee75cc044fd2954e2128a094.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mountain/ui/icon_map.png"
-dest_files=["res://.godot/imported/icon_map.png-00723e50a91c3ac0bde5ba857f5054e5.ctex"]
+source_file="res://mountain/ui/opening_start.png"
+dest_files=["res://.godot/imported/opening_start.png-d811d4eaee75cc044fd2954e2128a094.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

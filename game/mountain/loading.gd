@@ -1,16 +1,16 @@
 class_name Loading
 extends CanvasLayer
-## The first scene. It is tiny, so there is something to see at once, and it brings the mountain in
-## while a bar shows how far that is. The picture stays until the whole game has been drawn once.
+## The first scene. It is tiny, so there is something to see at once: the opening picture. Behind
+## it the mountain comes in, and it stays until everything in view has been drawn once.
 ##
-## In a browser the page around the game (web/page.html) shows the same picture, already during the
+## In a browser the page around the game (web/page.html) shows the same, already during the
 ## download.
 
 const GAME := "res://mountain/mountain.tscn"
 const FOLDERS: Array[String] = ["res://mountain/world/", "res://mountain/sound/"]
-const FILES_UNTIL := 0.45  # this part of the bar is for files, the rest for drawing everything once
+const FILES_UNTIL := 0.45  # this part of the way is for files, the rest for drawing everything once
 const BREATH := 40  # after so many milliseconds a browser gets time for its own work
-const FLAKES := 70
+const FADE := 1.1
 
 static var now: Loading
 
@@ -18,25 +18,28 @@ var _part := 0.0
 var _shown := 0.0
 var _held: Array[Resource] = []  # so nothing is thrown away before the game takes it
 var _time := 0.0
-
-@onready var _root: Control = $Root
-@onready var _bar: ColorRect = $Root/Bar
-@onready var _snow: Control = $Root/Snow
+var _opening: Opening
 
 
 func _ready() -> void:
 	now = self
-	visible = not OS.has_feature("web")
-	_bar.draw.connect(_draw_bar)
-	_snow.draw.connect(_draw_snow)
+	Page.attach(get_tree())
+	Page.mark("engine runs")
+	Pictures.begin(get_tree())
+	if not OS.has_feature("web"):
+		_opening = Opening.new()
+		add_child(_opening)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if OS.has_feature("threads"):
 		await _load_beside()
 	else:
 		await _load_here()
+	Page.mark("files read")
 	var game := (_held[-1] as PackedScene).instantiate()
+	Page.mark("game made")
 	get_tree().root.add_child(game)
+	Page.mark("game built")
 	get_tree().current_scene = game
 
 
@@ -99,45 +102,21 @@ func _tell(part: float) -> void:
 
 func _leave() -> void:
 	_held.clear()
-	_shown = 1.0
-	_bar.queue_redraw()
+	if _opening == null:
+		queue_free()
+		return
+	_opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_part = 1.0
 	var tween := create_tween()
-	tween.tween_property(_root, "modulate:a", 0.0, 0.7)
+	tween.tween_property(_opening, "modulate:a", 0.0, FADE).set_trans(Tween.TRANS_SINE)
 	tween.tween_callback(queue_free)
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	if _opening == null:
 		return
 	_time += minf(delta, 0.1)
-	# The first big files take the longest. The bar moves a little all the same, so nobody worries.
+	# The first big files take the longest. It goes on a little all the same, so nobody worries.
 	var creep := 0.3 * (1.0 - exp(-_time / 9.0))
 	_shown = lerpf(_shown, maxf(_part, creep), 1.0 - exp(-minf(delta, 0.05) * 6.0))
-	_bar.queue_redraw()
-	_snow.queue_redraw()
-
-
-func _draw_bar() -> void:
-	var whole := Rect2(Vector2.ZERO, _bar.size)
-	_pill(whole, Color(1.0, 1.0, 1.0, 0.33))
-	whole.size.x = maxf(whole.size.x * _shown, whole.size.y)
-	_pill(whole, Color.WHITE)
-
-
-func _pill(place: Rect2, color: Color) -> void:
-	var r := place.size.y / 2.0
-	_bar.draw_circle(place.position + Vector2(r, r), r, color)
-	_bar.draw_circle(place.position + Vector2(place.size.x - r, r), r, color)
-	_bar.draw_rect(
-		Rect2(place.position.x + r, place.position.y, place.size.x - 2.0 * r, 2.0 * r), color
-	)
-
-
-func _draw_snow() -> void:
-	var room := _snow.size + Vector2.ONE * 20.0
-	for i in FLAKES:
-		var near := 0.4 + 0.6 * fposmod(i * 0.618, 1.0)
-		var x := i * 137.5 - _time * 14.0 * near + sin(_time * 0.7 + i) * 9.0
-		var y := i * 71.3 + _time * 52.0 * near
-		var at := Vector2(fposmod(x, room.x), fposmod(y, room.y)) - Vector2.ONE * 10.0
-		_snow.draw_circle(at, 2.6 * near, Color(1.0, 1.0, 1.0, 0.75 * near))
+	_opening.part = _shown

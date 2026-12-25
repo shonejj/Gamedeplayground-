@@ -71,6 +71,10 @@ tools/look.sh --play build/look ski glide    # pictures of short played scenes
 
 `RENDERER=mobile` or `RENDERER=gl_compatibility` in front shows what phones and browsers draw.
 
+## The opening picture
+
+`tools/world/make_opening.py` builds a small landscape with our own noise and erosion, draws it with Blender (`pip install bpy`) by night and at dawn, and writes the line of the skier beside it. `quick` makes a small one to look at. `tools/world/make_icons.py` draws the signs of the menu and the touch buttons.
+
 ## Pixel sprites from 3D models (earlier prototype)
 
 

@@ -359,9 +359,12 @@ func test_choose_at_a_rack() -> void:
 func test_choose_in_the_menu() -> void:
 	_put(Vector2(-60, 770), Vector2(-60, 700))
 	_game.menu.open()
-	_game.menu.gear_wanted.emit()
-	_check(_game.gear_screen.visible, "the menu leads there too")
-	_game.gear_screen.close()
+	_game.menu._open_gear()
+	var picker: GearPicker = _game.menu._sheet.find_children("*", "GearPicker", true, false)[0]
+	_check(picker.is_visible_in_tree(), "the menu has the choice too")
+	picker._cards[1].pressed.emit()
+	_check(_rider.gear.id == "snowboard", "and it counts at once")
+	_game.menu._sheet.close()
 	_check(_game.menu.visible and get_tree().paused, "and back to the menu")
 	_game.menu.close()
 	_check(not get_tree().paused, "and out")

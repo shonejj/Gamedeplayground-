@@ -49,18 +49,18 @@ func test_ways_out_when_stuck() -> void:
 	var lost := _spot("owl", 110.0, -50.0)
 	_put(lost, lost + Vector2(0, 10))
 	await _wait(0.5)
-	_check(not _game.hud._back.is_visible_in_tree(), "no way out is offered to somebody at ease")
+	_check(not _game.hud.offers.shows("rescue"), "no way out is offered to somebody at ease")
 	# Pushing against something for a while, here by being held in place.
 	for i in 80:
 		_game.rider.place(Vector3(lost.x, _land.height_at(lost.x, lost.y), lost.y), 0.0)
 		Input.action_press("move_up")
 		await _wait(0.1)
-	_check(_game.hud._back.is_visible_in_tree(), "after a while the game offers a way out")
+	_check(_game.hud.offers.shows("rescue"), "after a while the game offers a way out")
 	_let_go()
-	_game.hud.press(_game.hud._back)
+	_game.hud.offers.take("rescue")
 	await _wait(2.0)
 	_check(_near_flag("highdeck"), "it leads back to the last flag")
-	_check(not _game.hud._back.is_visible_in_tree(), "and is gone")
+	_check(not _game.hud.offers.shows("rescue"), "and is gone")
 	_check(_game._veil._white.modulate.a < 0.01, "the picture is clear again")
 
 
@@ -171,13 +171,14 @@ func test_touch_menu_fits_fingers() -> void:
 	Keys.device = Keys.Device.TOUCH
 	_game.menu.open()
 	await get_tree().process_frame
+	# How it looks in windows of all shapes: front_test.
 	var shown := 0
-	for button: Button in _game.menu._box.get_children():
-		if button.visible:
+	for button: Button in _game.menu._front.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree():
 			shown += 1
-			_check(button.size.y >= 80.0, "%s is big enough for a finger" % button.text)
-	_check(shown >= 8, "all buttons are there (%d)" % shown)
-	var box: Vector2 = _game.menu._box.size
+			_check(button.size.y >= 74.0, "%s is big enough (%s)" % [button.name, button.size])
+	_check(shown >= 6, "all buttons are there (%d)" % shown)
+	var box: Vector2 = _game.menu._front.size
 	_check(box.y < 640.0 and box.x < 1000.0, "and fit on a phone (%s)" % box)
 	_game.menu.close()
 	Keys.device = before
@@ -210,8 +211,8 @@ func test_touch_second_finger_rides_the_lift() -> void:
 	_put(Vector2(door.x, door.z), Vector2.ZERO)
 	await _finger(0, Vector2(300, 420), true)
 	await _wait(0.2)
-	var button := _game.hud.get("_up") as Button
-	_check(button.is_visible_in_tree(), "the button is there")
+	var button := _game.hud.offers.button_of("ride_up")
+	_check(button != null, "the button is there")
 	var at := button.get_global_rect().get_center()
 	await _finger(1, at, true)
 	await _finger(1, at, false)

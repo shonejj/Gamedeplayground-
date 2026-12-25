@@ -3,7 +3,7 @@
 ```text
 game/                   the Godot project
   mountain/             Powderwing
-    loading.tscn        the first scene: a picture and a bar while everything loads
+    loading.tscn        the first scene: the opening picture while everything loads
     mountain.tscn       the game: connects all parts
     core/               saved progress, model loading, cable, quality steps, colours of buildings
     land/               ground, trees, rocks, sky, light and mist, marks in the snow

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Everything that must pass before a commit: code style, clean import, play tests. About a minute.
+# Everything that must pass before a commit: code style, clean import, play tests. A few minutes.
 #   tools/check.sh [name...]   only the play tests whose name contains one of these
+#   JOBS=2 tools/check.sh      fewer tests side by side, for a busy computer
 set -euo pipefail
 cd "$(dirname "$0")/.."
-GODOT="${GODOT:-.tools/godot}"
+export GODOT="${GODOT:-.tools/godot}"
 [ -x "$GODOT" ] || GODOT="$(command -v godot)"
 BIN=""
 [ -d .venv/bin ] && BIN=".venv/bin/"
+SCENES="mountain feel ice boards legs front lift overlap world cosy"
 
 "${BIN}gdformat" --check game
 "${BIN}gdlint" game
@@ -17,47 +19,51 @@ log="$("$GODOT" --headless --path game --import 2>&1)"
 if grep -E 'ERROR|WARNING' <<< "$log"; then exit 1; fi
 
 # A test that does not load would leave an empty scene running for ever.
-for scene in mountain_test feel_test ice_test boards_test legs_test; do
-  log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 "res://tests/$scene.tscn" -- none 2>&1 || true)"
+for scene in $SCENES; do
+  log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 "res://tests/${scene}_test.tscn" -- none 2>&1 || true)"
   if grep -A3 'Parse Error' <<< "$log"; then exit 1; fi
 done
 
-logs="$(mktemp -d)"
-trap 'rm -rf "$logs"' EXIT
+LOGS="$(mktemp -d)"
+export LOGS
+trap 'rm -rf "$LOGS"' EXIT
 
 play() { # scene, then the tests to run in it
-  local scene=$1 log
-  log="$(mktemp -p "$logs")"
+  local scene=$1 log began=$SECONDS
+  log="$(mktemp -p "$LOGS")"
   shift
-  timeout 300 "$GODOT" --headless --fixed-fps 60 --audio-driver Dummy --path game "res://tests/$scene.tscn" -- "$@" > "$log" 2>&1 || { cat "$log"; return 1; }
+  timeout 600 "$GODOT" --headless --fixed-fps 60 --audio-driver Dummy --path game "res://tests/${scene}_test.tscn" -- "$@" > "$log" 2>&1 || { cat "$log"; echo "FAILED: $scene $*"; return 1; }
   if grep -E 'SCRIPT ERROR|FAILED' "$log"; then return 1; fi
-  grep 'PLAY_TEST' "$log"
+  echo "$scene $* ($((SECONDS - began)) s): $(grep 'PLAY_TEST' "$log")"
 }
+export -f play
 
+# The tests do not depend on each other, so a few run side by side. The slow ones come first.
 if [ $# -gt 0 ]; then
-  play mountain_test "$@"
-  play feel_test "$@"
-  play ice_test "$@"
-  play boards_test "$@"
-  play legs_test "$@"
-  exit
-fi
-# The tests do not depend on each other, so they run side by side.
-jobs=()
-play mountain_test world trees people screens flags save run_sister & jobs+=($!)
-play mountain_test climb bridge physics sound walk skis run_flag & jobs+=($!)
-play mountain_test run_long run_moonlight trick body & jobs+=($!)
-play mountain_test wing lift & jobs+=($!)
-play play_test & jobs+=($!)
-play feel_test board_the_g & jobs+=($!)
-play feel_test board_the_c touch & jobs+=($!)
-play feel_test people_fast people_soft people_stand & jobs+=($!)
-play feel_test people_make & jobs+=($!)
-play ice_test skates_go skis_make skating pirouette jump banks leave puck & jobs+=($!)
-play ice_test skaters around & jobs+=($!)
-play boards_test runs_ & jobs+=($!)
-play boards_test snow_suits turning half grab slides presses every marks choice choose others & jobs+=($!)
-play legs_test & jobs+=($!)
-failed=0
-for job in "${jobs[@]}"; do wait "$job" || failed=1; done
-exit $failed
+  for scene in $SCENES; do echo "$scene $*"; done
+else
+  cat << 'GROUPS'
+boards runs_
+overlap
+lift cars rider way pylons
+lift ride_down boarding cabin one_press
+mountain run_flag
+mountain run_long run_moonlight run_sister
+mountain wing lift
+mountain world trees people screens flags save
+mountain climb bridge physics sound walk skis trick body
+feel board_the_g
+feel board_the_c touch
+feel people_fast people_soft people_stand
+feel people_make
+feel ways landing late
+boards snow_suits turning half grab slides presses every marks choice choose others lifts_take
+ice skates_go skis_make skating pirouette jump banks leave puck
+ice skaters around
+legs
+front
+world land view
+cosy
+play
+GROUPS
+fi | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'play {}'
