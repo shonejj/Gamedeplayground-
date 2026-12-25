@@ -177,6 +177,7 @@ func _pose(delta: float) -> void:
 		_in_hand.visible = false
 		return
 	var figure := body.figure
+	figure.has_poles = false
 	var low := 0.0  # bending down for the snow
 	var twist := 0.0  # to the right, before the throw
 	var goal := Vector3(0.30, 0.16, 0.13)

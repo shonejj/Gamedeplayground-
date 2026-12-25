@@ -60,6 +60,7 @@ func hold(delta: float) -> void:
 func _hold_mug(delta: float, sits: bool) -> void:
 	var figure := body.figure
 	var rider := body.rider
+	figure.has_poles = false  # no hand free for them
 	var is_busy := sits and (rider.pastime.leaving >= 0.0 or rider.pastime.sweeping >= 0.0)
 	_drinking += delta
 	if _drinking > SIP_EVERY and rider.speed() < 1.5 and not is_busy:
@@ -98,7 +99,7 @@ func _cover_legs(delta: float, lies: bool) -> void:
 		# Drawn up from the feet.
 		var t := smoothstep(0.0, 1.0, _cover)
 		var there := Transform3D(
-			Basis.from_scale(Vector3(1.0, 1.0, t)), Vector3(0, 0, -0.96 + 0.96 * t)
+			Basis.from_scale(Vector3(1.0, 1.0, t)), Vector3(0, 0.09, -0.96 + 0.96 * t)
 		)
 		_blanket.global_transform = Transform3D(body.basis, body.position) * there
 
