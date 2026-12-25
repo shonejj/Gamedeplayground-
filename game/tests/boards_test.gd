@@ -265,6 +265,26 @@ func test_every_state_shows_it() -> void:
 		_check(_rider.state == Rider.State.SKI and away < 1.0, "and is there afterwards")
 
 
+func test_lifts_take_it_along() -> void:
+	var lift := _game.lifts[1]
+	for gear in Gear.all():
+		lift.release()
+		_take(gear.id)
+		_rider.place(lift._stop_spots[0], 0.0)
+		await _wait(0.2)
+		_game.hud.ride_wanted.emit(true)
+		var seconds := 0.0
+		while _rider.state != Rider.State.RIDE and seconds < 40.0:
+			await _wait(0.25)
+			seconds += 0.25
+		_check(_rider.state == Rider.State.RIDE, "%s gets on (%.0f s)" % [gear.id, seconds])
+		await _wait(3.0)
+		var node := _game.body.ride.node
+		if gear.kind != Gear.Kind.SKIS:
+			var away := node.global_position.distance_to(_rider.visible_position)
+			_check(away < 2.5, "and it comes along (%.1f m)" % away)
+
+
 func test_marks_and_powder() -> void:
 	var marks: SnowMarks = _game.get_node("SnowMarks")
 	var spot := _on_run("Moonlight", 0.4)

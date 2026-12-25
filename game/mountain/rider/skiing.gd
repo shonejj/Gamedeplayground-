@@ -67,6 +67,8 @@ func step(delta: float, steer: Vector3, deck: Land.Deck) -> void:
 	var kept := slip * exp(-grip * delta)
 	# Turning keeps most of the energy; a drift scrubs more of it off.
 	var saved := (slip * slip - kept * kept) * (0.60 if rider.drifting else 0.90)
+	if is_leafing:
+		saved = 0.0  # scraping down on one edge is not a turn, or it would never go back
 	fast = (1.0 if fast >= 0.0 else -1.0) * sqrt(fast * fast + saved)
 	slip = kept
 	# Snow and air slow you down, stone much more.
@@ -89,7 +91,9 @@ func step(delta: float, steer: Vector3, deck: Land.Deck) -> void:
 	if is_leafing:
 		# Across the slope on one edge: down slowly, and to whichever side the stick says.
 		slip = move_toward(slip, signf(side.dot(pull)) * 1.7, 9.0 * delta)
-		fast = move_toward(fast, steer.dot(ahead) * LEAF, 7.0 * delta)
+		# Going back is pushed harder than going on, or a hollow would hold the board.
+		var want := steer.dot(ahead) * LEAF
+		fast = move_toward(fast, want, (7.0 if want * fast > 0.0 else 15.0) * delta)
 	elif push < 0.15 and absf(fast) < 0.9 and absf(slip) < 0.9:
 		# Standing still on a slope: edges hold you.
 		fast = 0.0
