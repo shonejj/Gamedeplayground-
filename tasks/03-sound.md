@@ -5,6 +5,8 @@
 **Today:** `life/soundscape.gd` plays loops (wind, village, forest, lifts) and single sounds. All sounds are made by
 `tools/world/make_sounds.py`, which loads every `tools/world/sound_*.py`. How to do it: `docs/realism.md`, part sound.
 
+Good ideas from others, with links: [started/findings.md](started/findings.md).
+
 ## Steps
 
 1. Read `soundscape.gd` from top to bottom. Write down which loops there are and what decides how loud each one is.

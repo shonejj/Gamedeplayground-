@@ -12,7 +12,7 @@ The dog was left out of 0.4.0 on purpose, to have the release sooner.
    When the player skis faster than 9 m/s, flies or climbs, the dog stays; when they stop, it comes from behind the camera.
 3. Move it in `_physics_process`, draw it in between in `_process` (README, "How the game is built"). Height: `land.floor_at`. Keep out of walls
    with `land.touching(position, 0.3)`, the same way as `rider/passenger.gd` does in `_walk_around`.
-4. Legs: two pairs that swing against each other, as fast as the way it goes; the paws must not slide (`rider/stride.gd` shows how).
+4. Legs: two pairs that swing against each other, as fast as the way it goes; the paws must not slide (`people/stride.gd` shows how).
 5. "Pet the dog": a `Thing` (see `places/thing.gd` and how `cosy_corners.gd` adds the bench). The player kneels (`pastime_poses.gd`), the tail wags.
 6. Test `game/tests/dog_test.gd`: it follows for 60 m; never stands in a house; is there after a lift ride; can be petted; leaves nothing
    behind when the player jumps to a flag. Add `dog` to `tools/check.sh`.

@@ -5,6 +5,8 @@
 **Already written:** `tasks/started/air.patch`. It loads, the older tests pass with it, and the
 village already looks lovely in `morning` and `dusk`.
 
+Why it is built like this, with links: [started/findings.md](started/findings.md).
+
 ## What the patch holds
 
 | File | What it does |

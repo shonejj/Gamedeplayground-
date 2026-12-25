@@ -59,5 +59,5 @@ mountain than before (numbers in `core/quality.gd`, `PEOPLE`).
 
 ## If time is left
 
-The crowd's feet slide a little. `Stride.pose(figure, phase, speed, steep)` in `rider/stride.gd` is the player's real walk. Use it for
+The crowd's feet slide a little. `Stride.pose(figure, phase, speed, steep)` in `people/stride.gd` is the player's real walk. Use it for
 `"walk"` in `people/moves.gd`, bake the movements again, and give each walker the pace `Stride.rate(speed)`.

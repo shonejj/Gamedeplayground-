@@ -54,12 +54,12 @@ It worked when `tools/test.sh "mountain save"` prints `PLAY_TEST OK`.
 | Format the code | `.venv/bin/gdformat game && .venv/bin/gdlint game` |
 | Take pictures of played scenes | `tools/see.sh play name deck village ski@6` → look at `build/see/name.jpg` |
 | Take a picture of a place | `tools/see.sh view name "0,-600,30,0,0,0"` (eye: east, south, metres above ground, then what it looks at) |
-| See a movement in eight moments | `tools/see.sh strip name strip_legs run wall` (what there is: `grep "^func _" game/tests/strip_legs.gd`) |
+| See a movement in eight moments | `tools/see.sh strip name strip_legs walk_side rock` (what there is: `grep "^func _" game/tests/strip_legs.gd`) |
 | Take in new models, pictures, sounds | `.tools/godot --headless --path game --import` |
 | Make the models again | `.venv/bin/python tools/world/make_kit.py` (40 seconds) |
 | Make the mountain again | `.venv/bin/python tools/world/make_world.py` (3 minutes) |
 | Make the sounds again | `.venv/bin/python tools/world/make_sounds.py game/mountain/sound game/assets/sfx` |
-| Make the crowd's movements again | `.tools/godot --headless --path game res://tests/bake_moves.tscn` (after any change in `people/moves*.gd`, `people/figure.gd`, `rider/stride.gd`) |
+| Make the crowd's movements again | `.tools/godot --headless --path game res://tests/bake_moves.tscn` (after any change in `people/moves*.gd`, `people/figure.gd`, `people/stride.gd`) |
 | Does anything stand inside something else? | `.venv/bin/python tools/world/check_world.py` (3 minutes) |
 | Does it shake? | `.tools/godot --headless --audio-driver Dummy --fixed-fps 144 --path game res://tests/measure.tscn -- smooth` |
 | How much time do scripts take? | the same with `--fixed-fps 60` and `-- cost` |
