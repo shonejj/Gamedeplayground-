@@ -84,6 +84,11 @@ func set_near(near: float) -> void:
 	_idlers.set_near(near)
 
 
+## A snowball comes flying. Returns whether it hit somebody who stands around.
+func throw_at(at: Vector3, way: Vector3) -> bool:
+	return _idlers.struck(at, way)
+
+
 func count() -> int:
 	return _skiers.size() + _idlers.people.size() + _flyers.size()
 

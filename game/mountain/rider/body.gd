@@ -89,6 +89,10 @@ const SITTING: Array[float] = [
 var figure := Figure.new()
 var ride: RidePoses  # boards and sledges
 var gait: Gait
+var pastimes: PastimePoses  # sitting, lying, ringing a bell
+var treats: Treats  # what the hands hold
+## Moves the arms after the legs have found their places, see snowballs.gd.
+var overlay := Callable()
 var wing: MeshInstance3D
 var wing_open := 0.0
 ## 0 to 1: how much snow sticks to the clothes.
@@ -125,6 +129,10 @@ var _tumble := Tumble.new()
 
 func _ready() -> void:
 	gait = Gait.new(self)
+	pastimes = PastimePoses.new(self)
+	treats = Treats.new()
+	treats.body = self
+	add_child(treats)
 	_frame.scale = Vector3.ONE * SIZE
 	add_child(_frame)
 	var scene := (load("res://mountain/world/people.glb") as PackedScene).instantiate()
@@ -162,6 +170,11 @@ func _on_fell(push: Vector3) -> void:
 	var over := push.cross(Vector3.UP).normalized() * -minf(push.length() * 0.32, 5.0)
 	_tumble.start(figure, _frame.global_transform, push + Vector3.UP * 2.0, over)
 	snowy = 0.7
+
+
+## The space of the figure, as it stands in the world.
+func frame() -> Transform3D:
+	return _frame.global_transform
 
 
 ## Where the skis touch the snow, for tracks and spray. Empty while they do not.
@@ -205,13 +218,22 @@ func _process(delta: float) -> void:
 		_tumble.pose(figure, _frame.global_transform)
 		ride.fall(delta)
 		figure.solve()
+	elif state == Rider.State.PASTIME:
+		pastimes.pose(delta)
 	else:
 		_take_pose(delta)
+	treats.hold(delta)
+	if overlay.is_valid() and _state == Rider.State.WALK:
+		overlay.call(delta)
 	if _fade > 0.0:
 		_fade = maxf(_fade - delta / _fade_time, 0.0)
 		figure.blend(_old, smoothstep(0.0, 1.0, _fade))
 	figure.show()
 	ride.show(delta)
+	if state == Rider.State.PASTIME and rider.pastime.is_rest():
+		ride.node.visible = false  # stuck in the snow close by, see things.gd
+	elif rider.gear.kind != Gear.Kind.SKIS:
+		ride.node.visible = true
 	gait.climbing.show_gear(_is_on_foot() and rider.afoot.ascent.mode == Ascent.Mode.WALL)
 	for i in 2:
 		_blades[i].visible = rider.on_skates
@@ -233,6 +255,8 @@ func _change(state: Rider.State) -> void:
 	ride.change(_state, state)
 	_state = state
 	gait.begin()
+	if state == Rider.State.PASTIME:
+		pastimes.begin()
 	wear_skis()
 	if state == Rider.State.GLIDE:
 		_swing.at = Vector3(0.6, 0.0, 0.0)
@@ -250,6 +274,9 @@ func wear_skis() -> void:
 	var is_chair: bool = _state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
 	if rider.on_skates or rider.gear.kind != Gear.Kind.SKIS:
 		figure.skis = Figure.Skis.HIDDEN
+	elif _state == Rider.State.PASTIME:
+		var rests := rider.pastime.is_rest()
+		figure.skis = Figure.Skis.HIDDEN if rests else Figure.Skis.CARRIED
 	elif _is_on_foot() or (_state == Rider.State.RIDE and not is_chair):
 		figure.skis = Figure.Skis.CARRIED
 	else:

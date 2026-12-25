@@ -193,12 +193,12 @@ func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
-	if gear_screen.is_at_rack(rider):
-		# Right in front of a ski rack the rack counts, not the lift behind it.
-		hud.offer("gear", "Take another", gear_screen.open, 3)
-		return
 	if _lost > LOST_AFTER:
 		hud.offer("rescue", "Back to the last flag", _rescue, -1)
+	# Right in front of a ski rack the rack counts, not the lift behind it.
+	if gear_screen.is_at_rack(rider):
+		hud.offer("gear", "Take another", gear_screen.open, 3)
+		return
 	var lift := lift_here()
 	if lift:
 		var stop := lift.station_near(rider.position)

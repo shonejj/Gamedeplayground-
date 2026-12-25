@@ -29,6 +29,10 @@ const HITS := {
 	"leap": [2, 60.0],
 	"stroke": [5, 40.0],
 	"puck": [3, 90.0],
+	"summit_bell": [1, 1600.0],
+	"throw": [2, 40.0],
+	"splat": [3, 90.0],
+	"mug": [2, 30.0],
 	"strap": [2, 40.0],
 	"whee": [3, 70.0],
 	"titmouse": [4, 160.0],
@@ -49,6 +53,8 @@ const AROUND: Array[String] = [
 	"rattle"
 ]
 const PLACED := {"motor": 9.0, "village": 34.0, "passing": 4.0}
+
+static var calm := 0.0  ## 1 while somebody rests: wind and woods step back
 
 static var _now: Soundscape
 
@@ -238,6 +244,8 @@ func _mix() -> Dictionary:
 		mix.flutter = 0.16 + 0.30 * diving + 0.55 * (1.0 - _filled) + 0.12 * absf(rider.bank)
 		_pitch("whistle", 0.92 + 0.35 * diving)
 		_pitch("flutter", 0.90 + 0.45 * diving)
+	for id: String in ["wind", "forest"]:
+		mix[id] *= 1.0 - 0.45 * calm
 	mix.village = 0.22 * open
 	mix.motor = 0.34 * open
 	mix.passing = 0.30

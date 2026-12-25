@@ -40,6 +40,8 @@ var tilt := 0.0
 var closeness := 1.0
 ## Whether the far end of the flight in is the title view, or simply high above the player.
 var from_title := false
+## Somebody else who frames the picture for a while, see repose.gd. Called after every move.
+var guest := Callable()
 
 var _hands_off := 0.0  # seconds before the view turns by itself again
 var _is_held := false  # a finger rests on the picture
@@ -154,6 +156,8 @@ func _process(delta: float) -> void:
 		_hands_off -= delta
 	_follow_direction(delta)
 	_place(delta)
+	if guest.is_valid():
+		guest.call(delta)
 	# Right on the stick is right on screen, also while the view still flies in.
 	rider.view_yaw = atan2(basis.z.x, basis.z.z) if closeness < 1.0 else yaw
 
