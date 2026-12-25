@@ -2,7 +2,8 @@
 
 **What the player said:** "Ambience still needs improvement." "Surreal environment." "Feels cosy, not stuttering anywhere."
 
-**Already written:** `tasks/started/air.patch`. It was stopped before it was tested.
+**Already written:** `tasks/started/air.patch`. It loads, the older tests pass with it, and the
+village already looks lovely in `morning` and `dusk`.
 
 ## What the patch holds
 
@@ -24,10 +25,15 @@
    .tools/godot --headless --path game --import; .tools/godot --headless --path game --import
    .venv/bin/gdformat game && .venv/bin/gdlint game
    ```
-   In `land/tree.gdshader` and `core/built.gdshader` keep the newer `open * 1.1` line from the game **and** the wind from the patch.
+   It was tried on version 0.4.0 and goes in without a conflict. If task 01 is in as well, there may be one in
+   `rider/powder.gd`: keep both changes. In `land/tree.gdshader` and `core/built.gdshader` keep the newer `open * 1.1` line from the game **and** the wind from the patch.
 2. No shader error: `tools/test.sh "mountain world" "front"` must not print `SHADER ERROR`.
-3. A picture of every mood. `game/tests/look.gd` and `tour.gd` have been prepared in the patch: read how they take a mood
-   (`grep -n mood game/tests/look.gd game/tests/tour.gd`), then make one sheet for each mood with the views deck, village, lake and summit.
+3. **Known fault, repair it first:** the lake (112 m high) lies inside the sea of clouds, so from above it one sees nothing but one
+   colour. Low places where people play must stay free: lower `sea.top` near the lake and the gorge, or let the sea begin only
+   beyond the edge of the playable mountain (`Land.HALF` is 2048 m from the middle). Check with
+   `MOOD=morning tools/see.sh view lake lake`: you must see the ice and the wood around it.
+   A second one: far mountains show a hard horizontal line where the haze begins (top of the picture of the village).
+   Then make one sheet for each mood: `MOOD=dusk tools/see.sh view dusk deck village lake far` (also morning, day, snowfall, wind, golden).
    **Look for:** snow is never grey or dirty; bright parts keep their detail; you can always see where you ski; dusk is blue and
    cosy with warm windows, not black; no hard line where a cloud meets the mountain; no big empty grey areas.
    The numbers to change are all in `mood.gd`.

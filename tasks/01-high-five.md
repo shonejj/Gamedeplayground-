@@ -3,7 +3,8 @@
 **What the player said:** "The high five is not right, not colliding at the right time." "Other people are lifeless, no
 character and life in them." The world should feel cosy and friendly, not crowded.
 
-**The good news:** nearly all code is written. It is in `tasks/started/people.patch`. It was stopped before it was tested.
+**The good news:** nearly all code is written. It is in `tasks/started/people.patch`. It loads and the older tests pass with it;
+the new things themselves have not been looked at or tested.
 
 ## What the patch holds
 
@@ -23,7 +24,7 @@ character and life in them." The world should feel cosy and friendly, not crowde
    git apply --3way tasks/started/people.patch
    git status --short
    ```
-   For a file with `<<<<<<<` marks keep both changes (see README, last table).
+   It was tried on version 0.4.0 and goes in without a conflict. For a file with `<<<<<<<` marks keep both changes (see README, last table).
 2. Make what is made by programs, then import twice:
    ```bash
    .venv/bin/python tools/world/make_sounds.py game/mountain/sound game/assets/sfx

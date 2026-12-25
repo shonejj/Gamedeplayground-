@@ -25,6 +25,7 @@ tools/world/            makes the mountain, models, surfaces, sounds
 tools/engine/           the small engine of the browser version, and how to build it
 tools/                  setup, checks, export, release, film
 docs/                   this website
+tasks/                  what is still to do, step by step, with work that has been started
 .github/workflows/      checks, builds, releases, website
 ```
 

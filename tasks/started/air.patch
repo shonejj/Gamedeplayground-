@@ -1,0 +1,1280 @@
+diff --git a/game/mountain/core/built.gdshader b/game/mountain/core/built.gdshader
+index 970f626..63c1fb3 100644
+--- a/game/mountain/core/built.gdshader
++++ b/game/mountain/core/built.gdshader
+@@ -5,6 +5,7 @@ render_mode cull_disabled;
+ 
+ uniform bool on_ground = true; // stand in the shade of the mountain
+ uniform bool see_through = false; // fade when between the camera and the player
++global uniform float evening; // lamps and windows shine brighter when it gets dark
+ uniform float glow = 0.0; // how brightly warm windows shine
+ uniform float snowy = 1.0;
+ uniform vec3 focus = vec3(0.0, -9999.0, 0.0);
+@@ -71,7 +72,7 @@ void fragment() {
+ 	AO = shade;
+ 	AO_LIGHT_AFFECT = 0.0;
+ 	if (stuff == WINDOW) {
+-		EMISSION = as_color(c.rgb * glow * (1.0 - lies));
++		EMISSION = as_color(c.rgb * glow * evening * (1.0 - lies));
+ 	}
+ }
+ 
+diff --git a/game/mountain/land/air.gdshader b/game/mountain/land/air.gdshader
+index 5b9d00e..f9ac1a0 100644
+--- a/game/mountain/land/air.gdshader
++++ b/game/mountain/land/air.gdshader
+@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+ // takes a browser long.
+ 
+ #include "res://mountain/core/color.gdshaderinc"
++#include "wind.gdshaderinc"
+ 
+ global uniform float world_half; // the playable square runs from -world_half to world_half, in metres
+ 
+@@ -14,8 +15,13 @@ const int PUFF = 2; // particles: round enough to have a sunny and a shady side
+ const int CLOUD = 3; // always faces you, melts into the slopes it touches, fades when you are near
+ const int SMOKE = 5; // nine puffs for each chimney, rising by themselves
+ const int GLOW = 6; // the shine around a lamp
++const int PLUME = 7; // snow streaming off a crest, a long quad around its own x axis
+ const int SHAFT = 4; // sunlight made visible: a long quad that turns about its own y axis
+ 
++global uniform vec4 sea;
++global uniform vec4 daylight; // how bright things in the air are, 1 by day
++global uniform float evening; // lamps shine further when it gets dark
++
+ uniform int kind = 0;
+ uniform sampler2D puff : filter_linear_mipmap, repeat_enable, hint_default_white;
+ uniform sampler2D surface_tex : filter_linear, repeat_disable;
+@@ -86,6 +92,24 @@ void vertex() {
+ 		// Brightest when you look towards the sun, and gone when you stand in it.
+ 		ink.a *= 0.35 + 0.65 * max(dot(normalize(there), to_sun), 0.0);
+ 		ink.a *= smoothstep(size * 0.7, size * 2.5, length(there));
++	} else if (kind == PLUME) {
++		vec3 along = MODEL_MATRIX[0].xyz;
++		vec3 there = at - CAMERA_POSITION_WORLD;
++		size = length(along);
++		vec3 side = normalize(cross(along, there)) * length(MODEL_MATRIX[1].xyz);
++		// It leaves the crest thin and spreads on its way, and sinks a little.
++		float t = VERTEX.x * 0.5 + 0.5;
++		vec3 world = at + along * VERTEX.x + side * VERTEX.y * mix(0.12, 1.0, sqrt(t)) - vec3(0.0, t * t * size * 0.16, 0.0);
++		MODELVIEW_MATRIX = VIEW_MATRIX;
++		VERTEX = world;
++		float push = gust(at.xz - along.xz);
++		ink.a *= smoothstep(0.28, 0.75, push) * smoothstep(20.0, 120.0, length(there));
++		// From in front and behind one looks along it.
++		ink.a *= 1.0 - 0.7 * pow(abs(dot(normalize(there), along / size)), 4.0);
++	}
++	// A sea of clouds hides what lies below it. These are drawn after it, so they have to do that themselves.
++	if (kind >= CLOUD && kind != PLUME && CAMERA_POSITION_WORLD.y > sea.x) {
++		ink.a *= 1.0 - sea.z * smoothstep(0.0, sea.y * 0.7, sea.x - at.y);
+ 	}
+ }
+ 
+@@ -140,11 +164,17 @@ void fragment() {
+ #endif
+ 	} else if (kind == GLOW) {
+ 		float fall = max(1.0 - r, 0.0);
+-		solid *= fall * fall * fall + 0.35 * exp(-r * r * 60.0);
++		solid *= (fall * fall * fall + 0.35 * exp(-r * r * 60.0)) * min(evening * 0.8, 1.3);
+ 	} else if (kind == CLOUD) {
+ 		color *= mix(to_light(dim), to_light(bright), clamp((picture.r - 0.7) / 0.3 + behind, 0.0, 1.0));
+ 		solid *= picture.a;
+ 		solid *= smoothstep(0.0, size * softness, gap_behind(SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX.z));
++	} else if (kind == PLUME) {
++		vec2 flow = vec2(UV.x * 1.1 - TIME * 0.16 + seed * 7.0, UV.y * 0.30 + seed);
++		float thick = texture(puff, flow).b * 0.6 + texture(puff, flow * vec2(2.3, 1.9) - vec2(TIME * 0.12, 0.0)).b * 0.4;
++		float rim = 1.0 - q.y * q.y;
++		solid *= smoothstep(0.22, 0.85, thick) * rim * rim * smoothstep(0.0, 0.03, UV.x) * pow(1.0 - UV.x, 1.4);
++		color *= mix(to_light(dim), to_light(bright), clamp(0.55 + thick * 0.5 + behind, 0.0, 1.0));
+ 	} else if (kind == SHAFT) {
+ 		float dust = textureLod(puff, vec2(UV.x * 0.8 + seed, UV.y * 0.6 - TIME * 0.006), 2.0).a;
+ 		float across = 1.0 - q.x * q.x;
+@@ -155,6 +185,9 @@ void fragment() {
+ 	} else {
+ 		solid *= picture.a;
+ 	}
++	if (kind != GLOW) {
++		color *= daylight.rgb;
++	}
+ 	ALBEDO = as_color(color);
+ 	ALPHA = solid;
+ }
+diff --git a/game/mountain/land/cloud_sea.gd b/game/mountain/land/cloud_sea.gd
+new file mode 100644
+index 0000000..f8a9bc6
+--- /dev/null
++++ b/game/mountain/land/cloud_sea.gd
+@@ -0,0 +1,82 @@
++class_name CloudSea
++extends MeshInstance3D
++## A sea of clouds in the valleys, with the peaks as islands. The shader does the work. Inside of it
++## there is only bright mist, which is the haze of the whole picture made thicker.
++
++const DEEP := 190.0  # from its highest top down to its bottom
++const RINGS := 26
++const SPOKES := 32
++const STEPS := {"forward_plus": 10, "mobile": 6, "gl_compatibility": 5}
++const MIST := 0.0045  # this thick inside, so one sees about 200 m
++const PICTURE := 640  # points along one side of the heights the shader knows
++
++var land: Land
++var top := 0.0
++var much := 0.0
++
++var _look := ShaderMaterial.new()
++
++
++func _ready() -> void:
++	# Above the village and the lake, below the station where the game begins.
++	top = lerpf(Land.places.pads.village[1], Land.places.pads.highdeck[1], 0.62)
++	mesh = _disc()
++	custom_aabb = AABB(Vector3.ONE * -Land.FAR_HALF, Vector3.ONE * Land.FAR_HALF * 2.0)
++	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	_look.shader = preload("res://mountain/land/cloud_sea.gdshader")
++	_look.render_priority = -20  # everything else one can see through lies in front of it
++	_look.set_shader_parameter("clouds", load("res://mountain/world/clouds.png"))
++	_look.set_shader_parameter("near_heights", _heights("height.bin", Land.COUNT))
++	_look.set_shader_parameter("far_heights", _heights("far_height.bin", Land.FAR_COUNT))
++	_look.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())
++	_look.set_shader_parameter("steps", STEPS[RenderingServer.get_current_rendering_method()])
++	material_override = _look
++
++
++## The colours of its sunny and its shady side, as light.
++func paint(bright: Color, dim: Color) -> void:
++	_look.set_shader_parameter("bright", Vector3(bright.r, bright.g, bright.b))
++	_look.set_shader_parameter("dim", Vector3(dim.r, dim.g, dim.b))
++
++
++## How deep a place is in the clouds: 0 outside, 1 in the middle of them.
++func inside(at: Vector3) -> float:
++	if much < 0.01 or at.y > top + 60.0 or at.y < top - DEEP - 60.0:
++		return 0.0
++	var room := smoothstep(20.0, 150.0, top - land.height_at(at.x, at.z))
++	var down := smoothstep(-55.0, 20.0, top - at.y) * smoothstep(-55.0, 20.0, at.y - top + DEEP)
++	return down * room * smoothstep(0.1, 0.8, much)
++
++
++## Coarser than the ground and with half as many bits: numbers a browser can blend.
++func _heights(file: String, count: int) -> ImageTexture:
++	var numbers := Land.read_floats(file, count * count).to_byte_array()
++	var image := Image.create_from_data(count, count, false, Image.FORMAT_RF, numbers)
++	image.resize(PICTURE, PICTURE, Image.INTERPOLATE_BILINEAR)
++	image.convert(Image.FORMAT_RH)
++	return ImageTexture.create_from_image(image)
++
++
++## Rings that lie closer together near the middle, where the camera is.
++func _disc() -> ArrayMesh:
++	var points := PackedVector3Array([Vector3.ZERO])
++	var order := PackedInt32Array()
++	for ring in range(1, RINGS + 1):
++		for i in SPOKES:
++			var way := Vector2.from_angle(i * TAU / SPOKES) * pow(float(ring) / RINGS, 3.0)
++			points.append(Vector3(way.x, 0.0, way.y))
++			var here := 1 + (ring - 1) * SPOKES
++			var next := (i + 1) % SPOKES
++			if ring == 1:
++				order.append_array([0, here + i, here + next])
++			else:
++				var before := here - SPOKES
++				order.append_array([before + i, here + i, here + next])
++				order.append_array([before + i, here + next, before + next])
++	var arrays := []
++	arrays.resize(Mesh.ARRAY_MAX)
++	arrays[Mesh.ARRAY_VERTEX] = points
++	arrays[Mesh.ARRAY_INDEX] = order
++	var made := ArrayMesh.new()
++	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
++	return made
+diff --git a/game/mountain/land/cloud_sea.gd.uid b/game/mountain/land/cloud_sea.gd.uid
+new file mode 100644
+index 0000000..12e58b4
+--- /dev/null
++++ b/game/mountain/land/cloud_sea.gd.uid
+@@ -0,0 +1 @@
++uid://bkur2jenuipkl
+diff --git a/game/mountain/land/cloud_sea.gdshader b/game/mountain/land/cloud_sea.gdshader
+new file mode 100644
+index 0000000..fbd0211
+--- /dev/null
++++ b/game/mountain/land/cloud_sea.gdshader
+@@ -0,0 +1,92 @@
++shader_type spatial;
++render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
++// A layer of cloud in the valleys. It is a flat disc at the height of its top, and at its bottom when you
++// are below. From there every point looks a few steps into the cloud. Where the ground comes up through
++// it, it thins out: the height of the ground is asked from a picture, so no depth of the scene is needed.
++
++#include "res://mountain/core/color.gdshaderinc"
++
++global uniform vec4 sea; // height of its top, how deep, how much of it, time in seconds
++global uniform vec4 wind;
++global uniform float world_half;
++global uniform float far_half;
++
++uniform sampler2D clouds : filter_linear_mipmap, repeat_enable; // height, light, wisps
++uniform sampler2D near_heights : filter_linear, repeat_disable;
++uniform sampler2D far_heights : filter_linear, repeat_disable;
++uniform vec3 bright = vec3(0.95);
++uniform vec3 dim = vec3(0.55, 0.65, 0.82);
++uniform vec3 to_sun = vec3(0.4, 0.6, 0.3);
++uniform int steps = 6;
++
++const float WIDE = 15000.0;
++const float REPEAT = 2400.0; // metres, as in tools/world/make_sky.py
++
++varying vec3 world;
++
++float ground(vec2 at) {
++	if (max(abs(at.x), abs(at.y)) < world_half - 8.0) {
++		return textureLod(near_heights, at / (2.0 * world_half) + 0.5, 0.0).r;
++	}
++	return textureLod(far_heights, at / (2.0 * far_half) + 0.5, 0.0).r;
++}
++
++void vertex() {
++	vec3 eye = CAMERA_POSITION_WORLD;
++	// Points close to the middle stand close together.
++	world = vec3(eye.x + VERTEX.x * WIDE, eye.y > sea.x - sea.y * 0.5 ? sea.x : sea.x - sea.y, eye.z + VERTEX.z * WIDE);
++	MODELVIEW_MATRIX = VIEW_MATRIX;
++	VERTEX = world;
++}
++
++void fragment() {
++	vec3 way = world - CAMERA_POSITION_WORLD;
++	float start = length(way);
++	way /= start;
++	bool is_below = CAMERA_POSITION_WORLD.y < sea.x - sea.y * 0.5;
++	float inside = is_below ? sea.x - sea.y - CAMERA_POSITION_WORLD.y : CAMERA_POSITION_WORLD.y - sea.x;
++	float seen = sea.z * smoothstep(0.0, 60.0, inside);
++	if (seen < 0.01 || sea.z < 0.01) {
++		discard;
++	}
++	float longest = min(sea.y / max(abs(way.y), 0.02), 1600.0);
++	float stride = longest / float(steps);
++	// Neighbouring points begin a little deeper or higher, or the steps would show as lines.
++	float t = stride * mix(0.15, 0.85, fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))));
++	vec2 drift = wind.xy * sea.w * 3.0;
++	float coarse = log2(max(start * 0.0011 / max(abs(way.y), 0.08), 1.0));
++	// Broad shallows and swells, so that the pattern does not show where it repeats.
++	float swell = textureLod(clouds, (world.xz - drift * 0.6).yx / 11300.0, 1.0).r;
++	float open = 1.0;
++	float light = 0.0;
++	for (int i = 0; i < steps; i++) {
++		vec3 p = world + way * t;
++		float under = (sea.x - p.y) / sea.y; // 0 at the top, 1 at the bottom
++		vec4 heap = textureLod(clouds, (p.xz - drift) / REPEAT, coarse);
++		float room = sea.x - 20.0 - ground(p.xz);
++		if (room < 0.0 && !is_below) {
++			break;
++		}
++		float top = (1.0 - heap.r) * 0.62 + (1.0 - swell) * 0.30 + (1.0 - sea.z) * 1.1;
++		float dense = smoothstep(0.0, 0.16, under - top * (is_below ? 0.6 : 1.0)) * smoothstep(0.0, 130.0, room);
++		dense *= smoothstep(30.0, 200.0, start + t);
++		float part = 1.0 - exp(-dense * stride * 0.030);
++		light += open * part * mix(heap.g, 0.35, clamp((under - top) * 0.9, 0.0, 0.5));
++		open *= 1.0 - part;
++		if (open < 0.03) {
++			break;
++		}
++		t += stride;
++	}
++	float solid = 1.0 - open;
++	light /= max(solid, 0.001);
++	float ahead = pow(max(dot(way, to_sun), 0.0), 4.0);
++	vec3 color = mix(dim, bright, clamp(light * 1.25, 0.0, 1.0));
++	color += bright * ahead * open * 0.4;
++	if (is_below) {
++		color = mix(dim, bright, 0.35 + 0.65 * open);
++		solid *= 0.75;
++	}
++	ALBEDO = as_color(color);
++	ALPHA = solid * seen * smoothstep(WIDE, WIDE * 0.75, start);
++}
+diff --git a/game/mountain/land/cloud_sea.gdshader.uid b/game/mountain/land/cloud_sea.gdshader.uid
+new file mode 100644
+index 0000000..6ffea2d
+--- /dev/null
++++ b/game/mountain/land/cloud_sea.gdshader.uid
+@@ -0,0 +1 @@
++uid://bpwk68j41rn35
+diff --git a/game/mountain/land/light.gdshaderinc b/game/mountain/land/light.gdshaderinc
+index ca1225c..8b0aac2 100644
+--- a/game/mountain/land/light.gdshaderinc
++++ b/game/mountain/land/light.gdshaderinc
+@@ -7,6 +7,11 @@
+ 
+ global uniform vec3 air_light; // light from the sky, reaching every place
+ global uniform float two_passes; // 1 when the sun is added in a second pass
++global uniform vec4 high_sun; // colour of the sun on high peaks compared with below, and where they begin
++global uniform vec4 sea; // the sea of clouds: height of its top, how deep, how much of it, time in seconds
++global uniform vec4 haze; // the same haze the engine draws: colour and density
++global uniform vec4 haze_low; // height below which it gets thicker, and how fast
++global uniform vec4 daylight; // light on things in the air, 1 by day. w: how dark shadows of clouds are
+ global uniform float world_half; // the playable square runs from -world_half to world_half, in metres
+ global uniform float far_half; // and the mountains around it from -far_half to far_half
+ 
+@@ -17,7 +22,7 @@ float through_clouds(vec2 at) {
+ 	vec2 p = at * 0.0062 - TIME * vec2(0.026, 0.010);
+ 	float a = sin(p.x * 1.7 + 1.9 * sin(p.y * 1.1 + 0.4)) + sin(p.y * 2.3 + 1.6 * sin(p.x * 1.3));
+ 	a += 0.55 * sin(p.x * 3.9 + p.y * 3.1 + 2.0 * sin(p.y * 1.9));
+-	return 1.0 - 0.62 * smoothstep(0.15, 1.35, a);
++	return 1.0 - daylight.w * smoothstep(0.15, 1.35, a);
+ }
+ 
+ // The film curve of the other renderers, which the web version does not have: it lifts dark things and
+@@ -28,12 +33,16 @@ vec3 film(vec3 c) {
+ 	return y / 0.7290;
+ }
+ 
+-vec3 sunlight(vec3 albedo, vec3 light, float shade) {
++// haze_here: colour of the haze between here and the camera, and how much of it.
++vec3 sun_in_haze(vec3 albedo, vec3 light, float shade, vec4 haze_here) {
+ #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ 	vec3 dark = albedo * air_light * shade;
+ 	vec3 goal = max(film(dark + albedo * light), dark);
+ 	if (two_passes > 0.5) {
+-		goal = from_screen(to_screen(goal) - to_screen(dark));
++		// What is on the screen already is dark with haze over it.
++		float clear = max(1.0 - haze_here.a, 0.02);
++		vec3 over = haze_here.rgb * haze_here.a;
++		goal = from_screen(to_screen(goal * clear + over) - to_screen(dark * clear + over)) / clear;
+ 	} else {
+ 		goal -= dark;
+ 	}
+@@ -41,3 +50,22 @@ vec3 sunlight(vec3 albedo, vec3 light, float shade) {
+ #endif
+ 	return light;
+ }
++
++// The last sun still reaches the peaks when the valley lies in shade, and a sea of clouds takes some
++// of it from what lies below. Both need to know where this point is: light() gets that from the picture.
++vec3 sun_at(vec3 albedo, vec3 light, float shade, vec4 frag, vec3 view, mat4 unproject, mat4 from_view) {
++#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
++	float deep = frag.z * 2.0 - 1.0;
++#else
++	float deep = frag.z;
++#endif
++	float away = 1.0 / (max(unproject[2][3] * deep + unproject[3][3], 1e-6) * max(view.z, 0.05));
++	float y = from_view[3].y - (from_view[0].y * view.x + from_view[1].y * view.y + from_view[2].y * view.z) * away;
++	light *= mix(vec3(1.0), high_sun.rgb, smoothstep(high_sun.w - 350.0, high_sun.w + 350.0, y));
++	light *= 1.0 - 0.35 * sea.z * (1.0 - smoothstep(sea.x - sea.y, sea.x, y));
++	float much = 1.0 - exp(-away * haze.w);
++	much = max(much, 1.0 - exp(min(0.0, (y - haze_low.x) * haze_low.y)));
++	return sun_in_haze(albedo, light, shade, vec4(haze.rgb, much));
++}
++
++#define sunlight(ALB, LIT, DARK) sun_at(ALB, LIT, DARK, FRAGCOORD, VIEW, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX)
+diff --git a/game/mountain/land/mood.gd b/game/mountain/land/mood.gd
+new file mode 100644
+index 0000000..de4afdd
+--- /dev/null
++++ b/game/mountain/land/mood.gd
+@@ -0,0 +1,150 @@
++class_name Mood
++## Weather and time of day as lists of colours and strengths. Two of them can be mixed at any point,
++## so one melts into the next. Sunlight on the ground is worked out beforehand for one direction:
++## moods change its colour and strength, never where it comes from. At dusk it is the moon.
++
++const ORDER: Array[String] = ["morning", "day", "snowfall", "wind", "golden", "dusk"]
++
++## What every mood has, unless it says something else.
++## sun, sun_much: light from the sun. high: its colour on high peaks, compared with below.
++## air, air_much: light from the whole sky. haze, thick, low: its colour, density, and more of it
++## in the valleys. zenith to warm: the sky from top to bottom, and around the sun. heaps: clouds in
++## the sky. shade: how dark their shadows are on the snow. sea: clouds that fill the valleys.
++## wind, snow, night: 0 to 1. evening: how brightly windows and lamps shine.
++const PLAIN := {
++	"sun": Color(1.0, 0.915, 0.795),
++	"sun_much": 1.08,
++	"high": Color(1.0, 1.0, 1.0),
++	"air": Color(0.70, 0.815, 1.0),
++	"air_much": 0.40,
++	"haze": Color(0.72, 0.815, 0.925),
++	"thick": 0.00008,
++	"low": 0.0004,
++	"scatter": 0.10,
++	"zenith": Color(0.13, 0.32, 0.66),
++	"middle": Color(0.42, 0.64, 0.89),
++	"horizon": Color(0.80, 0.88, 0.95),
++	"warm": Color(1.0, 0.95, 0.86),
++	"cloud": Color(1.0, 0.99, 0.97),
++	"cloud_dim": Color(0.66, 0.76, 0.90),
++	"heaps": 0.34,
++	"shade": 0.55,
++	"sea": 0.0,
++	"wind": 0.35,
++	"snow": 0.0,
++	"night": 0.0,
++	"evening": 1.0,
++}
++const ALL := {
++	"morning":
++	{
++		"sun": Color(1.0, 0.86, 0.69),
++		"sun_much": 1.12,
++		"high": Color(1.10, 0.98, 0.92),
++		"air": Color(0.68, 0.80, 1.0),
++		"haze": Color(0.80, 0.85, 0.94),
++		"scatter": 0.16,
++		"zenith": Color(0.14, 0.33, 0.66),
++		"middle": Color(0.50, 0.69, 0.90),
++		"horizon": Color(0.98, 0.90, 0.84),
++		"warm": Color(1.0, 0.86, 0.66),
++		"cloud": Color(1.0, 0.95, 0.89),
++		"cloud_dim": Color(0.63, 0.73, 0.89),
++		"heaps": 0.12,
++		"shade": 0.12,
++		"sea": 1.0,
++		"wind": 0.22,
++		"evening": 1.3,
++	},
++	"day": {},
++	"snowfall":
++	{
++		"sun": Color(0.96, 0.96, 1.0),
++		"sun_much": 0.62,
++		"air": Color(0.84, 0.90, 1.0),
++		"air_much": 0.52,
++		"haze": Color(0.84, 0.88, 0.93),
++		"thick": 0.00038,
++		"low": 0.0006,
++		"scatter": 0.03,
++		"zenith": Color(0.62, 0.70, 0.80),
++		"middle": Color(0.74, 0.80, 0.87),
++		"horizon": Color(0.86, 0.90, 0.94),
++		"cloud": Color(0.90, 0.93, 0.97),
++		"cloud_dim": Color(0.68, 0.74, 0.83),
++		"heaps": 0.85,
++		"shade": 0.0,
++		"sea": 0.30,
++		"wind": 0.25,
++		"snow": 1.0,
++		"evening": 1.7,
++	},
++	"wind":
++	{
++		"sun": Color(1.0, 0.93, 0.83),
++		"sun_much": 1.10,
++		"air": Color(0.66, 0.79, 1.0),
++		"zenith": Color(0.10, 0.27, 0.62),
++		"middle": Color(0.36, 0.60, 0.88),
++		"heaps": 0.26,
++		"shade": 0.45,
++		"wind": 1.0,
++		"snow": 0.12,
++	},
++	"golden":
++	{
++		"sun": Color(1.0, 0.72, 0.47),
++		"sun_much": 1.06,
++		"high": Color(1.22, 0.86, 0.80),
++		"air": Color(0.70, 0.73, 1.0),
++		"air_much": 0.40,
++		"haze": Color(0.90, 0.77, 0.76),
++		"scatter": 0.22,
++		"zenith": Color(0.20, 0.31, 0.60),
++		"middle": Color(0.66, 0.62, 0.78),
++		"horizon": Color(1.0, 0.76, 0.56),
++		"warm": Color(1.0, 0.72, 0.42),
++		"cloud": Color(1.0, 0.84, 0.70),
++		"cloud_dim": Color(0.62, 0.56, 0.74),
++		"heaps": 0.36,
++		"shade": 0.25,
++		"sea": 0.55,
++		"wind": 0.30,
++		"evening": 1.9,
++	},
++	"dusk":
++	{
++		"sun": Color(0.66, 0.74, 1.0),
++		"sun_much": 0.42,
++		"high": Color(1.9, 1.15, 1.12),
++		"air": Color(0.54, 0.65, 1.0),
++		"air_much": 0.34,
++		"haze": Color(0.42, 0.48, 0.70),
++		"thick": 0.00007,
++		"scatter": 0.05,
++		"zenith": Color(0.06, 0.11, 0.30),
++		"middle": Color(0.23, 0.31, 0.58),
++		"horizon": Color(0.86, 0.58, 0.56),
++		"warm": Color(0.95, 0.56, 0.42),
++		"cloud": Color(0.66, 0.62, 0.78),
++		"cloud_dim": Color(0.28, 0.33, 0.55),
++		"heaps": 0.16,
++		"shade": 0.0,
++		"sea": 0.80,
++		"wind": 0.15,
++		"night": 1.0,
++		"evening": 2.9,
++	},
++}
++
++
++static func of(id: String) -> Dictionary:
++	return PLAIN.merged(ALL[id], true)
++
++
++## Somewhere between two moods. much: 0 is all the first one, 1 all the second.
++static func mix(a: Dictionary, b: Dictionary, much: float) -> Dictionary:
++	var made := {}
++	for part: String in PLAIN:
++		made[part] = lerp(a[part], b[part], much)
++	return made
+diff --git a/game/mountain/land/mood.gd.uid b/game/mountain/land/mood.gd.uid
+new file mode 100644
+index 0000000..85af10a
+--- /dev/null
++++ b/game/mountain/land/mood.gd.uid
+@@ -0,0 +1 @@
++uid://viy6o6uni3bg
+diff --git a/game/mountain/land/plumes.gd b/game/mountain/land/plumes.gd
+new file mode 100644
+index 0000000..d22ca9e
+--- /dev/null
++++ b/game/mountain/land/plumes.gd
+@@ -0,0 +1,72 @@
++class_name Plumes
++extends Node3D
++## Snow that gusts blow off high crests. It can be seen from the other end of the mountain. Where
++## the crests are comes from the heights, so it fits whatever mountain there is.
++
++const HIGHEST := 60  # so many near, and as many on the mountains around
++const NEAR_STEP := 5  # look at every so many points of the ground
++const FAR_STEP := 3
++
++var land: Land
++
++
++func _ready() -> void:
++	var spots: Array[Transform3D] = []
++	var crown: float = Land.places.pads.crown[1]
++	_find(spots, "height.bin", Land.COUNT, Land.HALF, NEAR_STEP, crown * 0.42)
++	_find(spots, "far_height.bin", Land.FAR_COUNT, Land.FAR_HALF, FAR_STEP, crown * 0.75)
++	var look := Soft.look(Soft.PLUME, Color(1.0, 1.0, 1.0, 0.85))
++	look.set_shader_parameter("puff", load("res://mountain/world/clouds.png"))
++	look.set_shader_parameter("dim", Color(0.72, 0.80, 0.93))
++	var quad := QuadMesh.new()
++	quad.size = Vector2(2, 2)
++	quad.subdivide_width = 6
++	var group := MultiMesh.new()
++	group.transform_format = MultiMesh.TRANSFORM_3D
++	group.mesh = quad
++	group.instance_count = spots.size()
++	for i in spots.size():
++		group.set_instance_transform(i, spots[i])
++	var node := MultiMeshInstance3D.new()
++	node.multimesh = group
++	node.material_override = look
++	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	add_child(node)
++
++
++## Points higher than what lies up and down the wind from them: there the wind leaves the ground.
++func _find(
++	spots: Array[Transform3D], file: String, count: int, half: float, step: int, lowest: float
++) -> void:
++	var heights := Land.read_floats(file, count * count)
++	var cell := 2.0 * half / (count - 1)
++	var ahead := Vector2i((Wind.WAY * step * 1.6).round())
++	var found: Array[Vector4] = []
++	for row in range(step * 3, count - step * 3, step):
++		for col in range(step * 3, count - step * 3, step):
++			var here := heights[row * count + col]
++			if here < lowest:
++				continue
++			var x := col * cell - half
++			var z := row * cell - half
++			if half > Land.HALF and maxf(absf(x), absf(z)) < Land.HALF:
++				continue
++			var off := ahead.y * count + ahead.x
++			var drop := here - heights[row * count + col + off]
++			var rise := here - heights[row * count + col - off]
++			if drop > cell * step * 0.7 and rise > 0.0:
++				found.append(Vector4(x, here, z, here + drop * 3.0))
++	found.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w > b.w)
++	var apart := cell * step * 4.0
++	var added := 0
++	for spot in found:
++		if added >= HIGHEST:
++			break
++		var at := Vector3(spot.x, spot.y, spot.z)
++		if spots.any(func(other: Transform3D) -> bool: return other.origin.distance_to(at) < apart):
++			continue
++		var long := (70.0 if half <= Land.HALF else 240.0) * (0.7 + 0.6 * fposmod(at.x * 0.37, 1.0))
++		var way := Vector3(Wind.WAY.x, 0.10, Wind.WAY.y) * long
++		var up := Vector3.UP * long * 0.30
++		spots.append(Transform3D(Basis(way, up, Vector3.BACK), at + way * 0.97))
++		added += 1
+diff --git a/game/mountain/land/plumes.gd.uid b/game/mountain/land/plumes.gd.uid
+new file mode 100644
+index 0000000..eec698b
+--- /dev/null
++++ b/game/mountain/land/plumes.gd.uid
+@@ -0,0 +1 @@
++uid://bjc67vb8iema2
+diff --git a/game/mountain/land/sky.gdshader b/game/mountain/land/sky.gdshader
+index 9a201d9..48942ca 100644
+--- a/game/mountain/land/sky.gdshader
++++ b/game/mountain/land/sky.gdshader
+@@ -1,27 +1,72 @@
+ shader_type sky;
+-render_mode use_half_res_pass;
+-// A clear winter day: deep blue above, pale and hazy towards the horizon, thin high clouds.
++// Deep above, pale and hazy towards the horizon. High wisps and heaps of cloud drift along, and at dusk
++// there are stars, a moon where the sun was, and a faint curtain of green light in the north.
++//
++// It must not use TIME: the engine would work out the blurred reflections of the sky again for every
++// picture. The time comes with the sea of clouds instead.
+ 
+ #include "res://mountain/core/color.gdshaderinc"
+ 
++global uniform vec4 sea;
++
+ uniform vec3 zenith : source_color = vec3(0.17, 0.36, 0.68);
+ uniform vec3 middle : source_color = vec3(0.45, 0.65, 0.88);
+ uniform vec3 horizon : source_color = vec3(0.80, 0.88, 0.95);
+-uniform sampler2D puff : filter_linear_mipmap, repeat_enable;
++uniform vec3 warm : source_color = vec3(1.0, 0.95, 0.86); // around the sun
++uniform vec3 cloud_bright : source_color = vec3(1.0, 0.99, 0.97);
++uniform vec3 cloud_dim : source_color = vec3(0.70, 0.78, 0.90);
++uniform float heaps = 0.3; // how much of the sky they cover
++uniform float night = 0.0;
++uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
++
++float dots(vec2 p, float share) {
++	vec2 cell = floor(p);
++	vec3 h = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
++	float r = length(fract(p) - 0.2 - 0.6 * h.xy);
++	return step(1.0 - share, h.z) * smoothstep(0.16, 0.0, r) * fract(h.z * 91.0);
++}
+ 
+ void sky() {
+ 	float up = max(EYEDIR.y, 0.0);
+-	vec3 color = mix(to_light(horizon), to_light(middle), smoothstep(0.0, 0.22, up));
+-	color = mix(color, to_light(zenith), smoothstep(0.12, 0.85, up));
+ 	float near_sun = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
+-	vec3 warm = vec3(1.0, 0.95, 0.86);
+-	color += warm * (pow(near_sun, 6.0) * 0.12 + pow(near_sun, 60.0) * 0.30 + pow(near_sun, 900.0) * 3.0);
+-	if (!AT_CUBEMAP_PASS && EYEDIR.y > 0.02) {
+-		vec2 p = EYEDIR.xz / (EYEDIR.y + 0.12);
+-		float veil = texture(puff, p * vec2(0.05, 0.11) + vec2(TIME * 0.0004, 0.2)).a;
+-		float wisps = texture(puff, p * vec2(0.17, 0.34) + vec2(TIME * 0.0007, 0.0)).a;
+-		float cloud = smoothstep(0.10, 0.9, veil * 0.8 + wisps * 0.45) * smoothstep(0.02, 0.18, EYEDIR.y);
+-		color = mix(color, vec3(0.98, 0.985, 1.0) + warm * pow(near_sun, 8.0) * 0.4, cloud * 0.75);
++	vec3 color = mix(to_light(horizon), to_light(middle), smoothstep(0.0, 0.24, up));
++	color = mix(color, to_light(zenith), smoothstep(0.10, 0.80, up));
++	vec3 glow = to_light(warm);
++	// The horizon is brightest below the sun.
++	float below = max(dot(normalize(EYEDIR.xz), normalize(LIGHT0_DIRECTION.xz)), 0.0);
++	color += glow * pow(below, 3.0) * exp(-up * 7.0) * 0.22;
++	color += glow * (pow(near_sun, 6.0) * 0.12 + pow(near_sun, 60.0) * 0.30) * (1.0 - 0.7 * night);
++	color += glow * pow(near_sun, 900.0) * 3.0 * (1.0 - night);
++	// A ring of ice crystals around the sun.
++	float ring = acos(min(near_sun, 1.0));
++	color += glow * exp(-pow((ring - 0.384) / 0.014, 2.0)) * 0.05 * (1.0 - night);
++	if (!AT_CUBEMAP_PASS && EYEDIR.y > 0.0) {
++		vec2 p = EYEDIR.xz / (EYEDIR.y + 0.14);
++		if (night > 0.0) {
++			float dark = night * smoothstep(0.05, 0.35, up);
++			color += vec3(0.9, 0.95, 1.0) * dots(p * 26.0 / (1.0 + dot(p, p) * 0.1), 0.35) * dark;
++			// The moon, with its seas.
++			float moon = smoothstep(0.0290, 0.0275, ring);
++			vec3 side = normalize(cross(LIGHT0_DIRECTION, vec3(0.0, 1.0, 0.0)));
++			vec2 q = vec2(dot(EYEDIR, side), EYEDIR.y - LIGHT0_DIRECTION.y) / 0.029;
++			float seas = texture(clouds, q * 0.13 + 0.3).r;
++			color = mix(color, vec3(0.95, 0.94, 0.88) * mix(0.62, 1.0, seas), moon * night);
++			color += vec3(0.55, 0.65, 0.9) * exp(-ring * 9.0) * 0.16 * night;
++			float bend = EYEDIR.x * 3.0 + sin(EYEDIR.x * 5.0 + sea.w * 0.05) * 0.5;
++			float ray = texture(clouds, vec2(bend * 0.35 + sea.w * 0.002, 0.4)).b;
++			float low = 0.20 + 0.10 * sin(bend * 1.7 + sea.w * 0.03);
++			float curtain = smoothstep(low - 0.03, low + 0.05, up) * exp(-max(up - low, 0.0) * 5.0) * smoothstep(0.1, -0.5, EYEDIR.z);
++			color += mix(vec3(0.05, 0.55, 0.34), vec3(0.28, 0.14, 0.50), clamp((up - low) * 3.0, 0.0, 1.0)) * curtain * (0.3 + ray) * 0.30 * night;
++		}
++		float fade = smoothstep(0.0, 0.14, EYEDIR.y);
++		float wisps = texture(clouds, p * vec2(0.10, 0.16) + vec2(sea.w * 0.0005, 0.2)).b;
++		color = mix(color, to_light(cloud_bright), smoothstep(0.45, 1.0, wisps) * fade * 0.42);
++		vec2 at = p * 0.34 + sea.w * vec2(0.0011, 0.0006);
++		vec4 heap = texture(clouds, at);
++		float solid = smoothstep(1.02 - heaps, 1.22 - heaps, heap.r * 0.85 + heap.b * 0.25);
++		vec3 lit = mix(to_light(cloud_dim), to_light(cloud_bright), clamp(heap.g * 1.1, 0.0, 1.0));
++		lit += glow * pow(near_sun, 8.0) * (1.0 - solid) * 0.6;
++		color = mix(color, lit, solid * fade * 0.92);
+ 	}
+ 	COLOR = as_color(color);
+ }
+diff --git a/game/mountain/land/soft.gd b/game/mountain/land/soft.gd
+index a360d59..e9dfdb3 100644
+--- a/game/mountain/land/soft.gd
++++ b/game/mountain/land/soft.gd
+@@ -2,7 +2,7 @@ class_name Soft
+ ## Soft things you can see through that stay where they are: smoke, mist, shafts of light and the
+ ## shine of lamps. One shader draws them all, see air.gdshader.
+ 
+-enum { PLAIN, RING, PUFF, CLOUD, SHAFT, SMOKE, GLOW }
++enum { PLAIN, RING, PUFF, CLOUD, SHAFT, SMOKE, GLOW, PLUME }
+ 
+ 
+ static func look(kind: int, tint: Color) -> ShaderMaterial:
+diff --git a/game/mountain/land/tree.gdshader b/game/mountain/land/tree.gdshader
+index be85988..9b4c12e 100644
+--- a/game/mountain/land/tree.gdshader
++++ b/game/mountain/land/tree.gdshader
+@@ -3,6 +3,7 @@ render_mode cull_disabled, depth_draw_opaque;
+ // A fir made of branch pictures, for trees near the camera.
+ 
+ #include "tree.gdshaderinc"
++#include "wind.gdshaderinc"
+ 
+ uniform sampler2D branch_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+ uniform sampler2D facing_tex : filter_linear_mipmap, repeat_disable;
+@@ -27,11 +28,14 @@ void vertex() {
+ 	}
+ 	height = VERTEX.y;
+ 	// The trunk sways slowly, branch tips tremble.
+-	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + base.x * 0.05 + base.z * 0.03);
++	float push = gust(base.xz);
+ 	float lift = VERTEX.y * VERTEX.y * 0.0012;
+-	VERTEX.x += sin(TIME * 1.1 + base.x * 0.3) * lift * gust;
+-	VERTEX.z += cos(TIME * 0.9 + base.z * 0.3) * lift * gust;
+-	VERTEX.y += sin(TIME * 2.6 + VERTEX.x * 3.0 + VERTEX.z * 2.0 + base.x) * 0.018 * COLOR.r * gust;
++	float swing = 0.35 + 1.3 * push;
++	VERTEX.x += sin(TIME * 1.1 + base.x * 0.3) * lift * swing;
++	VERTEX.z += cos(TIME * 0.9 + base.z * 0.3) * lift * swing;
++	VERTEX.y += sin(TIME * 2.6 + VERTEX.x * 3.0 + VERTEX.z * 2.0 + base.x) * 0.018 * COLOR.r * (0.4 + 2.2 * push);
++	// It leans away from a gust. The model is turned, so the wind is turned back.
++	VERTEX += (vec4(wind.x, 0.0, wind.y, 0.0) * MODEL_MATRIX).xyz * lift * push * 5.0;
+ 	// Someone ran into it: it shakes off its snow.
+ 	if (distance(base.xz, shaken.xy) < 0.3) {
+ 		VERTEX.xz += shaken.zw * lift * 9.0;
+diff --git a/game/mountain/land/weather.gd b/game/mountain/land/weather.gd
+index b51b93c..a157fe2 100644
+--- a/game/mountain/land/weather.gd
++++ b/game/mountain/land/weather.gd
+@@ -2,24 +2,26 @@ class_name Weather
+ extends Node3D
+ ## Sun, sky, haze, drifting clouds, mist in the gorge and falling snow.
+ ##
+-## Each renderer gets its own mix. Computers use Godot's full renderer, with light you can see
+-## in the air. Phones use its mobile renderer. Browsers only have the simple one: see
+-## light.gdshaderinc.
++## The mood changes slowly while you play: colours and strengths are in mood.gd. Each renderer gets
++## its own mix. Computers use Godot's full renderer, with light you can see in the air. Phones use
++## its mobile renderer. Browsers only have the simple one: see light.gdshaderinc.
+ 
+ const CLOUDS := 64
+ const SKY := 5000.0  # clouds drift so far to each side
+ const PUFF := preload("res://mountain/world/cloud.png")
+ const SOFT := preload("res://mountain/land/air.gdshader")
+ const SHADOWS := {"forward_plus": 420.0, "mobile": 260.0, "gl_compatibility": 190.0}
+-const SUN := 1.08
+-const AIR := Color(0.70, 0.815, 1.0)  # colour of the light from the sky
+-const AIR_ENERGY := 0.40
+-const HAZE := Color(0.72, 0.815, 0.925)
++const STAY := 75.0  # seconds a mood lasts before the next one begins to show
++const CHANGE := 90.0  # seconds until the next one is all there
++const STEP := 0.2  # colours move so little that this is often enough
++const FLAKES := 620
+ 
+ @export var land: Land
+ 
+ var environment := Environment.new()
+ var renderer := RenderingServer.get_current_rendering_method()
++var mood := Mood.of(Mood.ORDER[0])  # what it is like just now
++var sea := CloudSea.new()
+ 
+ var _sun := DirectionalLight3D.new()
+ var _clouds: MultiMesh
+@@ -28,6 +30,15 @@ var _snow: GPUParticles3D
+ var _mist: Array[FogVolume] = []
+ var _haze := Haze.new()
+ var _time := 0.0
++var _plumes := Plumes.new()
++var _paint := ShaderMaterial.new()  # of the sky
++var _look := ShaderMaterial.new()  # of the clouds near the mountains
++var _mood := 0  # which one of Mood.ORDER is there or on its way
++var _from := mood
++var _to := _from
++var _since := 0.0
++var _due := 0.0
++var _is_held := false
+ 
+ 
+ func _ready() -> void:
+@@ -39,12 +50,105 @@ func _ready() -> void:
+ 	_add_snow()
+ 	if renderer == "forward_plus":
+ 		_add_mist()
++	sea.land = land
++	add_child(sea)
++	_plumes.land = land
++	add_child(_plumes)
++	_apply()
++
++
++## Changes the weather at once and keeps it, for pictures and tests. "" lets it go on by itself.
++func set_mood(id: String) -> void:
++	_is_held = id != ""
++	if _is_held:
++		_mood = Mood.ORDER.find(id)
++		_from = Mood.of(id)
++		_to = _from
++		_since = 0.0
++		mood = _from
++		_apply()
++
++
++## The mood that is there or on its way.
++func mood_name() -> String:
++	return Mood.ORDER[_mood]
++
++
++func _go_on(delta: float) -> void:
++	if not _is_held:
++		_since += delta
++		if _since > CHANGE + STAY:
++			_mood = (_mood + 1) % Mood.ORDER.size()
++			_from = _to
++			_to = Mood.of(Mood.ORDER[_mood])
++			_since = 0.0
++	_due -= delta
++	if _due <= 0.0:
++		_due = STEP
++		if _since < CHANGE + 1.0 and _from != _to:
++			mood = Mood.mix(_from, _to, smoothstep(0.0, CHANGE, _since))
++			_apply()
++
++
++## Hands the mood to everything that draws.
++func _apply() -> void:
++	var sun: Color = mood.sun
++	var air: Color = mood.air
++	_sun.light_color = sun
++	_sun.light_energy = mood.sun_much
++	# The film curve of the other renderers makes shade lighter.
++	var energy: float = mood.air_much * (1.12 if renderer == "gl_compatibility" else 1.0)
++	environment.ambient_light_color = air
++	environment.ambient_light_energy = energy
++	_tell("air_light", _light(air, energy))
++	environment.fog_light_color = mood.haze
++	environment.fog_height_density = mood.low
++	environment.fog_sun_scatter = mood.scatter
++	for part: String in ["zenith", "middle", "horizon", "warm", "heaps", "night"]:
++		_paint.set_shader_parameter(part, mood[part])
++	_paint.set_shader_parameter("cloud_bright", mood.cloud)
++	_paint.set_shader_parameter("cloud_dim", mood.cloud_dim)
++	_look.set_shader_parameter("bright", mood.cloud)
++	_look.set_shader_parameter("dim", mood.cloud_dim)
++	sea.much = mood.sea
++	sea.paint(mood.cloud.srgb_to_linear(), mood.cloud_dim.srgb_to_linear())
++	var high: Color = mood.high
++	_tell("high_sun", Vector4(high.r, high.g, high.b, Land.places.pads.crown[1] * 0.45))
++	var bright: Color = mood.cloud.srgb_to_linear()
++	_tell("daylight", Vector4(bright.r, bright.g, bright.b, mood.shade))
++	_tell("evening", mood.evening)
++	Wind.strength = mood.wind
++	_snow.amount_ratio = clampf(mood.snow, 0.05, 1.0)
++	_snow.emitting = mood.snow > 0.03
++	_plumes.visible = mood.wind > 0.4
++	_mist_around(Vector3.INF)
++
++
++## The haze gets thick when the camera is inside the clouds.
++func _mist_around(eye: Vector3) -> void:
++	var deep := 0.0 if eye == Vector3.INF else sea.inside(eye)
++	var thick: float = mood.thick + CloudSea.MIST * deep * deep
++	if absf(environment.fog_density - thick) < 0.000001 and eye != Vector3.INF:
++		return
++	environment.fog_density = thick
++	environment.fog_sky_affect = lerpf(0.12, 1.0, deep)
++	environment.fog_light_color = mood.haze.lerp(mood.cloud, deep * 0.8)
++	var haze := _light(environment.fog_light_color, 1.0)
++	_tell("haze", Vector4(haze.x, haze.y, haze.z, thick))
++	_tell("haze_low", Vector4(environment.fog_height, mood.low, 0.0, 0.0))
++
++
++func _tell(id: String, value: Variant) -> void:
++	RenderingServer.global_shader_parameter_set(id, value)
++
++
++func _light(color: Color, energy: float) -> Vector3:
++	var light := color.srgb_to_linear() * energy
++	return Vector3(light.r, light.g, light.b)
+ 
+ 
+ func _add_sun() -> void:
+ 	_sun.look_at_from_position(Land.vec(Land.places.to_sun), Vector3.ZERO)
+-	_sun.light_color = Color(1.0, 0.915, 0.795)  # a low afternoon sun
+-	_sun.light_energy = SUN
+ 	_sun.layers |= WarmUp.LAYER
+ 	_sun.light_angular_distance = 0.6 if renderer == "forward_plus" else 0.0
+ 	_sun.directional_shadow_mode = (
+@@ -68,32 +172,21 @@ func _add_sun() -> void:
+ 
+ 
+ func _add_air() -> void:
+-	var paint := ShaderMaterial.new()
+-	paint.shader = preload("res://mountain/land/sky.gdshader")
+-	paint.set_shader_parameter("puff", PUFF)
++	_paint.shader = preload("res://mountain/land/sky.gdshader")
++	_paint.set_shader_parameter("clouds", load("res://mountain/world/clouds.png"))
+ 	var sky := Sky.new()
+-	sky.sky_material = paint
+-	sky.radiance_size = Sky.RADIANCE_SIZE_128
+-	sky.process_mode = Sky.PROCESS_MODE_QUALITY  # drawn once: the light does not change
++	sky.sky_material = _paint
++	sky.radiance_size = Sky.RADIANCE_SIZE_64
++	# Only drawn again when the mood changes, a small part in each picture.
++	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+ 	var air := environment
+ 	air.background_mode = Environment.BG_SKY
+ 	air.sky = sky
+ 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+-	air.ambient_light_color = AIR
+-	# The film curve of the other renderers makes shade lighter.
+-	var energy := AIR_ENERGY * (1.12 if renderer == "gl_compatibility" else 1.0)
+-	air.ambient_light_energy = energy
+ 	air.ambient_light_sky_contribution = 0.0
+-	var light := AIR.srgb_to_linear() * energy
+-	RenderingServer.global_shader_parameter_set("air_light", Vector3(light.r, light.g, light.b))
+ 	# Haze: thin up high, thick in the valleys, brighter towards the sun.
+ 	air.fog_enabled = true
+-	air.fog_light_color = HAZE
+-	air.fog_density = 0.00009
+-	air.fog_sun_scatter = 0.10
+-	air.fog_sky_affect = 0.15
+ 	air.fog_height = 210.0
+-	air.fog_height_density = 0.0004
+ 	air.adjustment_enabled = renderer != "gl_compatibility"
+ 	air.adjustment_contrast = 1.05
+ 	air.adjustment_saturation = 1.06
+@@ -151,6 +244,9 @@ func set_rich(on: bool) -> void:
+ 
+ func _process(delta: float) -> void:
+ 	_time += delta
++	Wind.blow(delta)
++	_go_on(delta)
++	_tell("sea", Vector4(sea.top, CloudSea.DEEP, sea.much, _time))
+ 	for i in _homes.size():
+ 		var home := _homes[i]
+ 		var x := wrapf(home.x + _time * (1.5 + home.w * 0.02), -SKY, SKY)
+@@ -162,6 +258,7 @@ func _process(delta: float) -> void:
+ 		_clouds.set_instance_color(i, Color(1, 1, 1, fade))
+ 	var camera := get_viewport().get_camera_3d()
+ 	if camera:
++		_mist_around(camera.global_position)
+ 		_snow.global_position = (
+ 			camera.global_position - camera.global_basis.z * 34.0 + Vector3.UP * 12.0
+ 		)
+@@ -170,12 +267,11 @@ func _process(delta: float) -> void:
+ func _add_clouds() -> void:
+ 	var quad := QuadMesh.new()
+ 	quad.size = Vector2(2, 2)
+-	var material := ShaderMaterial.new()
++	var material := _look
+ 	material.shader = SOFT
+ 	material.set_shader_parameter("kind", 3)
+ 	material.set_shader_parameter("puff", PUFF)
+ 	material.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())
+-	material.set_shader_parameter("dim", Color(0.855, 0.905, 0.955))
+ 	material.set_shader_parameter("tint", Color(1, 1, 1, 0.62))
+ 	_clouds = MultiMesh.new()
+ 	_clouds.transform_format = MultiMesh.TRANSFORM_3D
+@@ -261,7 +357,7 @@ func _add_snow() -> void:
+ 	flake.material = look
+ 	move.color = Color(1, 1, 1, 0.75)
+ 	_snow = GPUParticles3D.new()
+-	_snow.amount = 420
++	_snow.amount = FLAKES
+ 	_snow.lifetime = 9.0
+ 	_snow.preprocess = 9.0
+ 	_snow.process_material = move
+diff --git a/game/mountain/land/wind.gd b/game/mountain/land/wind.gd
+new file mode 100644
+index 0000000..3bd0d2d
+--- /dev/null
++++ b/game/mountain/land/wind.gd
+@@ -0,0 +1,27 @@
++class_name Wind
++## The wind, the same for everything it moves: wind.gdshaderinc holds the same lines for trees,
++## flags
++## and snow. Change both.
++
++const WAY := Vector2(0.8645, 0.5026)  # downwind, east and south
++const CALM := 0.35  # how many waves of wind pass in a second, over 2 PI, when it is calm
++const STRONG := 0.9
++
++static var strength := 0.4
++static var phase := 0.0
++
++
++## Once per picture.
++static func blow(delta: float) -> void:
++	phase += delta * lerpf(CALM, STRONG, strength)
++	RenderingServer.global_shader_parameter_set("wind", Vector4(WAY.x, WAY.y, phase, strength))
++
++
++## How hard it blows at a place, 0 to about 1. Gusts are waves that run downwind.
++static func gust(at: Vector3) -> float:
++	var along := at.x * WAY.x + at.z * WAY.y
++	var across := at.z * WAY.x - at.x * WAY.y
++	var p := along * 0.012 - phase + 1.3 * sin(across * 0.006 + phase * 0.13)
++	var wave := 0.5 + 0.5 * sin(p + 0.7 * sin(p))
++	var lull := 0.5 + 0.5 * sin(p * 0.37 + 1.0)
++	return strength * (0.25 + 0.75 * wave * wave * (0.4 + 0.6 * lull))
+diff --git a/game/mountain/land/wind.gd.uid b/game/mountain/land/wind.gd.uid
+new file mode 100644
+index 0000000..3aa3b82
+--- /dev/null
++++ b/game/mountain/land/wind.gd.uid
+@@ -0,0 +1 @@
++uid://ce4ls3u45v2om
+diff --git a/game/mountain/land/wind.gdshaderinc b/game/mountain/land/wind.gdshaderinc
+new file mode 100644
+index 0000000..db3b55a
+--- /dev/null
++++ b/game/mountain/land/wind.gdshaderinc
+@@ -0,0 +1,18 @@
++// The wind, the same for everything it moves. wind.gd holds the same lines for sounds and for whatever
++// moves without a shader: change both.
++#ifndef WIND_INCLUDED
++#define WIND_INCLUDED
++
++global uniform vec4 wind; // direction x and z, how far its waves have come, strength
++
++// How hard it blows at a place, 0 to about 1. Gusts are waves that run downwind.
++float gust(vec2 at) {
++	float along = dot(at, wind.xy);
++	float across = dot(at, vec2(-wind.y, wind.x));
++	float p = along * 0.012 - wind.z + 1.3 * sin(across * 0.006 + wind.z * 0.13);
++	float wave = 0.5 + 0.5 * sin(p + 0.7 * sin(p));
++	float lull = 0.5 + 0.5 * sin(p * 0.37 + 1.0);
++	return wind.w * (0.25 + 0.75 * wave * wave * (0.4 + 0.6 * lull));
++}
++
++#endif
+diff --git a/game/mountain/land/wind.gdshaderinc.uid b/game/mountain/land/wind.gdshaderinc.uid
+new file mode 100644
+index 0000000..ab82491
+--- /dev/null
++++ b/game/mountain/land/wind.gdshaderinc.uid
+@@ -0,0 +1 @@
++uid://becbtrvp2e02n
+diff --git a/game/mountain/people/person.gdshaderinc b/game/mountain/people/person.gdshaderinc
+index 080c6f4..d7a58c2 100644
+--- a/game/mountain/people/person.gdshaderinc
++++ b/game/mountain/people/person.gdshaderinc
+@@ -21,5 +21,5 @@ vec3 cloth_light(vec3 albedo, vec3 normal, vec3 light, vec3 view, vec3 sun, floa
+ 	float facing = clamp((dot(normal, light) + 0.12) / 1.12, 0.0, 1.0);
+ 	// Cloth has a soft shine at its edges when the sun is behind it.
+ 	float rim = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 4.0) * clamp(dot(-view, light) + 0.5, 0.0, 1.0);
+-	return sunlight(albedo, facing * mix(0.6, 1.0, shade) * sun / PI, shade) + sun * rim * 0.05;
++	return sun_in_haze(albedo, facing * mix(0.6, 1.0, shade) * sun / PI, shade, vec4(0.0)) + sun * rim * 0.05;
+ }
+diff --git a/game/mountain/places/cloth.gdshader b/game/mountain/places/cloth.gdshader
+index 36596cb..a2cf2a8 100644
+--- a/game/mountain/places/cloth.gdshader
++++ b/game/mountain/places/cloth.gdshader
+@@ -3,14 +3,15 @@ render_mode cull_disabled;
+ // A flag in the wind, fixed at x = 0. Waves run out along it and grow; between gusts it droops.
+ 
+ #include "res://mountain/core/built.gdshaderinc"
++#include "res://mountain/land/wind.gdshaderinc"
+ 
+ uniform vec3 tint : source_color = vec3(0.85, 0.34, 0.25);
+ 
+ varying flat int stuff;
+ 
+-vec3 blown(vec3 p, float t) {
++vec3 blown(vec3 p, float t, float gust_here) {
+ 	float x = p.x / 2.67;
+-	float gust = 0.62 + 0.38 * sin(t * 0.43) * sin(t * 0.17 + 1.0);
++	float gust = 0.30 + 0.75 * gust_here;
+ 	float a = t * 7.0 - x * 7.5 - p.y * 0.9;
+ 	float wave = sin(a) * 0.23 + sin(a * 1.73 + p.y * 2.1) * 0.09 + sin(a * 0.41) * 0.20;
+ 	float free = x * (0.35 + 0.65 * x);
+@@ -23,9 +24,10 @@ vec3 blown(vec3 p, float t) {
+ void vertex() {
+ 	stuff = CLOTH;
+ 	float t = TIME + MODEL_MATRIX[3].x * 0.37;
+-	vec3 p = blown(VERTEX, t);
+-	vec3 px = blown(VERTEX + vec3(0.05, 0.0, 0.0), t) - p;
+-	vec3 py = blown(VERTEX + vec3(0.0, 0.05, 0.0), t) - p;
++	float here = gust(MODEL_MATRIX[3].xz);
++	vec3 p = blown(VERTEX, t, here);
++	vec3 px = blown(VERTEX + vec3(0.05, 0.0, 0.0), t, here) - p;
++	vec3 py = blown(VERTEX + vec3(0.0, 0.05, 0.0), t, here) - p;
+ 	NORMAL = normalize(cross(px, py));
+ 	TANGENT = normalize(px);
+ 	BINORMAL = normalize(py);
+diff --git a/game/mountain/rider/powder.gd b/game/mountain/rider/powder.gd
+index 223ca5f..84df74b 100644
+--- a/game/mountain/rider/powder.gd
++++ b/game/mountain/rider/powder.gd
+@@ -171,14 +171,14 @@ func _blow() -> void:
+ 	var high := smoothstep(60.0, 260.0, at.y)
+ 	var is_low := rider.height < 25.0
+ 	_drift.emitting = high > 0.1 and is_low
+-	_drift.amount_ratio = maxf(high, 0.1)
++	_drift.amount_ratio = maxf(high * minf(Wind.gust(at) * 1.6, 1.0), 0.05)
+ 	var floor_at := rider.land.height_at(at.x, at.z)
+ 	var up := rider.land.normal_at(at.x, at.z, 14.0)
+ 	_drift.transform = Transform3D(
+ 		Basis(Quaternion(Vector3.UP, up)), Vector3(at.x, floor_at + 0.9, at.z)
+ 	)
+ 	var move: ParticleProcessMaterial = _drift.process_material
+-	move.direction = Vector3(0.86, 0.02, 0.5)
++	move.direction = Vector3(Wind.WAY.x, 0.02, Wind.WAY.y)
+ 
+ 
+ func _place_shade() -> void:
+diff --git a/game/project.godot b/game/project.godot
+index fca2ba9..d7cd4a9 100644
+--- a/game/project.godot
++++ b/game/project.godot
+@@ -590,3 +590,31 @@ far_half={
+ "type": "float",
+ "value": 12288.0
+ }
++wind={
++"type": "vec4",
++"value": Vector4(0.86, 0.5, 0, 0.4)
++}
++sea={
++"type": "vec4",
++"value": Vector4(550, 190, 0, 0)
++}
++high_sun={
++"type": "vec4",
++"value": Vector4(1, 1, 1, 1000)
++}
++haze={
++"type": "vec4",
++"value": Vector4(0.5, 0.6, 0.8, 0.0001)
++}
++haze_low={
++"type": "vec4",
++"value": Vector4(210, 0.0004, 0, 0)
++}
++daylight={
++"type": "vec4",
++"value": Vector4(1, 1, 1, 0.6)
++}
++evening={
++"type": "float",
++"value": 1.0
++}
+diff --git a/game/tests/look.gd b/game/tests/look.gd
+index ab49450..6da806e 100644
+--- a/game/tests/look.gd
++++ b/game/tests/look.gd
+@@ -3,7 +3,8 @@ extends Node
+ ##   tests/look.tscn -- <folder> [view...]
+ ## PARTS=1 also says how many triangles and draws each part of the game takes. LEVEL=0..3 sets the
+ ## quality. NEAR=300 builds all trees up to there from branches, NEAR=0 shows only pictures of them.
+-## MOVIE=40 takes so many pictures while the camera moves slowly.
++## MOOD=dusk sets the weather, see land/mood.gd. MOVIE=40 takes so many pictures while the camera
++## moves slowly.
+ 
+ ## name: x, z and height above the ground of the camera, then of the point it looks at.
+ const VIEWS := {
+@@ -43,6 +44,8 @@ func _ready() -> void:
+ 	_game._veil.visible = false
+ 	_game._flight.set_process(false)
+ 	_game.camera.make_current()
++	if OS.has_environment("MOOD"):
++		(_game.get_node("Weather") as Weather).set_mood(OS.get_environment("MOOD"))
+ 	if OS.has_environment("NEAR"):
+ 		var near := float(OS.get_environment("NEAR"))
+ 		_game.forest.set_ranges(near, near * 0.5)
+diff --git a/game/tests/tour.gd b/game/tests/tour.gd
+index 5987ce1..b8bd12e 100644
+--- a/game/tests/tour.gd
++++ b/game/tests/tour.gd
+@@ -25,6 +25,8 @@ func _ready() -> void:
+ 		await get_tree().process_frame
+ 	_game.get_node("Quality").set_process(false)
+ 	_game._veil.visible = false
++	if OS.has_environment("MOOD"):
++		(_game.get_node("Weather") as Weather).set_mood(OS.get_environment("MOOD"))
+ 	var scenes := args.slice(1)
+ 	if scenes.is_empty():
+ 		scenes = [
+diff --git a/tools/build_assets.sh b/tools/build_assets.sh
+index 6e6334e..82ff5e6 100755
+--- a/tools/build_assets.sh
++++ b/tools/build_assets.sh
+@@ -16,7 +16,7 @@ sheet() { # model output [options]
+ make() { "$PY" "tools/world/make_$1.py" "${@:2}" > /dev/null; }
+ PEOPLE="${MPFB:-$HOME/makehumancommunity/mpfb2}"
+ make world & jobs=($!)
+-(make surfaces && make materials && make cliffs && make kit && make trees) & jobs+=($!)
++(make surfaces && make sky && make materials && make cliffs && make kit && make trees) & jobs+=($!)
+ for job in "${jobs[@]}"; do wait "$job"; done
+ if [ -d "$PEOPLE" ]; then
+   make people "$PEOPLE"
+diff --git a/tools/world/make_sky.py b/tools/world/make_sky.py
+new file mode 100644
+index 0000000..f9e96c1
+--- /dev/null
++++ b/tools/world/make_sky.py
+@@ -0,0 +1,58 @@
++"""Paint the top of a sea of clouds, which the sky uses for its clouds too. It repeats without a seam.
++
++    python tools/world/make_sky.py
++
++Red: how high the cloud reaches. Green: how much sun gets to it. Blue: thin wisps.
++"""
++import numpy as np
++from scipy.ndimage import gaussian_filter, map_coordinates
++
++from make_surfaces import layers, save
++
++SIDE = 512
++METRES = 2400.0  # across the picture, as in cloud_sea.gdshader
++DEEP = 190.0  # from the lowest to the highest cloud
++TO_SUN = np.array([-0.72, 0.45, 0.53])  # as in land.py
++
++
++def puffy(cells, seed, count):
++    """Round tops with sharp creases in between."""
++    out, much = 0.0, 1.0
++    for i in range(count):
++        out = out + much * (1 - np.abs(layers((cells * 2**i,) * 2, seed + i, 1, (SIDE, SIDE))) * 2.2)
++        much *= 0.45
++    return out
++
++
++def even(v):
++    """The same number of points at every height, 0 to 1."""
++    rank = np.empty(v.size)
++    rank[np.argsort(v.ravel())] = np.linspace(0, 1, v.size)
++    return rank.reshape(v.shape)
++
++
++def main():
++    wide = layers((3, 3), 5, 3, (SIDE, SIDE))
++    round_ = -puffy(5, 21, 5)  # creases become tops' edges: the heaps stand up like cauliflowers
++    h = even(gaussian_filter(even(round_) * 0.62 + even(wide) * 0.50, 0.8, mode="wrap"))
++    h = h**0.8
++    y, x = np.mgrid[0:SIDE, 0:SIDE].astype(float)
++    cell = METRES / SIDE
++    aside = np.hypot(TO_SUN[0], TO_SUN[2])
++    way = TO_SUN / aside
++    open_ = np.ones_like(h)
++    for step in np.geomspace(1.5, 60, 14):  # what stands between here and the sun
++        there = map_coordinates(h, [y + way[2] * step, x + way[0] * step], order=1, mode="grid-wrap")
++        block = (there - h) * DEEP - step * cell * way[1]
++        open_ = np.minimum(open_, 1 - np.clip(block / 40, 0, 0.9))
++    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * DEEP / (2 * cell)
++    gz = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * DEEP / (2 * cell)
++    facing = (-gx * TO_SUN[0] - gz * TO_SUN[2] + TO_SUN[1]) / np.sqrt(1 + gx**2 + gz**2)
++    lit = np.clip(facing * 0.75 + 0.30, 0, 1) * gaussian_filter(open_, 1.0, mode="wrap")
++    lit = lit * 0.8 + 0.2 * h  # light finds its way into cloud, more of it near the top
++    wisps = even(layers((3, 9), 77, 6, (SIDE, SIDE), 0.6))
++    save("clouds.png", h, gaussian_filter(lit, 0.7, mode="wrap"), wisps)
++
++
++if __name__ == "__main__":
++    main()

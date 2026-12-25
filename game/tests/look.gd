@@ -52,6 +52,9 @@ func _ready() -> void:
 	for id in names:
 		# A name from the list, or six numbers: -90,20,30,0,0,0
 		var view: Array = VIEWS[id] if id in VIEWS else Array(id.split_floats(","))
+		if view.size() < 6:
+			print("No place '%s'. There are: %s" % [id, ", ".join(VIEWS.keys())])
+			continue
 		_game.camera.position = _spot(view[0], view[1], view[2])
 		_game.camera.look_at(_spot(view[3], view[4], view[5]))
 		_game.camera.fov = 58.0

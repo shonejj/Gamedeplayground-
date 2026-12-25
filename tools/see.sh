@@ -10,6 +10,20 @@ cd "$(dirname "$0")/.."
 kind=$1 name=$2
 shift 2
 out="build/see/$name"
+# A name that is not there would only be noticed when the time is up.
+check() {
+  local file="game/tests/$1.gd" scene
+  shift
+  for scene in "$@"; do
+    grep -q "^func _${scene%%@*}() -> void" "$file" 2> /dev/null && continue
+    echo "No scene '$scene' in $file. There are:" $(grep -oP '^func _\K\w+(?=\(\) -> void)' "$file" | grep -vE '^(ready|process|physics_process)$')
+    exit 2
+  done
+}
+case $kind in
+  play) check tour "$@" ;;
+  strip) check "$@" ;;
+esac
 rm -rf "$out" && mkdir -p "$out"
 export RENDERER="${RENDERER:-gl_compatibility}" SIZE="${SIZE:-960x540}"
 case $kind in
@@ -25,6 +39,7 @@ case $kind in
 esac
 [ $? = 124 ] && echo "Ran out of time: fewer scenes, or T=500."
 grep -aE "SCRIPT ERROR|SHADER ERROR|Parse Error" "$out/log.txt" | sort | uniq -c | head
+grep -a "^No " "$out/log.txt"
 if [ $kind = strip ]; then
   montage $(ls "$out"/*_?.png) -tile 8x -geometry 240x320+2+2 "build/see/$name.jpg"
 else
