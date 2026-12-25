@@ -21,7 +21,7 @@ if grep -E 'ERROR|WARNING' <<< "$log"; then exit 1; fi
 # A test that does not load would leave an empty scene running for ever.
 for scene in $SCENES; do
   log="$(timeout 60 "$GODOT" --headless --audio-driver Dummy --path game --quit-after 3 "res://tests/${scene}_test.tscn" -- none 2>&1 || true)"
-  if grep -A3 'Parse Error' <<< "$log"; then exit 1; fi
+  if grep -A3 -E 'Parse Error|SHADER ERROR' <<< "$log"; then exit 1; fi
 done
 
 LOGS="$(mktemp -d)"
@@ -32,8 +32,8 @@ play() { # scene, then the tests to run in it
   local scene=$1 log began=$SECONDS
   log="$(mktemp -p "$LOGS")"
   shift
-  timeout 600 "$GODOT" --headless --fixed-fps 60 --audio-driver Dummy --path game "res://tests/${scene}_test.tscn" -- "$@" > "$log" 2>&1 || { cat "$log"; echo "FAILED: $scene $*"; return 1; }
-  if grep -E 'SCRIPT ERROR|FAILED' "$log"; then return 1; fi
+  timeout "${LIMIT:-600}" "$GODOT" --headless --fixed-fps 60 --audio-driver Dummy --path game "res://tests/${scene}_test.tscn" -- "$@" > "$log" 2>&1 || { cat "$log"; echo "FAILED: $scene $*"; return 1; }
+  if grep -E 'SCRIPT ERROR|SHADER ERROR|FAILED' "$log"; then return 1; fi
   echo "$scene $* ($((SECONDS - began)) s): $(grep 'PLAY_TEST' "$log")"
 }
 export -f play
