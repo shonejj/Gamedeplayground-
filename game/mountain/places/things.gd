@@ -127,7 +127,7 @@ func _on_began() -> void:
 		_gear.mesh = Kit.mesh(looks[int(Journey.settings.gear_look) % looks.size()])
 		if rider.gear.kind != Gear.Kind.SLEDGE:
 			turn = turn * Basis(Vector3.RIGHT, 1.42)  # on its tail
-	var beside := Vector3(1.05, 0.0, 0.55)
+	var beside := Vector3(1.70, 0.0, 0.45)  # out of reach of the arms of a snow angel
 	if pastime.kind == Pastime.Kind.CHAIR:
 		beside = Vector3(-0.85, 0.0, 0.9)
 	elif pastime.kind == Pastime.Kind.BENCH:
