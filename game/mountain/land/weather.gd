@@ -44,6 +44,7 @@ func _add_sun() -> void:
 	_sun.look_at_from_position(Land.vec(Land.places.to_sun), Vector3.ZERO)
 	_sun.light_color = Color(1.0, 0.915, 0.795)  # a low afternoon sun
 	_sun.light_energy = SUN
+	_sun.layers |= WarmUp.LAYER
 	_sun.light_angular_distance = 0.6 if renderer == "forward_plus" else 0.0
 	_sun.directional_shadow_mode = (
 		DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

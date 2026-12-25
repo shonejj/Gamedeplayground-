@@ -26,7 +26,7 @@ var _lost_at := Vector3.ZERO
 @onready var touch: TouchControls = $Touch/Controls
 @onready var _marker: Control = $Hud/Root/Marker
 @onready var _quality: Quality = $Quality
-@onready var _music: AudioStreamPlayer = $Music
+@onready var _music: Music = $Music
 
 
 func _ready() -> void:
@@ -37,7 +37,8 @@ func _ready() -> void:
 		add_child(lift)
 		lifts.append(lift)
 	add_child(_veil)
-	_veil.cover()
+	if Loading.now == null:
+		_veil.cover()
 	hud.ride_wanted.connect(_ride)
 	hud.rescue_wanted.connect(_rescue)
 	menu.rescue_wanted.connect(_rescue)
@@ -50,6 +51,11 @@ func _ready() -> void:
 	map.closed.connect(func() -> void: get_tree().paused = false)
 	flags.raised.connect(func(_id: String, _place: String) -> void: menu.settings_changed.emit())
 	put_at_flag(Journey.last_flag if Journey.last_flag != "" else START_FLAG)
+	var before := Page.place_before_trouble()
+	if before != Vector3.INF:
+		rider.place(before, rider.heading)
+		camera.snap()
+		land.refresh(camera.position)
 	apply_settings()
 	rider.set_physics_process(false)
 	camera.closeness = 0.0
@@ -57,25 +63,31 @@ func _ready() -> void:
 	hud.visible = false
 	touch.visible = false
 	menu.show_title()
-	_music.play()
+	_music.begin()
 	# Drawing for the first time takes long. Do it behind the loading picture.
 	var everything := WarmUp.of(self, camera)
 	var done := 0.0
 	while done < 1.0:
 		done = everything.show_more()
 		await _picture()
-		Page.show_progress(done)
-	# Once without shadows, for the day a slow device has to leave them out.
-	_quality.weather.set_shadows(0.0)
-	await _picture()
-	_quality.apply()
-	everything.finish()
+		Loading.tell(done * WarmUp.ready_part())
+	await WarmUp.all_ready()
+	if not OS.has_feature("web"):
+		# Once without shadows, for the day a slow device has to leave them out.
+		_quality.weather.set_shadows(0.0)
+		await _picture()
+		_quality.apply()
+	everything.finish(_quality.has_shadows())
 	for i in 3:
 		await _picture()
+	await WarmUp.all_ready()
 	is_ready = true
+	_quality.set_process(true)
 	_veil.lift()
-	Page.show_game()
+	Loading.finish()
 	print("GAME_READY")
+	if before != Vector3.INF:
+		menu.go()  # straight on after trouble, without the title
 
 
 func _picture() -> void:
@@ -117,7 +129,7 @@ func _way_down(at: Vector3) -> Vector3:
 func apply_settings() -> void:
 	var settings := Journey.settings
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Effects"), not settings.sound)
-	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Music"), not settings.music)
+	_music.set_on(settings.music)
 	_quality.apply()
 	body.set_wing(["wing", "wing_b", "wing_c"][int(settings.wing)])
 
@@ -143,7 +155,7 @@ func _process(_delta: float) -> void:
 	forest.set_focus(seen)
 	_show_touch()
 	_marker.visible = rider.is_physics_processing()
-	if Page.is_watched and rider.is_physics_processing():
+	if rider.is_physics_processing():
 		Page.tell_place(rider.position)
 
 

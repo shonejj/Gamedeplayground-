@@ -15,7 +15,7 @@ const LANES := 32  # different things that can leave a line at the same time
 var middle := Vector2.ZERO
 
 var _pixels := 2048
-var _brush := Node2D.new()
+var _brush := Control.new()
 var _wipe: Array[Rect2] = []
 var _quads: Array[PackedVector2Array] = []
 var _inks: Array[Color] = []

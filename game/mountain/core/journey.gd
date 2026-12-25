@@ -15,6 +15,8 @@ var points := 0
 ## Hints the player has already followed.
 var learned := {}
 var settings := {"sound": true, "music": true, "blur": false, "wing": 0}
+## How rich a picture this device manages, see quality.gd.
+var look := {}
 ## The flag chosen on the map, or "" for the nearest one not reached yet.
 var goal := ""
 
@@ -76,6 +78,7 @@ func save() -> bool:
 		"points": points,
 		"learned": learned.keys(),
 		"settings": settings,
+		"look": look,
 	}
 	# Write to a second file first, so a crash can never leave a half-written save.
 	var temp := save_path + ".tmp"
@@ -106,5 +109,6 @@ func load_save() -> bool:
 	for hint: String in data.get("learned", []):
 		learned[hint] = true
 	settings.merge(data.get("settings", {}), true)
+	look = data.get("look", {})
 	changed.emit()
 	return true

@@ -20,7 +20,7 @@
 [ext_resource type="Shader" path="res://mountain/ui/soft_edges.gdshader" id="18"]
 [ext_resource type="PackedScene" path="res://mountain/ui/touch.tscn" id="19"]
 [ext_resource type="Script" path="res://mountain/core/quality.gd" id="21"]
-[ext_resource type="AudioStream" path="res://assets/music/snow.ogg" id="20"]
+[ext_resource type="Script" path="res://mountain/core/music.gd" id="20"]
 
 [ext_resource type="Script" path="res://mountain/land/forest.gd" id="22"]
 [ext_resource type="Script" path="res://mountain/life/soundscape.gd" id="23"]
@@ -94,8 +94,8 @@ crowd = NodePath("../Crowd")
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
 process_mode = 3
-stream = ExtResource("20")
 bus = &"Music"
+script = ExtResource("20")
 
 [node name="SoftEdges" type="CanvasLayer" parent="."]
 layer = 0

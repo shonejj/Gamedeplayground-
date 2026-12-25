@@ -10,6 +10,7 @@ const TOO_SLOW := 1.0 / 26.0
 const VERY_SLOW := 1.0 / 14.0
 const FAST := 1.0 / 57.0
 const LAST := 3
+const OWN_CARD := 2  # RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, a name browsers do not know
 const CALM := 5  # so many good spells of two seconds before trying more
 
 ## For each level: how many lines the picture has (phone screens have far more than a picture this
@@ -43,15 +44,31 @@ var _best := 0  # never go above this level again
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	if OS.has_feature("mobile") or OS.has_feature("web"):
-		level = 1
-	if OS.has_feature("web_android") or OS.has_feature("web_ios"):
-		_best = 1
+	set_process(false)  # loading is slow everywhere and says nothing, see mountain.gd
+	level = _first_guess()
+	_best = level if OS.has_feature("web") else 0
+	# What turned out to be right last time saves a rough start.
+	if Journey.look.get("device") == _device():
+		level = clampi(int(Journey.look.get("level", level)), _best, LAST)
 	if Page.wanted_level() >= 0:
 		level = Page.wanted_level()
 		_best = level
 	apply()
 	get_window().size_changed.connect(_fit)
+
+
+## Where to start. In a browser this is also the richest picture to try, because of the memory: when
+## it is too much, the browser stops the game.
+func _first_guess() -> int:
+	if OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return 2
+	if OS.has_feature("mobile") or OS.has_feature("web"):
+		return 1
+	return 0 if int(RenderingServer.get_video_adapter_type()) == OWN_CARD else 1
+
+
+func _device() -> String:
+	return RenderingServer.get_video_adapter_name()
 
 
 func _process(_delta: float) -> void:
@@ -80,15 +97,25 @@ func _process(_delta: float) -> void:
 		_calm = 0
 
 
+func has_shadows() -> bool:
+	return SHADOWS[level] > 0.0
+
+
 func _go_to(next: int) -> void:
+	set_process(false)
+	await WarmUp.prepare(self, SHADOWS[next] > 0.0, weather.environment)
+	set_process(true)
 	level = next
 	_calm = 0
 	_frames = -3
 	apply()
+	Journey.look = {"device": _device(), "level": level}
+	Journey.save()
 
 
 func apply() -> void:
 	_fit()
+	Page.tell_level(level)
 	get_viewport().msaa_3d = EDGES[level]
 	blur.visible = Journey.settings.blur and level < 2
 	weather.set_rich(level < 2)

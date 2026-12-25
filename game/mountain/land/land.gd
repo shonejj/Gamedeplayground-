@@ -304,7 +304,7 @@ func cover_at(x: float, z: float) -> Color:
 	var u := clampi(int((x + HALF) / (2.0 * HALF) * COVER), 0, COVER - 1)
 	var v := clampi(int((z + HALF) / (2.0 * HALF) * COVER), 0, COVER - 1)
 	var i := (v * COVER + u) * 3
-	return Color8(_cover[i], _cover[i + 1], _cover[i + 2])
+	return Color.from_rgba8(_cover[i], _cover[i + 1], _cover[i + 2])
 
 
 ## Is the ground more level on the other side? Used to put things on the better side of a run.

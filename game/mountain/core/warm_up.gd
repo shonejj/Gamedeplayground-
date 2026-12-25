@@ -8,7 +8,12 @@ extends Node3D
 const AWAY := 6.0
 const COLUMNS := 14
 const AT_ONCE := 6  # so many new things in each picture, so the loading bar keeps moving
+const PATIENCE := 6000  # milliseconds without any progress, see all_ready()
 const LAYER := 1 << 18  # the camera sees nothing else meanwhile
+
+static var _most := 1
+static var _spare: WarmUp  # kept in a browser, see prepare()
+static var _prepared: Array[bool] = []  # with shadows, without shadows
 
 var _camera: Camera3D
 var _sees := 0
@@ -39,18 +44,76 @@ static func of(game: Node, camera: Camera3D) -> WarmUp:
 	return all
 
 
-## Brings out the next few things to draw. Returns which part of the work is behind it, up to 1.
+## Brings out the next few things to draw. A browser gets all at once, because it prepares many side
+## by side (tools/engine). Returns which part of the work is behind it, up to 1.
 func show_more() -> float:
-	for i in AT_ONCE:
+	for i in get_child_count() if OS.has_feature("web") else AT_ONCE:
 		if _shown < get_child_count():
 			(get_child(_shown) as Node3D).visible = true
 			_shown += 1
 	return float(_shown) / maxi(get_child_count(), 1)
 
 
-func finish() -> void:
+## How much of what was brought out is ready, up to 1. Our browser engine prepares everything at the
+## same time in the background (tools/engine); elsewhere it is ready once it has been drawn.
+static func ready_part() -> float:
+	if not OS.has_feature("web"):
+		return 1.0
+	var waiting := RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW
+	)
+	_most = maxi(_most, waiting)
+	return 1.0 - float(waiting) / _most
+
+
+func finish(had_shadows: bool) -> void:
+	_prepared.append(had_shadows)
 	_camera.cull_mask = _sees
-	queue_free()
+	if OS.has_feature("web"):
+		_camera.remove_child(self)
+		_spare = self
+	else:
+		queue_free()
+
+
+## In a browser, surfaces with and without shadows are different programs, and only one kind is
+## there from the start. This prepares the other kind beside the game, in a tiny hidden picture.
+static func prepare(near: Node, has_shadows: bool, environment: Environment) -> void:
+	if _spare == null or has_shadows in _prepared:
+		return
+	_prepared.append(has_shadows)
+	var picture := SubViewport.new()
+	picture.size = Vector2i(16, 16)
+	picture.own_world_3d = true
+	picture.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var eye := Camera3D.new()
+	eye.environment = environment
+	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = has_shadows
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.layers |= LAYER
+	eye.add_child(_spare)
+	picture.add_child(eye)
+	picture.add_child(sun)
+	near.add_child(picture)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	await all_ready()
+	eye.remove_child(_spare)
+	picture.queue_free()
+
+
+## Waits for what was drawn last. Things only get ready while they are being drawn, so this comes
+## before every change. When nothing moves for a while, the game goes on: they appear a bit later.
+static func all_ready() -> void:
+	var part := ready_part()
+	var since := Time.get_ticks_msec()
+	while part < 1.0 and Time.get_ticks_msec() - since < PATIENCE:
+		await RenderingServer.frame_post_draw
+		if ready_part() != part:
+			since = Time.get_ticks_msec()
+		part = ready_part()
+		Loading.tell(part)
 
 
 ## Things with the same answer look alike to the driver.

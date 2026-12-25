@@ -139,6 +139,10 @@ func _on_off(setting: String) -> String:
 
 func _on_go() -> void:
 	Sfx.play("tap")
+	go()
+
+
+func go() -> void:
 	if on_title:
 		on_title = false
 		visible = false
