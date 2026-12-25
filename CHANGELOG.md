@@ -3,6 +3,37 @@
 All notable changes to this game. Versions follow [Semantic Versioning](https://semver.org).
 This file is written by `tools/release.sh` from the commit messages.
 
+## [0.3.0](https://github.com/shonejj/Gamedeplayground-/releases/tag/v0.3.0) - 2026-12-25
+
+
+### New
+
+- Smoother skiing, a wing with real energy, a calmer camera and easy boarding ([3c81234](https://github.com/shonejj/Gamedeplayground-/commit/3c81234f5e64f60d5fad0d67b22662e81591005e))
+- Touch controls that follow the thumb, landscape on phones and a loading page ([b9c8897](https://github.com/shonejj/Gamedeplayground-/commit/b9c889700bccc6a6a44446eb312c3c4de0fdc4a3))
+- Other skiers can be run into, make way, wave, fall and get up again ([c95b8e9](https://github.com/shonejj/Gamedeplayground-/commit/c95b8e98d54d6e9f5ce4c7a33aa2c4ad35b5dea2))
+- A cosier, clearer mountain: marked runs, lights, mist, low sun, and ways out when stuck ([2f8cff3](https://github.com/shonejj/Gamedeplayground-/commit/2f8cff36f07afe092babd92458a002b8affcbc91))
+- People out for walks, chimney smoke, fuller firs, and a start that looks down the first run ([ad38b5d](https://github.com/shonejj/Gamedeplayground-/commit/ad38b5df4b1387414849f553ad3fac7690215084))
+- A menu made for fingers, and a browser test that cannot hang ([bed4088](https://github.com/shonejj/Gamedeplayground-/commit/bed408838ffe1598b037906875f3bf77e2045019))
+
+### Fixed
+
+- The body swings round after a landing instead of flipping in one picture ([30294e3](https://github.com/shonejj/Gamedeplayground-/commit/30294e3bb7710fffe02d6f143f3db56db476e4ff))
+
+### Faster
+
+- Load ready-made data, smaller textures, no shader hitches, and real cliff scans ([4808a3f](https://github.com/shonejj/Gamedeplayground-/commit/4808a3faf8fcb56ed61597c9f39d004b51e2915b))
+
+### Documentation
+
+- How the game feels, with sources, and who made the new cliff scans ([d7c67aa](https://github.com/shonejj/Gamedeplayground-/commit/d7c67aa1353026d17974439fc9f51e8e411d9d6f))
+- New pictures of the marked runs, the village and the lake ([b481032](https://github.com/shonejj/Gamedeplayground-/commit/b481032c03bb5c5ed542cf79cad677642a893b64))
+- Fewer places without a way out ([7f2c249](https://github.com/shonejj/Gamedeplayground-/commit/7f2c249e40810a4baf56f81142c4d937f547849d))
+
+### Behind the scenes
+
+- Publish a release even when GitHub has no free Mac for the iPhone build ([4c0087c](https://github.com/shonejj/Gamedeplayground-/commit/4c0087ce58e339e19c6bf3516a52e49c67f5acf3))
+- Publish releases without waiting for a Mac, and add the iPhone app afterwards ([681f884](https://github.com/shonejj/Gamedeplayground-/commit/681f8846b6985d686b3c9858414ed124d8b10ab8))
+
 ## [0.2.0](https://github.com/shonejj/Gamedeplayground-/releases/tag/v0.2.0) - 2026-12-24
 
 
