@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal ride_wanted(up: bool)
 signal rescue_wanted
+signal gear_wanted
 
 @export var rider: Rider
 @export var flags: Flags
@@ -20,6 +21,7 @@ var _buttons := HBoxContainer.new()
 var _up := Button.new()
 var _down := Button.new()
 var _back := Button.new()
+var _change := Button.new()
 var _hint_id := ""
 var _hint_time := 0.0
 var _place_tween: Tween
@@ -43,24 +45,26 @@ func _process(delta: float) -> void:
 
 ## Lift buttons for the station the rider stands on. Called every frame.
 ## rescue: the rider has been trying to leave a place for a while.
-func offer(can_go_up: bool, can_go_down: bool, rescue: bool) -> void:
+func offer(can_go_up: bool, can_go_down: bool, rescue: bool, rack := false) -> void:
 	_up.visible = can_go_up
 	_down.visible = can_go_down
 	_back.visible = rescue and not can_go_up and not can_go_down
-	_buttons.visible = can_go_up or can_go_down or rescue
+	_change.visible = rack
+	_change.text = Keys.label("interact", "Take another")
+	_buttons.visible = can_go_up or can_go_down or rescue or rack
 	_back.text = Keys.label("interact", "Back to the last flag")
 	_up.text = Keys.label("interact", "Ride up")
 	_down.text = Keys.label("trick" if can_go_up else "interact", "Ride down")
 	# Fingers are read in touch.gd, where every one of them counts.
 	var by_touch := Keys.device == Keys.Device.TOUCH
-	for button: Button in [_up, _down, _back]:
+	for button: Button in [_up, _down, _back, _change]:
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
 		button.custom_minimum_size = Vector2(210, 74) if by_touch else Vector2.ZERO
 
 
 ## The button under a finger, if any.
 func button_at(where: Vector2) -> Button:
-	for button: Button in [_up, _down, _back]:
+	for button: Button in [_up, _down, _back, _change]:
 		if button.is_visible_in_tree() and button.get_global_rect().grow(12.0).has_point(where):
 			return button
 	return null
@@ -69,6 +73,8 @@ func button_at(where: Vector2) -> Button:
 func press(button: Button) -> void:
 	if button == _back:
 		rescue_wanted.emit()
+	elif button == _change:
+		gear_wanted.emit()
 	else:
 		ride_wanted.emit(button == _up)
 
@@ -145,7 +151,7 @@ func _choose_hint(delta: float) -> void:
 					Journey.learn("look")
 			elif "ski" not in Journey.learned:
 				want = "downhill"
-				text = "Walk downhill and your skis start to run"
+				text = "Walk downhill and off you go"
 		Rider.State.SKI:
 			Journey.learn("ski")
 			if "tuck" not in Journey.learned and "walk" in Journey.learned:
@@ -223,7 +229,7 @@ func _build() -> void:
 	_hint.add_child(_hint_text)
 	_buttons.add_theme_constant_override("separation", 14)
 	_buttons.visible = false
-	for button: Button in [_up, _down, _back]:
+	for button: Button in [_up, _down, _back, _change]:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(press.bind(button))
 		_buttons.add_child(button)

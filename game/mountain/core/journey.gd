@@ -14,7 +14,15 @@ var best_combo := 0
 var points := 0
 ## Hints the player has already followed.
 var learned := {}
-var settings := {"sound": true, "music": true, "blur": false, "wing": 0}
+var settings := {
+	"sound": true,
+	"music": true,
+	"blur": false,
+	"wing": 0,
+	"gear": "skis",
+	"gear_look": 0,
+	"goofy": false
+}
 ## How rich a picture this device manages, see quality.gd.
 var look := {}
 ## The flag chosen on the map, or "" for the nearest one not reached yet.

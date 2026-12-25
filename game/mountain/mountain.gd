@@ -10,6 +10,8 @@ const LOST_AFTER := 7.0
 var is_ready := false  # everything has been drawn once
 var lifts: Array[Lift] = []
 
+var gear_screen := GearScreen.new()
+
 var _veil := Veil.new()
 var _lost := 0.0
 var _lost_at := Vector3.ZERO
@@ -37,16 +39,21 @@ func _ready() -> void:
 		add_child(lift)
 		lifts.append(lift)
 	add_child(_veil)
+	add_child(gear_screen)
 	if Loading.now == null:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
 	hud.rescue_wanted.connect(_rescue)
+	hud.gear_wanted.connect(gear_screen.open)
 	menu.rescue_wanted.connect(_rescue)
 	map.travel_wanted.connect(travel)
 	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
 	menu.started.connect(_start)
 	menu.restarted.connect(_restart)
 	menu.map_wanted.connect(_open_map)
+	menu.gear_wanted.connect(gear_screen.open)
+	gear_screen.picked.connect(apply_settings)
+	gear_screen.closed.connect(menu.refresh)
 	menu.settings_changed.connect(apply_settings)
 	map.closed.connect(func() -> void: get_tree().paused = false)
 	flags.raised.connect(func(_id: String, _place: String) -> void: menu.settings_changed.emit())
@@ -132,6 +139,8 @@ func apply_settings() -> void:
 	_music.set_on(settings.music)
 	_quality.apply()
 	body.set_wing(["wing", "wing_b", "wing_c"][int(settings.wing)])
+	rider.is_goofy = settings.goofy
+	rider.take(Gear.of(settings.gear))
 
 
 func _input(event: InputEvent) -> void:
@@ -167,11 +176,15 @@ func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
-	var lift := lift_here()
+	# Right in front of a ski rack the rack counts, not the lift behind it.
+	var rack := gear_screen.is_at_rack(rider)
+	var lift := lift_here() if not rack else null
 	if lift == null:
 		var is_lost := _lost > LOST_AFTER
-		hud.offer(false, false, is_lost)
-		if is_lost and Input.is_action_just_pressed("interact"):
+		hud.offer(false, false, is_lost and not rack, rack)
+		if rack and Input.is_action_just_pressed("interact"):
+			gear_screen.open()
+		elif is_lost and Input.is_action_just_pressed("interact"):
 			_rescue()
 		return
 	var stop := lift.station_near(rider.position)
