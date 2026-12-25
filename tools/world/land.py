@@ -28,14 +28,23 @@ PADS = {
     "midway": (-160, 220, 24, None),
     "pine_top": (1180, -60, 26, None),
     "pine_base": (850, 1230, 32, None),
-    "crown": (-340, -1280, 9, None),
+    "crown": (-340, -1280, 8, None),
     "sister": (1180, -1120, 12, None),
     "raven": (-1280, -880, 12, None),
     "village": (-230, 1415, 80, None),
     "owl": (-1600, 220, 14, None),
     "saddle": (-770, -800, 12, None),
     "lakeside": (-905, 918, 14, None),
+    "falls": (-196, -905, 10, None),
+    "gate": (-838, -128, 12, None),
 }
+
+NEEDLE = (450.0, -660.0)  # a finger of rock in the middle of the gorge
+
+
+def soft_edge(r):
+    """How far around a building place the ground is levelled. Summits stay sharp."""
+    return r * 3 if r < 10 else r * 2.2 + 40
 
 
 def beside(pad, x=0.0, z=0.0):
@@ -111,13 +120,14 @@ def mountain(x, z):
     # Layers of hard and soft rock lie a little askew. The hard ones stand out as walls, the soft ones hold snow.
     steep = slope(h, CELL, 3)
     wild = smoothstep(0.7, 1.1, steep)
-    band = 96.0
-    level = (h + 0.10 * x - 0.06 * z + 70 * fbm(x / 420, z / 420, 81, 4)) / band
-    frac = level - np.floor(level)
-    some = smoothstep(-0.15, 0.2, fbm(x / 500, z / 500, 71, 3) + 0.05) * smoothstep(0.45, 0.85, steep)
-    h = h + some * band * (smoothstep(0.30, 0.70, frac) - frac) * 0.6
-    h = h - wild * 22 * (1 - ridged(x / 95, z / 95, 191, 3, 0.55))
-    return rivers.carve(h, CELL, 0.8 * (0.02 + 0.98 * wild), 6, limit=3.8 + 6 * sheer)
+    broken = 60 * fbm(x / 110, z / 110, 83, 3)
+    for band, much, seed in ((135.0, 0.85, 71), (46.0, 0.7, 77)):
+        level = (h + 0.10 * x - 0.06 * z + 70 * fbm(x / 420, z / 420, 81, 4) + broken) / band
+        frac = level - np.floor(level)
+        some = smoothstep(-0.25, 0.15, fbm(x / 260, z / 260, seed, 3) + 0.35 * smoothstep(1.2, 2.2, steep)) * smoothstep(0.45, 0.85, steep)
+        h = h + some * band * (smoothstep(0.34, 0.66, frac) - frac) * much
+    h = h - wild * 14 * (1 - ridged(x / 95, z / 95, 191, 3, 0.55))
+    return rivers.carve(h, CELL, 0.8 * (0.02 + 0.98 * wild), 4, limit=5.5 + 5 * sheer)
 
 
 def path_distance(points, x, z, reach):
@@ -258,6 +268,7 @@ def build():
     bed = gaussian_filter1d(np.minimum.accumulate(lip - deep), 6)
     floor = along(bed, near)
     wide = 22 + 11 * np.sin(near * 0.026) + 8 * np.sin(near * 0.063 + 1) + 24 * smoothstep(0.75, 1, t)
+    wide = wide + 34 * np.exp(-((x - NEEDLE[0]) ** 2 + (z - NEEDLE[1]) ** 2) / 120**2)  # room for what stands in it
     wall = smoothstep(wide, wide + 52 + 22 * fbm(x / 80, z / 80, 95, 2), d + 9 * fbm(x / 44, z / 44, 93, 3))
     wall = np.maximum(wall, smoothstep(0.93, 1.0, t))
     h = np.where(d < 1e8, h * wall + np.minimum(floor, h) * (1 - wall), h)
@@ -282,14 +293,18 @@ def build():
         top = fixed if fixed is not None else float(at(gaussian_filter(h, 3), px, pz))
         if name in ("crown", "sister", "raven"):
             top += 4
-        blend = smoothstep(r, r * 1.8 + 34, np.hypot(x - px, z - pz))
+        blend = smoothstep(r, soft_edge(r), np.hypot(x - px, z - pz))
         h = top * (1 - blend) + h * blend
         pads[name] = (px, top, pz, r)
+
+    # The broken teeth of rock around the summits.
+    teeth = peaks.teeth(x, z, h)
+    h = np.maximum(h, teeth)
 
     # Wind has shaped the open snow into low waves and drifts.
     steep = normals(gaussian_filter(h, 2), CELL)[..., 1]
     drifts = 0.9 * fbm(x / 34, z / 52, 111, 3) + 0.38 * ridged(x / 17, z / 30, 121, 2) + 0.16 * fbm(x / 7, z / 9, 131, 2)
-    level = np.min([smoothstep(r, r * 1.8 + 34, np.hypot(x - px, z - pz)) for px, _, pz, r in pads.values()], 0)
+    level = np.min([smoothstep(r, soft_edge(r), np.hypot(x - px, z - pz)) for px, _, pz, r in pads.values()], 0)
     h = h + drifts * smoothstep(0.55, 0.8, steep) * (1 - ice) * level
 
     # Runs: smooth ribbons cut into the slope.
@@ -303,7 +318,10 @@ def build():
         ground[0], ground[-1] = at(h, *line[0]), at(h, *line[-1])
         ramp = np.linspace(0, 1, len(line))
         ends = ground[0] + (ground[-1] - ground[0]) * ramp
-        profile = gaussian_filter1d(ground - ends, 20, mode="constant") + ends
+        # Long and even in the middle, and exactly on the ground at both ends.
+        far_in = smoothstep(4, 34, np.minimum(np.arange(len(line)), np.arange(len(line))[::-1]))
+        smooth, rough = (gaussian_filter1d(ground - ends, much, mode="constant") + ends for much in (20, 5))
+        profile = rough + (smooth - rough) * far_in
         if grade > 0.1:
             profile = gaussian_filter1d(np.minimum.accumulate(profile), 6, mode="nearest")
         profile = profile + 0.5 * np.sin(np.arange(len(line)) * STEP / 19.0) * np.sin(np.pi * ramp)
@@ -316,6 +334,9 @@ def build():
         h = carved + (gaussian_filter(carved, 3.5) - carved) * blend
         piste = np.maximum(piste, 1 - smoothstep(width - 1.5, width + 2.5, d))
         avoid = np.maximum(avoid, 1 - smoothstep(width + 10, width + 40, d))
+        for px, top, pz, r in pads.values():  # whatever is built stays on level ground
+            away = np.hypot(x - px, z - pz)
+            h = h + (top - h) * (1 - smoothstep(r, r * 1.35 + 12, away))
         # Jumps: a short ramp in the middle of the run.
         for spot in JUMPS.get(name, ()):
             s = (near - spot * len(line)) * STEP

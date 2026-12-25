@@ -17,6 +17,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 
 import cliffs
 import land
+import landmarks
 import pack
 from land import CELL, FAR_CELL, FAR_HALF, HALF, N, at, curve, normals
 from noise import fbm, smoothstep
@@ -42,6 +43,11 @@ FLAGS = {
     "owl": ("Owl Wood", "owl", 0, 0),
     "bridge": ("Echo Gorge", "", 0, 0),  # placed at a bridge below
     "village": ("Hollow Village", "village", 0, -18),
+    "falls": ("Silent Falls", "falls", 0, 0),
+    "gate": ("Sun Gate", "gate", 0, 0),
+    "ribs": ("Whale Ribs", "", 0, 0),  # these three beside their landmark
+    "door": ("Blue Door", "", 0, 0),
+    "star": ("Star Hut", "", 0, 0),
 }
 BRIDGES = (0.36, 0.52, 0.7)  # how far along the gorge
 CABINS = [  # beside which building place, metres east and south of it, turn in degrees, size
@@ -306,6 +312,14 @@ def main():
             away = np.array(end) - np.array(bridges[1]["b"])
             fx, fz = np.array([end[0], end[2]]) + away[[0, 2]] / np.hypot(away[0], away[2]) * 7
         flags.append({"id": key, "name": name, "p": [fx, float(at(h, fx, fz)), fz]})
+    great = landmarks.place(w)
+    spots = {q["id"]: q["p"] for q in flags}
+    rib = great["ribs"][-2]
+    spots["ribs"][:] = [rib[0] + np.cos(rib[3]) * 15, 0.0, rib[2] - np.sin(rib[3]) * 15]
+    spots["door"][:] = [great["door"][0] + 16, 0.0, great["door"][2] + 9]
+    for key in ("ribs", "door"):
+        spots[key][1] = float(at(h, spots[key][0], spots[key][2]))
+    spots["star"][:] = [land.NEEDLE[0] + 5.0, landmarks.NEEDLE_TOP, land.NEEDLE[1] + 3.0]
 
     # Hollow Village: houses around a small square, all facing it.
     vx, vy, vz, _ = pads["village"]
@@ -377,6 +391,7 @@ def main():
         blocks += [(q[e][0], q[e][2], 14) for e in "ab"]
         a, b = np.array(q["a"]), np.array(q["b"])
         blocks += [(*(a + (b - a) * t)[[0, 2]], 5) for t in np.linspace(0, 1, 50)]
+    blocks += landmarks.keep_free()
     for bx, bz, r in blocks:
         clear = np.where(np.hypot(x - bx, z - bz) < r, 0, clear)
     vx, _, vz, _ = pads["village"]
@@ -502,7 +517,7 @@ def main():
         "runs": {k: v[::3] for k, v in w["runs"].items()},
         "looks": {k: [v[0], land.LEVELS[k]] for k, v in land.PISTES.items()},  # half width, how hard
         "square_fir": fir[:4], "lifts": lifts, "bridges": bridges, "flags": flags, "houses": houses, "slalom": slalom, "arches": arches,
-        "rings": ring_lines, "updrafts": updrafts, "mist": mist, "lake": list(land.LAKE),
+        "rings": ring_lines, "updrafts": updrafts, "mist": mist, "lake": list(land.LAKE), "landmarks": great,
         "ice": land.ICE,
     }
     (OUT / "places.json").write_text(json.dumps(tidy(places), separators=(",", ":")) + "\n")

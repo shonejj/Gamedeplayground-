@@ -50,8 +50,14 @@ SNOWFIELDS = [
 ]
 # Towers of bare rock: x, z, height, radius of the top, how much of it stands out.
 TOWERS = [
-    (1560, -1500, 1980, 30, 900), (1375, -1640, 1790, 22, 740), (1730, -1340, 1720, 26, 660), (1490, -1720, 1600, 15, 560),
-    (1880, -1180, 1500, 18, 420), (1235, -1780, 1540, 16, 480), (1660, -1590, 1560, 12, 480),
+    (1560, -1500, 2010, 46, 900), (1390, -1630, 1800, 36, 740), (1715, -1350, 1690, 40, 640), (1480, -1730, 1610, 26, 560),
+    (1880, -1180, 1500, 30, 420), (1235, -1780, 1520, 30, 460), (1650, -1590, 1700, 24, 560),
+]
+# The Crown has its name from the broken teeth around its top: x, z, height, radius, how tall.
+TEETH = [
+    (-296, -1291, 2236, 20, 260), (-318, -1326, 2196, 16, 170), (-356, -1334, 2166, 13, 120), (-303, -1243, 2178, 15, 190),
+    (-270, -1212, 2075, 20, 170), (-240, -1312, 2060, 26, 260), (-222, -1160, 1850, 24, 170), (-190, -1110, 1700, 22, 150),
+    (-440, -1206, 1960, 20, 150), (-505, -1140, 1800, 18, 130), (-420, -1378, 2050, 16, 140),
 ]
 DOMES = [(-1420, -1230, 1580, 640, 480)]  # x, z, height, radius, how far its edge lies below the top
 
@@ -117,18 +123,51 @@ class Field:
             h = low + tall * np.maximum(1 - d * fall / (tall * CURVE), 0) ** CURVE - apron * d
             self.h[here] = np.maximum(self.h[here], h)
 
-    def tower(self, px, pz, top, radius, tall, turn=0.4, corners=5):
+    def block(self, px, pz, top, radius, tall, rng, lean=0.35):
+        """A block of granite: every face cracked off at its own angle, some upright and some leaning, and a top that
+        is broken too."""
+        reach = radius * 1.6 + tall / 2.2
+        here = self.box(px - reach, px + reach, pz - reach, pz + reach)
+        x, z = self.x[here], self.z[here]
+        if x.size == 0:
+            return
+        size = max(radius / 3, self.cell * 1.5)
+        crack = radius * 0.22 * (fbm(x / size / 2, z / size / 2, 25, 3) + 0.8 * ridged(x / size / 3, z / size / 3, 29, 2))
+        x, z = x - px, z - pz
+        faces = rng.integers(5, 8)
+        turn = rng.uniform(0, 6.28)
+        up = np.full_like(x, 1e9)
+        for k in range(faces):
+            a = turn + (k + rng.uniform(-0.3, 0.3)) * 2 * np.pi / faces
+            steep = rng.uniform(2.4, 4.0) if rng.random() < lean else rng.uniform(6, 14)
+            up = np.minimum(up, (radius * rng.uniform(0.75, 1.2) - x * np.cos(a) - z * np.sin(a) + crack) * steep)
+        # The top slopes to one side and has notches.
+        a = rng.uniform(0, 6.28)
+        along, across = x * np.cos(a) + z * np.sin(a), z * np.cos(a) - x * np.sin(a)
+        roof = -rng.uniform(0.3, 0.9) * (along + radius)
+        for _ in range(2):
+            at, wide = rng.uniform(-0.6, 0.7) * radius, rng.uniform(0.12, 0.25) * radius
+            roof = roof - tall * rng.uniform(0.05, 0.12) * (np.abs(across - at) < wide)
+        h = top + np.minimum(roof, up)
+        stands = (h > self.h[here]) & (h > top - tall)
+        self.sheer[here] = np.maximum(self.sheer[here], stands)
+        self.h[here] = np.where(stands, h, self.h[here])
+
+    def tower(self, px, pz, top, radius, tall, seed=1):
+        """A tower as granite makes them: a main block, lower shoulders leaning against it, and rubble at the foot."""
+        rng = np.random.default_rng(seed + int(abs(px) + abs(pz)))
         wide = tall / 750
         reach = radius + 420 * wide + 60
         here = self.box(px - reach, px + reach, pz - reach, pz + reach)
-        x, z = self.x[here] - px, self.z[here] - pz
-        a = np.arange(corners) * 2 * np.pi / corners + turn
-        d = np.max(x[..., None] * np.cos(a) + z[..., None] * np.sin(a), -1) + 26 * wide**0.5 * fbm(self.x[here] / 90 / wide**0.5, self.z[here] / 90 / wide**0.5, 25, 4)
-        # Nearly upright above, spreading at the foot.
-        drop = np.interp((d - radius) / wide, [0, 6, 40, 78, 150, 260, 420], [0, 0.07, 0.50, 0.74, 0.90, 1.0, 1.25]) * tall
-        h = top - drop - 0.9 * np.clip(x + z * 0.4, -radius, radius)
-        self.sheer[here] = np.maximum(self.sheer[here], (h > self.h[here]) * (d < radius + 90 * wide))
-        self.h[here] = np.maximum(self.h[here], h)
+        d = np.hypot(self.wx[here] - px, self.wz[here] - pz)
+        drop = np.interp((d - radius) / wide, [0, 90, 180, 280, 420], [0.58, 0.74, 0.90, 1.0, 1.25]) * tall
+        self.h[here] = np.maximum(self.h[here], top - drop)
+        a = rng.uniform(0, 6.28)
+        for low, out, size in ((0.62, 2.6, 1.5), (0.47, 2.0, 1.3), (0.33, 1.5, 1.15), (0.16, 0.95, 0.9), (0.0, 0.0, 1.0)):
+            a += np.pi + rng.uniform(-0.7, 0.7)
+            r = radius * out * rng.uniform(0.8, 1.15)
+            h = top - tall * low * rng.uniform(0.85, 1.15)
+            self.block(px + np.cos(a) * r, pz + np.sin(a) * r, h, radius * size, h - top + tall * 0.95, rng)
 
     def dome(self, px, pz, top, radius, drop):
         here = self.box(px - radius * 1.8, px + radius * 1.8, pz - radius * 1.8, pz + radius * 1.8)
@@ -173,7 +212,7 @@ class Field:
             for _ in range(7):
                 a, r = rng.uniform(0, 2 * np.pi), tall * 0.26 * np.sqrt(rng.random())
                 self.tower(px + np.cos(a) * r, pz + np.sin(a) * r, top - tall * 0.45 * r / (tall * 0.26) * rng.uniform(0.6, 1.1),
-                           rng.uniform(40, 80), tall * rng.uniform(0.35, 0.55), rng.uniform(0, 1.2), rng.integers(4, 6))
+                           rng.uniform(70, 120), tall * rng.uniform(0.35, 0.55))
             top -= tall * 0.36
         if kind == "dome":
             self.dome(px, pz, top, tall * 0.42, tall * 0.26)
@@ -214,3 +253,13 @@ def bones(half, count):
         field.tower(*tower)
     field.snowfields()
     return field
+
+
+def teeth(x, z, h):
+    """The land with the broken rocks around its summits, which are too small for the coarse grid."""
+    field = Field.__new__(Field)
+    field.x, field.z, field.h, field.sheer = x, z, h.copy(), np.zeros_like(h)
+    field.half, field.cell = x[0, -1], x[0, 1] - x[0, 0]
+    for px, pz, top, radius, tall in TEETH:
+        field.block(px, pz, top, radius, tall, np.random.default_rng(int(abs(px))), 0.2)
+    return field.h

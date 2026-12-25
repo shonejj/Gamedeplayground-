@@ -122,6 +122,14 @@ func _put(at: Vector2, toward: Vector2, speed := 0.0, above := 0.0) -> void:
 	_game.camera.snap()
 
 
+func _put_at_flag(flag: Dictionary) -> void:
+	var at := Land.vec(flag.p)
+	_put(Vector2(at.x + 3.0, at.z + 3.0), Vector2(at.x, at.z))
+	if at.y > _rider.position.y + 5.0:  # it stands on something that people or ice have built
+		_rider.place(at + Vector3(3.0, 0.0, 3.0), _rider.heading)
+		_game.camera.snap()
+
+
 func _on_run(title: String, at: float) -> Array[Vector2]:
 	var line: Array = Land.places.runs[title]
 	var i := int(at * (line.size() - 3))
