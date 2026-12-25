@@ -11,7 +11,7 @@ You are one tiny person on one huge mountain. Twelve flags stand on peaks, ledge
 | Aim | How |
 |---|---|
 | A tiny model world | High camera looking down, soft blur at the top and bottom of the picture, small people |
-| Really high, really big | 2 km by 2 km to explore, about 760 m from the lake to the summit, peaks beyond the edge, clouds below you |
+| Really high, really big | 4 km by 4 km to explore, about 2000 m from the lake to the summit, peaks of 2 to 4 km in several rows beyond the edge, clouds below you |
 | Cozy | No health, no timer, no losing. A fall costs a second, never progress |
 | Real | Sunlight in the haze, long shadows, snow that keeps your tracks, bodies with weight, sound for every surface |
 | Alive | Other skiers on the runs, people waiting at stations, skaters on the lake, paragliders above |
@@ -45,6 +45,6 @@ You are one tiny person on one huge mountain. Twelve flags stand on peaks, ledge
 
 Your decisions: snowy mountain, view from above, tiny people, skis, a wing that opens only when needed, cable cars with stations, flags to reach, tricks and combos, very little text.
 
-My choices, easy to change: the name **Powderwing**, the place names, twelve flags, wing colours as the reward for finding flags, and **single-player**. Playing with friends online is possible, but it affects almost everything, so decide it before stage 2.
+My choices, easy to change: the name **Powderwing**, the place names, fifteen flags, wing colours as the reward for finding flags, and **single-player**. Playing with friends online is possible, but it affects almost everything, so decide it before stage 2.
 
 A quick web search found no other game called Powderwing. That is not a legal check: do a proper trademark search before selling it.

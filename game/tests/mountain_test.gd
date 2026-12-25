@@ -115,7 +115,7 @@ func test_trees_stop_you_gently() -> void:
 	for i in range(0, _land.trees.size(), Land.TREE):
 		var at := Vector2(_land.trees[i + 3], _land.trees[i + 11])
 		var is_inside := maxf(absf(at.x), absf(at.y)) < Land.HALF - 160.0
-		var is_even := _land.normal_at(at.x, at.y + 7.0, 8.0).y > 0.99
+		var is_even := _land.normal_at(at.x, at.y + 7.0, 8.0).y > 0.998
 		if is_inside and is_even and _land.trees[i + 5] < 1.0 and _is_lonely(at):
 			tree = at
 			break
@@ -135,7 +135,7 @@ func test_trees_stop_you_gently() -> void:
 	Input.action_press("move_up")
 	await _wait(1.6)
 	_rider.bumped.disconnect(count)
-	_check(hits[0] == 0, "skis turn aside a little for a tree straight ahead")
+	_check(hits[0] == 0, "skis turn aside a little for a tree straight ahead (%s)" % tree)
 
 
 func _test_run(title: String, slowest: float) -> void:

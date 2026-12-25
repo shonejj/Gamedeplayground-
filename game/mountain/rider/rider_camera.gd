@@ -89,6 +89,7 @@ func snap() -> void:
 	_hands_off = 0.0
 	_asked = NAN
 	_way = Vector2.ZERO
+	_rested = -100.0
 	_place(100.0)
 
 

@@ -51,7 +51,7 @@ On the ice there are Pirouette, Circle, Figure Eight, Goal, Round the Lake, and 
 
 ## Flags and rewards
 
-**Works now:** twelve flags, saved at once. Four flags unlock a second wing colour, eight a third. The pause menu takes you back to the last flag, and the map to any flag you have reached.
+**Works now:** fifteen flags, saved at once. Four flags unlock a second wing colour, eight a third. The pause menu takes you back to the last flag, and the map to any flag you have reached.
 
 **Later:** small finds between the flags (snowmen, lost mittens, lookouts), skis and jackets to choose, little requests from people you meet.
 
