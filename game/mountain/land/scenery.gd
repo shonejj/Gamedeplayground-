@@ -219,6 +219,7 @@ func _add_gear(racks: Array[Transform3D]) -> void:
 			var at := rack * Vector3(x, 0.0, 0.1)
 			var spot := _spot(_on_ground(at.x, at.z), rack.basis.get_euler().y)
 			spot = spot.scaled_local(Vector3.ONE * People.SIZE)
+			land.add_solid(spot.origin, 0.5 if list == sledges else 0.3, spot.origin.y + 1.5)
 			if list != sledges:
 				spot = spot * Transform3D(stuck, Vector3(0.0, 0.44, 0.0))
 			list.append(spot)
