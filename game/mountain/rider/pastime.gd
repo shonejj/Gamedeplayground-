@@ -79,7 +79,9 @@ func step(rider: Rider, pushes: bool, delta: float) -> bool:
 	rider.velocity = Vector3.ZERO
 	rider.position = rider.position.lerp(place.origin, quick)
 	rider.heading = lerp_angle(rider.heading, facing(), 1.0 - exp(-7.0 * delta))
-	rider.up = rider.up.lerp(up if leaving < 0.0 else Vector3.UP, 1.0 - exp(-5.0 * delta)).normalized()
+	rider.up = (
+		rider.up.lerp(up if leaving < 0.0 else Vector3.UP, 1.0 - exp(-5.0 * delta)).normalized()
+	)
 	if leaving >= 0.0:
 		leaving += delta
 		if leaving >= long_way_up():

@@ -20,11 +20,11 @@ var _on_change: JavaScriptObject  # kept here, or the browser could not call it 
 static func attach(tree: SceneTree) -> void:
 	if tree.root.has_node("Page"):
 		return
+	if OS.has_feature("web"):
+		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
 	var page := Page.new()
 	page.name = "Page"
 	page.process_mode = PROCESS_MODE_ALWAYS
-	if OS.has_feature("web"):
-		is_watched = bool(JavaScriptBridge.eval("window.gameWatched === true", true))
 	tree.root.add_child.call_deferred(page)
 
 
@@ -104,6 +104,13 @@ static func tell_level(level: int) -> void:
 static func show_progress(part: float) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.gameProgress && window.gameProgress(%.2f)" % part, true)
+
+
+## Notes when a part of the start was done, for tools/web_measure.cjs and `--verbose`.
+static func mark(what: String) -> void:
+	if is_watched:
+		JavaScriptBridge.eval("performance.mark('%s')" % what, true)
+	print_verbose("START %5d ms  %s" % [Time.get_ticks_msec(), what])
 
 
 ## Takes the loading picture away.

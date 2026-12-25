@@ -43,8 +43,6 @@ func _ready() -> void:
 	if Loading.now == null:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
-	hud.rescue_wanted.connect(_rescue)
-	hud.gear_wanted.connect(gear_screen.open)
 	menu.rescue_wanted.connect(_rescue)
 	map.travel_wanted.connect(travel)
 	rider.bumped.connect(func() -> void: forest.shake(rider.position, -rider.forward()))
@@ -78,7 +76,9 @@ func _ready() -> void:
 		done = everything.show_more()
 		await _picture()
 		Loading.tell(done * WarmUp.ready_part())
+	Page.mark("brought out")
 	await WarmUp.all_ready()
+	Page.mark("surfaces ready")
 	if not OS.has_feature("web"):
 		# Once without shadows, for the day a slow device has to leave them out.
 		_quality.weather.set_shadows(0.0)
@@ -92,6 +92,7 @@ func _ready() -> void:
 	_quality.set_process(true)
 	_veil.lift()
 	Loading.finish()
+	Page.mark("ready")
 	print("GAME_READY")
 	if before != Vector3.INF:
 		menu.go()  # straight on after trouble, without the title
@@ -176,25 +177,19 @@ func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
+	if _lost > LOST_AFTER:
+		hud.offer("rescue", "Back to the last flag", _rescue, -1)
 	# Right in front of a ski rack the rack counts, not the lift behind it.
-	var rack := gear_screen.is_at_rack(rider)
-	var lift := lift_here() if not rack else null
-	if lift == null:
-		var is_lost := _lost > LOST_AFTER
-		hud.offer(false, false, is_lost and not rack, rack)
-		if rack and Input.is_action_just_pressed("interact"):
-			gear_screen.open()
-		elif is_lost and Input.is_action_just_pressed("interact"):
-			_rescue()
+	if gear_screen.is_at_rack(rider):
+		hud.offer("gear", "Take another", gear_screen.open, 3)
 		return
-	var stop := lift.station_near(rider.position)
-	var up := lift.goes_up_from(stop)
-	var down := stop > 0
-	hud.offer(up, down, false)
-	if Input.is_action_just_pressed("interact"):
-		_ride(up)
-	elif Input.is_action_just_pressed("trick") and up and down:
-		_ride(false)
+	var lift := lift_here()
+	if lift:
+		var stop := lift.station_near(rider.position)
+		if lift.goes_up_from(stop):
+			hud.offer("ride_up", "Ride up", hud.ride_wanted.emit.bind(true), 2)
+		if stop > 0:
+			hud.offer("ride_down", "Ride down", hud.ride_wanted.emit.bind(false), 1)
 
 
 ## Counts how long somebody has been trying to leave a place.
@@ -236,7 +231,6 @@ func lift_here() -> Lift:
 func _ride(up: bool) -> void:
 	var lift := lift_here()
 	if lift:
-		Sfx.play("tap")
 		lift.ask(rider, up)
 
 

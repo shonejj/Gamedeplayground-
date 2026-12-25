@@ -101,13 +101,14 @@ func _input(event: InputEvent) -> void:
 		return
 	var touch: InputEventScreenTouch = event
 	if touch.pressed:
-		var button := hud.button_at(touch.position)
+		var button := hud.offers.button_at(touch.position)
 		if button:
 			_pressing[touch.index] = button
 			get_viewport().set_input_as_handled()
 	elif touch.index in _pressing:
-		if hud.button_at(touch.position) == _pressing[touch.index] and not touch.canceled:
-			hud.press(_pressing[touch.index])
+		var button: Button = _pressing[touch.index]
+		if hud.offers.button_at(touch.position) == button and not touch.canceled:
+			button.pressed.emit()
 		_pressing.erase(touch.index)
 		get_viewport().set_input_as_handled()
 

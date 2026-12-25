@@ -26,6 +26,8 @@ var _time := 0.0
 
 func _ready() -> void:
 	now = self
+	Page.attach(get_tree())
+	Page.mark("engine runs")
 	visible = not OS.has_feature("web")
 	_bar.draw.connect(_draw_bar)
 	_snow.draw.connect(_draw_snow)
@@ -35,8 +37,11 @@ func _ready() -> void:
 		await _load_beside()
 	else:
 		await _load_here()
+	Page.mark("files read")
 	var game := (_held[-1] as PackedScene).instantiate()
+	Page.mark("game made")
 	get_tree().root.add_child(game)
+	Page.mark("game built")
 	get_tree().current_scene = game
 
 
