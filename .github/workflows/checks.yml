@@ -26,13 +26,19 @@ jobs:
       - run: PART=${{ matrix.part }} tools/check.sh
 
   browser-test:
-    name: browser-test (${{ matrix.browser }})
+    name: browser-test (${{ matrix.browser }}${{ matrix.runs && format(', {0}', matrix.runs) }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit] # webkit is what iPhones use
+        include:
+          - { browser: firefox, runs: "" }
+          - { browser: webkit, runs: "" } # what iPhones use
+          # One after the other these would take more than 25 minutes.
+          - { browser: chromium, runs: "desktop phone upright" }
+          - { browser: chromium, runs: "rough" }
+          - { browser: chromium, runs: "long" }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-godot
@@ -43,10 +49,10 @@ jobs:
           npx playwright install --with-deps ${{ matrix.browser }}
           sudo apt-get install -y -q xvfb libgl1-mesa-dri
           mkdir -p build/shots
-          BROWSER=${{ matrix.browser }} xvfb-run -a -s "-screen 0 1280x720x24" node tools/web_test.cjs build/web build/shots
+          BROWSER=${{ matrix.browser }} xvfb-run -a -s "-screen 0 1280x720x24" node tools/web_test.cjs build/web build/shots ${{ matrix.runs }}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "browser-screenshots-${{ matrix.browser }}", path: build/shots, retention-days: 14 }
+        with: { name: "browser-screenshots-${{ matrix.browser }} ${{ matrix.runs }}", path: build/shots, retention-days: 14 }
 
   docs:
     runs-on: ubuntu-24.04
