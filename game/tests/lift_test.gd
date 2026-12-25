@@ -46,6 +46,7 @@ func test_cars_run_evenly_all_the_way_round() -> void:
 ## What is really handed to the graphics card, picture by picture, on a screen that shows them at
 ## other moments than the movement steps.
 func test_cars_are_drawn_without_a_jump() -> void:
+	_game.camera.set_process(false)
 	for lift in _game.lifts:
 		_rider.place(lift.stations[0].on_deck(10.8, 0.0), 0.0)
 		_game.camera.snap()
@@ -80,6 +81,7 @@ func test_cars_are_drawn_without_a_jump() -> void:
 			func(at: Transform3D) -> bool: return not node.custom_aabb.has_point(at.origin)
 		)
 		_check(cut.is_empty(), "%s: none is cut away (%d)" % [lift.plan.name, cut.size()])
+	_game.camera.set_process(true)
 
 
 ## Rider, car and view belong together in every picture.
@@ -87,6 +89,8 @@ func test_rider_stays_in_the_car() -> void:
 	for i in 2:
 		var lift := _game.lifts[i]
 		await _ride(lift, 0, true)
+		while _rider.passenger._down < 1.0:
+			await get_tree().process_frame
 		var worst := 0.0
 		var shaken := 0.0
 		var last := Vector3.ZERO
