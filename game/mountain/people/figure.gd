@@ -174,6 +174,12 @@ func sole(i: int) -> Transform3D:
 	return Transform3D(foot.basis, foot.origin - foot.basis * (rest[s + FOOT] - rest[s + SKI]))
 
 
+## From the wrist to the middle of the fist, as the hand is turned now.
+func fist(i: int) -> Vector3:
+	var s := LEFT if i == 0 else RIGHT
+	return (bones[s + POLE].origin - bones[s + HAND].origin).limit_length(0.14)
+
+
 func _solve_arm(i: int, s: int) -> void:
 	var side := -1.0 if i == 0 else 1.0
 	var chest := bones[CHEST]
@@ -188,10 +194,24 @@ func _solve_arm(i: int, s: int) -> void:
 		hint = chest.basis * Vector3(side * 0.55, -0.75, 0.55)
 	var wrist := _reach(i * 2, s + ARM, joint, hands[i], hint)
 	var along := wrist - bones[s + FOREARM].origin
-	var grip := frame(poles[i], along) * _fists[i]
+	var grip := frame(_grip(poles[i], along, chest.basis.z), along) * _fists[i]
 	bones[s + HAND] = Transform3D(grip, wrist)
 	var fist := wrist + grip * (rest[s + POLE] - rest[s + HAND])
-	bones[s + POLE] = Transform3D(grip if has_poles else NOWHERE, fist)
+	var pole := frame(poles[i], along) * _fists[i] if has_poles else NOWHERE
+	bones[s + POLE] = Transform3D(pole, fist)
+
+
+## A fist cannot turn so far that a stick in it lies along the arm; the stick then tips in the fist.
+static func _grip(stick: Vector3, along: Vector3, back: Vector3) -> Vector3:
+	var arm := along.normalized()
+	var pole := stick.normalized()
+	var same := pole.dot(arm)
+	if absf(same) < 0.7:
+		return pole
+	var aside := (
+		pole - arm * same + (back - arm * back.dot(arm)) * smoothstep(0.7, 0.95, absf(same))
+	)
+	return arm * signf(same) * 0.7 + aside.normalized() * 0.714
 
 
 ## Turn an upper and a lower bone so that their end meets a goal. Returns where it got to.
