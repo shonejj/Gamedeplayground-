@@ -6,6 +6,8 @@ extends Node3D
 
 signal jumped
 signal boarded
+## Let go of the wall for a moment to reach a hold further away.
+signal leapt
 signal bumped
 signal landed(hard: float)
 signal wing_opened
@@ -78,6 +80,8 @@ var _heading_before := PI
 var _up_before := Vector3.UP
 var _soft := 0.0  # metres the picture still lags behind after a step up or down
 var _soft_before := 0.0
+var _shift := Vector3.ZERO  # the same sideways, after taking hold of a wall
+var _shift_before := Vector3.ZERO
 var _twist := 0.0  # radians the picture still has to turn after facing another way at once
 var _twist_before := 0.0
 
@@ -123,6 +127,7 @@ func place(at: Vector3, facing: float) -> void:
 	_squeeze = 0.0
 	bank = 0.0
 	_path.clear()
+	afoot.leave()
 	combo.drop()
 	cut()
 
@@ -136,6 +141,8 @@ func cut() -> void:
 	_soft_before = 0.0
 	_twist = 0.0
 	_twist_before = 0.0
+	_shift = Vector3.ZERO
+	_shift_before = Vector3.ZERO
 	visible_position = position
 	visible_heading = heading
 	visible_up = up
@@ -149,6 +156,15 @@ func _face(way: Vector3) -> void:
 	_twist = wrapf(_twist + by, -PI, PI)
 	_twist_before = wrapf(_twist_before + by, -PI, PI)
 	_heading_before = heading
+
+
+## Moved at once, but drawn as a quick movement.
+func _slide(by: Vector3) -> void:
+	_before += by
+	_shift -= Vector3(by.x, 0.0, by.z)
+	_shift_before -= Vector3(by.x, 0.0, by.z)
+	_soft -= by.y
+	_soft_before -= by.y
 
 
 func forward() -> Vector3:
@@ -168,6 +184,7 @@ func _process(_delta: float) -> void:
 	var t := Engine.get_physics_interpolation_fraction()
 	visible_position = _before.lerp(position, t)
 	visible_position.y += lerpf(_soft_before, _soft, t)
+	visible_position += _shift_before.lerp(_shift, t)
 	visible_heading = lerp_angle(_heading_before, heading, t) + lerpf(_twist_before, _twist, t)
 	visible_up = _up_before.lerp(up, t).normalized()
 	if state == State.RIDE and _boarding >= 1.0:
@@ -180,6 +197,8 @@ func _physics_process(delta: float) -> void:
 	_up_before = up
 	_soft_before = _soft
 	_soft *= exp(-11.0 * delta)
+	_shift_before = _shift
+	_shift *= exp(-9.0 * delta)
 	_twist_before = _twist
 	_twist *= exp(-8.0 * delta)
 	_stick = Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -209,6 +228,8 @@ func _physics_process(delta: float) -> void:
 			_slide_to_rest(delta)
 		State.SKATE:
 			_skate(delta)
+	if state != State.WALK:
+		afoot.leave()
 	on_skates = state == State.SKATE or (on_skates and state == State.AIR)
 	if state != State.RIDE and state != State.WAIT:
 		_turn_back_at_edge(delta)
@@ -506,12 +527,14 @@ func _fall(delta: float) -> void:
 	position += velocity * delta
 	bank = lerpf(bank, 0.0, 1.0 - exp(-4.0 * delta))
 	_lean(Vector3.UP, 4.0, delta)
+	if afoot.meets_wall_in_air(delta):
+		return
 	if _jump_wish > 0.0 and _air_time < 0.14 and not _has_jumped and not can_open_wing():
 		# Pressed just after the edge: that was meant to be a jump.
 		_jump(JUMP)
 	elif can_open_wing() and _wing_rest <= 0.0 and (_jump_wish > 0.0 or _jump_held > HOLD_TO_FLY):
 		_open_wing()
-	elif position.y <= _snow_at(position + Vector3.UP * 0.5):
+	elif position.y <= afoot.floor_in_air(position):
 		_land()
 
 
@@ -527,11 +550,11 @@ func whirl(way: Vector2) -> void:
 
 
 func can_open_wing() -> bool:
-	return state == State.AIR and position.y - land.floor_at(position) > WING_ROOM
+	return state == State.AIR and position.y - afoot.floor_in_air(position) > WING_ROOM
 
 
 func _land() -> void:
-	position.y = _snow_at(position + Vector3.UP * 0.5)
+	position.y = afoot.floor_in_air(position)
 	var deck := land.deck_at(position)
 	var ground := land.normal_at(position.x, position.z) if deck == null else Vector3.UP
 	var hit := -velocity.dot(ground)
@@ -564,6 +587,8 @@ func _land() -> void:
 		_start_skating()
 	else:
 		state = State.WALK if deck != null or (is_slow and ground.y > 0.97) else State.SKI
+	if deck == null and afoot.catches(_steer, hit):
+		state = State.WALK
 	if state == State.SKI:
 		if hit > 17.0:
 			velocity *= 0.65
@@ -650,7 +675,10 @@ func _glide(delta: float) -> void:
 	velocity = forward() * way.x + Vector3.UP * (way.y + updraft)
 	position += velocity * delta
 	_lean(Vector3.UP, 5.0, delta)
-	bottom = land.floor_at(position)
+	if afoot.meets_wall_in_air(delta):
+		wing_closed.emit()
+		return
+	bottom = afoot.floor_in_air(position)
 
 	_hold_time += delta
 	combo.hold()

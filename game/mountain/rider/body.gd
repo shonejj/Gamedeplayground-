@@ -8,6 +8,8 @@ extends Node3D
 
 ## A boot has come down on the ground.
 signal stepped(at: Vector3)
+## A hand or a boot holds on to a wall, or an axe or a front point has hit the ice.
+signal touched(at: Vector3, is_hand: bool, is_ice: bool)
 ## Both poles push into the snow.
 signal poled
 ## One skate pushes off the ice.
@@ -174,8 +176,7 @@ func blade_on_ice(i: int) -> Variant:
 
 ## Where a boot stands right now, or null while it is lifted.
 func boot_on_ground(i: int) -> Variant:
-	var at: Variant = gait.boot(i) if _state == Rider.State.WALK else null
-	return null if at == null else Transform3D(_frame.global_basis.orthonormalized(), at)
+	return gait.boot(i) if _state == Rider.State.WALK else null
 
 
 func _process(delta: float) -> void:
@@ -200,6 +201,7 @@ func _process(delta: float) -> void:
 		_fade = maxf(_fade - delta / _fade_time, 0.0)
 		figure.blend(_old, smoothstep(0.0, 1.0, _fade))
 	figure.show()
+	gait.climbing.show_gear(_is_on_foot() and rider.afoot.ascent.mode == Ascent.Mode.WALL)
 	for i in 2:
 		_blades[i].visible = rider.on_skates
 		_blades[i].transform = figure.sole(i)
@@ -208,10 +210,15 @@ func _process(delta: float) -> void:
 	_move_wing(delta)
 
 
-func _change(state: Rider.State) -> void:
+## From now on a new pose: go over to it from the last one in so many seconds.
+func soften(seconds: float) -> void:
 	_fade = 1.0
-	_fade_time = 0.55 if _state == Rider.State.FALL else 0.26
+	_fade_time = seconds
 	_old = figure.bones.duplicate()
+
+
+func _change(state: Rider.State) -> void:
+	soften(0.55 if _state == Rider.State.FALL else 0.26)
 	_state = state
 	gait.begin()
 	var is_chair: bool = state == Rider.State.RIDE and rider.lift.plan.kind == "chair"

@@ -1,0 +1,81 @@
+extends "res://tests/strip.gd"
+## Walking and climbing, eight moments of each.
+
+const Legs := preload("res://tests/legs_test.gd")
+
+
+func _climb_at(spot: Vector3) -> void:
+	var form := _game.land.round_at(spot.x, spot.z)
+	_put(Vector2(spot.x, spot.z), Vector2(spot.x + form.y, spot.z + form.z))
+	_game.hud.visible = false
+	print("  at ", spot, " slope ", rad_to_deg(atan(Vector2(form.y, form.z).length())))
+	Input.action_press("move_up")
+
+
+func _level(speed: float, far := 30.0) -> void:
+	_put(Vector2(-60, 790), Vector2(-60 + far, 820))
+	Input.action_press("move_up", 0.5 if speed < 3.0 else 1.0)
+	_game.hud.visible = false
+
+
+func _walk_side() -> void:
+	_level(2.0)
+	await _wait(1.0)
+	await _eight("walk_side", 1.5, 4.2, 0.3, 0.08)
+
+
+func _jog_side() -> void:
+	_level(5.0)
+	await _wait(1.0)
+	await _eight("jog_side", 1.5, 4.6, 0.3, 0.05)
+
+
+func _start_side() -> void:
+	_level(0.0)
+	Input.action_release("move_up")
+	await _wait(0.6)
+	Input.action_press("move_up")
+	await _eight("start_side", 1.5, 4.6, 0.3, 0.05)
+
+
+func _stop_side() -> void:
+	_level(0.0)
+	await _wait(1.0)
+	Input.action_release("move_up")
+	await _eight("stop_side", 1.5, 4.6, 0.3, 0.05)
+
+
+func _rock() -> void:
+	_climb_at(Legs.steep(_game.land, 66.0, 86.0, true))
+	await _wait(1.0)
+	await _eight("rock", 0.8, 5.2, 0.4, 0.07)
+
+
+func _rock_side() -> void:
+	_climb_at(Legs.steep(_game.land, 66.0, 86.0, true))
+	await _wait(0.8)
+	Input.action_release("move_up")
+	Input.action_press("move_right")
+	await _wait(0.6)
+	await _eight("rock_side", 0.0, 6.0, 1.0, 0.08)
+
+
+func _rock_down() -> void:
+	_climb_at(Legs.steep(_game.land, 66.0, 86.0, true))
+	await _wait(1.6)
+	Input.action_release("move_up")
+	Input.action_press("move_down")
+	await _wait(0.6)
+	await _eight("rock_down", -0.8, 5.6, 0.4, 0.08)
+
+
+func _snow() -> void:
+	_climb_at(Legs.steep(_game.land, 53.0, 64.0, false, 10.0))
+	await _wait(1.2)
+	await _eight("snow", 0.9, 5.6, 0.4, 0.07)
+
+
+func _slope() -> void:
+	_climb_at(Legs.steep(_game.land, 40.0, 47.0, false, 12.0))
+	await _wait(1.0)
+	await _eight("slope", 1.2, 5.2, 0.6, 0.07)

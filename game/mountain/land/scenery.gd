@@ -72,6 +72,7 @@ func _drop_rocks() -> void:
 func _set_cliffs() -> void:
 	var rows := Land.read_rows("cliffs.bin")
 	var tiles := {}
+	Holds.clear()
 	for i in range(0, rows.size(), 7):
 		var at := Vector3(rows[i], rows[i + 1], rows[i + 2])
 		var turn := Basis(Vector3.UP, rows[i + 4]) * Basis(Vector3.RIGHT, -rows[i + 5])
@@ -79,6 +80,7 @@ func _set_cliffs() -> void:
 		if key not in tiles:
 			tiles[key] = [] as Array[Transform3D]
 		tiles[key].append(Transform3D(turn.scaled(Vector3.ONE * rows[i + 3]), at))
+		Holds.add(key.z, tiles[key][-1])
 	for key: Vector3i in tiles:
 		_near_cliffs.append(Kit.many(self, "cliff_%d" % key.z, tiles[key], "boulder"))
 		_far_cliffs.append(Kit.many(self, "cliff_far_%d" % key.z, tiles[key], "boulder"))

@@ -55,6 +55,7 @@ func _ready() -> void:
 	rider.landed.connect(_on_landed)
 	rider.fell.connect(func(_push: Vector3) -> void: _throw(9.0))
 	rider.bumped.connect(_on_bumped)
+	body.touched.connect(_on_touched)
 	_add_shade()
 	_add_tips()
 
@@ -118,6 +119,14 @@ func _on_bumped() -> void:
 	_throw(4.0)
 	_shed.position = rider.position + Vector3.UP * 5.5
 	_shed.restart()
+
+
+## An axe goes into the ice.
+func _on_touched(at: Vector3, is_hand: bool, is_ice: bool) -> void:
+	if is_hand and is_ice:
+		_aim(_chunks, at, rider.afoot.ascent.out * 1.6 + Vector3.UP * 0.8)
+		_chunks.amount_ratio = 0.2
+		_chunks.restart()
 
 
 ## Somebody else went down in the snow.

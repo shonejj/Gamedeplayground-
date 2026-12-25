@@ -19,6 +19,11 @@ const HITS := {
 	"clack": [2, 110.0],
 	"door": [1, 60.0],
 	"pole": [3, 40.0],
+	"grab": [4, 40.0],
+	"scuff": [4, 40.0],
+	"axe": [4, 70.0],
+	"kick": [4, 50.0],
+	"pebbles": [2, 70.0],
 	"wing_open": [1, 120.0],
 	"wing_fold": [1, 80.0],
 	"leap": [2, 60.0],
@@ -104,6 +109,7 @@ func _ready() -> void:
 	rider.wing_closed.connect(func() -> void: _at_feet("wing_fold", 0.7))
 	rider.wing_opened.connect(_on_wing_opened)
 	body.stepped.connect(_on_stepped)
+	body.touched.connect(_on_touched)
 	body.poled.connect(func() -> void: _at_feet("pole", 0.35))
 	body.stroked.connect(func() -> void: _at_feet("stroke", 0.30 + 0.25 * rider.skating.effort))
 
@@ -280,6 +286,18 @@ func _on_wing_opened() -> void:
 func _on_stepped(at: Vector3) -> void:
 	var loud := 0.16 + 0.16 * clampf(rider.speed() / Afoot.RUN_SPEED, 0.0, 1.0)
 	_hit("plank" if rider.land.deck_at(at + Vector3.UP * 0.3) else "step", at, loud)
+
+
+## Hands and feet on a wall.
+func _on_touched(at: Vector3, is_hand: bool, is_ice: bool) -> void:
+	if is_ice:
+		_hit("axe" if is_hand else "kick", at, 0.34 if is_hand else 0.24)
+	elif rider.land.cover_at(at.x, at.z).r < 0.4:
+		_hit("step", at, 0.18)
+	else:
+		_hit("grab" if is_hand else "scuff", at, 0.24 if is_hand else 0.18)
+		if not is_hand and _random.randf() < 0.05:
+			_hit("pebbles", at, 0.35)
 
 
 func _pitch(id: String, pitch: float) -> void:

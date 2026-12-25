@@ -524,7 +524,7 @@ func test_body_walks_without_sliding() -> void:
 		await _wait(1.0 / FPS)
 		var one_stands := false
 		for k in 2:
-			var foot: Vector3 = _game.body.gait._planted[k]
+			var foot: Vector3 = _game.body.gait._feet[k].stands.origin
 			one_stands = one_stands or foot.distance_to(before[k]) < 0.01
 			before[k] = foot
 		still += int(one_stands)
