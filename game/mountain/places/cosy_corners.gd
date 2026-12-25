@@ -10,6 +10,8 @@ const TRIES := 90
 const BENCHES: Array[String] = ["raven", "saddle", "owl", "sister", "lakeside", "pine_top", "crown"]
 const STALLS: Array[String] = ["village", "midway", "lakeside", "highdeck"]
 const PIVOT := 3.45  # height of the bell
+const CLAPPER := 0.9  # metres from there to its end, and from there to the grip of the rope
+const GRIP := 0.81
 
 var things: Things
 var bell := MeshInstance3D.new()
@@ -111,6 +113,9 @@ func _is_at_station(at: Vector3, room: float) -> bool:
 			if absf(p.x) < 4.0 + room and absf(p.z) < deck.half.y + 8.0:
 				return true
 		elif deck.half.x > 6.0:
+			# Where lifts offer a ride, their button would come first.
+			if p.length() < Lift.WELCOME + 9.0:
+				return true
 			var right := deck.half.x + 15.0 + room
 			if (
 				p.x > -deck.half.x - 2.0 - room
@@ -178,7 +183,7 @@ func _is_behind(place: Transform3D, rider: Rider) -> bool:
 func _add_stall(id: String) -> void:
 	var pad: Array = Land.places.pads[id]
 	var middle := Land.vec(pad)
-	var at := _find(middle, minf(pad[3] * 0.4, 22.0), pad[3] + 50.0, 3.0)
+	var at := _find(middle, minf(pad[3] * 0.4, 22.0), pad[3] + 62.0, 3.0)
 	if at == Vector3.INF:
 		return
 	# The counter faces the place everybody comes from.
@@ -250,7 +255,7 @@ func _add_bell() -> void:
 		part.visibility_range_end = 300.0
 	for x: float in [-1.15, 1.15]:
 		_land.add_solid(place * Vector3(x, 0.0, 0.0), 0.55, at.y + 3.6)
-	var stand := place.translated_local(Vector3(0.0, 0.0, 0.62))
+	var stand := place.translated_local(Vector3(0.0, 0.0, 0.52))
 	stand.origin.y = _land.height_at(stand.origin.x, stand.origin.z)
 	var rider := things.rider
 	var ring := func() -> void:
@@ -263,12 +268,13 @@ func _add_bell() -> void:
 	thing.reach = 4.0
 	thing.rank = 1
 	things.add(thing)
+	_swinging = 0.02  # a breath of wind, and everything hangs in its place
 	things.body.pastimes.rope = _hand_on_rope
 
 
-## Where the hands hold the rope: 0 at the top, 1 pulled all the way down.
+## Where the hands hold the rope: 0 as it hangs, 1 pulled all the way down.
 func _hand_on_rope(pull: float) -> Vector3:
-	return _rope.global_transform.origin + Vector3.DOWN * (0.10 + 0.95 * pull)
+	return bell.position + Vector3.DOWN * (CLAPPER + GRIP + 0.45 * pull)
 
 
 ## The bell is a pendulum. The clapper hangs in it, and strikes where the bell turns back.
@@ -297,6 +303,7 @@ func _ring(delta: float) -> void:
 	var home := Transform3D(frame, bell.position)
 	bell.transform = home * Transform3D(Basis(Vector3.RIGHT, _swing), Vector3.ZERO)
 	_clapper.transform = home * Transform3D(Basis(Vector3.RIGHT, _knocks.x), Vector3.ZERO)
-	# The rope hangs from the clapper, and a pull stretches it down to the hands.
-	var end := _clapper.transform * Vector3(0.0, -0.9, 0.0)
-	_rope.transform = Transform3D(home.basis, end + Vector3.DOWN * 0.1 * pull)
+	# The rope goes from the clapper to the hands, which stay on one line below the bell.
+	var end := _clapper.transform * Vector3(0.0, -CLAPPER, 0.0)
+	var down := (_hand_on_rope(pull) - end) / GRIP
+	_rope.transform = Transform3D(Basis(frame.x, -down, frame.z), end)

@@ -8,7 +8,7 @@ More on movement, touch controls and mood: [How it feels](feel.md).
 
 **Works now:** walk, jump, climb any rock face, walk on station decks and stairs. Rope bridges sag and sway under you. Boots leave prints. The skis are on your back.
 
-**Later:** resting spots with a view, hand-holds that make some walls quicker.
+**Later:** hand-holds that make some walls quicker.
 
 ## Skis
 
@@ -36,6 +36,14 @@ Each has its own way of standing, falling, being carried and riding a lift, its 
 **Works now:** Mirror Lake is a place of its own. Skates go on by themselves. There is a round rink with lamps, light strings and benches, a field with two goals and a puck you push with your feet, and a trail of ice lanterns around the lake. Eighteen others skate with you, and some of them spin. The map shows where it is.
 
 **Later:** a hockey match with others, more lakes, evening on the ice.
+
+## Taking it easy
+
+**Works now:** stand still for a moment and one button offers a rest: you sit down in the snow, facing the best view, and after a while you lie back. Words and buttons fade away, wind and music soften, and the view gets wide. Lying there you can make a snow angel. Benches, tables and deck chairs have room for one more. Four stalls sell hot chocolate to carry around and drink. On foot, hold *trick* and let go to throw a snowball. The bell on the summit wants to be rung. Any push on the stick gets you up again.
+
+Everything to use is a `Thing` in `places/things.gd`: a place, a reach, one word and what happens. `places/cosy_corners.gd` finds free level ground for it near named places. `rider/pastime_poses.gd` holds the poses.
+
+**Later:** a friendly dog, a hut with a stove and somebody playing the guitar, snowmen to build.
 
 ## The wing
 

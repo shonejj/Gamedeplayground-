@@ -88,6 +88,11 @@ func step(rider: Rider, pushes: bool, delta: float) -> bool:
 	return false
 
 
+## Whether the hands are on the rope of the bell.
+func pull_time() -> bool:
+	return kind == Kind.BELL and leaving < 0.0 and time > 0.7 and time < float(LASTS[Kind.BELL])
+
+
 func is_rest() -> bool:
 	return kind != Kind.TAKE and kind != Kind.BELL
 
