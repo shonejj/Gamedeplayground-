@@ -249,7 +249,8 @@ def plan(w, h, lifts, houses, bridges, flags, arches, slalom):
     floor = h + np.where(w["piste"] > 0.05, OVER_RUN, np.where(up < 0.72, OVER_CLIFF, OVER_SNOW))
     taken = np.maximum(gaussian_filter(w["piste"], 1.5), w["ice"]) + w["gorge"] + (up < 0.62)
     things = [(q["p"][0], q["p"][2], 7 * q["size"], q["p"][1] + 9.5 * q["size"], 12) for q in houses]
-    things += [(q["p"][0], q["p"][2], 3, q["p"][1] + 9, 9) for q in flags] + [(q[0], q[2], 8, q[1] + 8, 10) for q in arches]
+    things += [(q["p"][0], q["p"][2], 3, q["p"][1] + 9, 9) for q in flags]
+    things += [(q[0], q[2], 15 * q[4], q[1] + 10 * q[4], 17 * q[4]) for q in arches]
     for q in bridges:
         a, b = np.array(q["a"]), np.array(q["b"])
         things += [(*(a + (b - a) * t)[[0, 2]], 4, (a + (b - a) * t)[1] + 4, 9) for t in np.linspace(0, 1, 40)]

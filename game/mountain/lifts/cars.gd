@@ -186,6 +186,11 @@ func _sway(i: int, when: float, free: float, delta: float) -> void:
 	var push := Vector3(clampf(pulled, -8.0, 8.0) * -0.040, 0.0, 0.0)
 	push.z += (sin(_time * 0.35 + i * 0.5) + sin(_time * 0.93 + i * 1.3) * 0.6) * 0.035
 	var k := track.towers.bsearch(when)
+	var towers := track.towers
+	# The wheels of a tower hold the rod straight, so cars never swing against it.
+	var near := when - towers[k - 1] if k > 0 else INF
+	near = minf(near, towers[k] - when if k < towers.size() else INF) * track.pace_at(when)
+	var wide := lerpf(0.04, 0.12, smoothstep(5.0, 22.0, near))
 	if k > 0 and free > 0.5:
 		# A few knocks right behind a tower.
 		var past := (when - track.towers[k - 1]) * track.pace_at(when)
@@ -195,4 +200,4 @@ func _sway(i: int, when: float, free: float, delta: float) -> void:
 				Soundscape.hit("clack", track.at(when), 0.55 if i == lift.car else 0.4)
 	_swings[i].step(minf(delta, 0.05), push)
 	# Never wider than the room that was kept free for it.
-	_swings[i].at = _swings[i].at.clamp(Vector3(-0.16, 0.0, -0.12), Vector3(0.16, 0.0, 0.12))
+	_swings[i].at = _swings[i].at.clamp(Vector3(-0.16, 0.0, -wide), Vector3(0.16, 0.0, wide))

@@ -18,6 +18,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 import cliffs
 import land
 import pack
+import placing
 import ropeway
 from land import CELL, FAR_CELL, FAR_HALF, HALF, N, at, curve, normals
 from noise import fbm, smoothstep
@@ -227,12 +228,14 @@ def main():
         h[:] = np.where((t > 0.03) & (t < 0.97), np.minimum(h, room), h)
     n = normals(h, CELL)
     end = bridges[1]["a"]
+    placing.level_stations(w, h, LIFTS, ropeway.HALLS)
 
     flags = []
     for key, (name, fx, fz) in FLAGS.items():
         if key == "bridge":
             away = np.array(end) - np.array(bridges[1]["b"])
             fx, fz = np.array([end[0], end[2]]) + away[[0, 2]] / np.hypot(away[0], away[2]) * 7
+        fx, fz = placing.beside_runs(w, fx, fz)
         flags.append({"id": key, "name": name, "p": [fx, float(at(h, fx, fz)), fz]})
 
     # Hollow Village: houses around a small square, all facing it.
@@ -243,8 +246,7 @@ def main():
         r = 25 + 14.5 * np.sqrt(i) * 1.15
         hx, hz = vx + r * np.cos(a) * 1.25, vz + r * np.sin(a) * 0.8
         houses.append((hx, hz, np.degrees(np.arctan2(vx - hx, vz - hz)) + rng.uniform(-14, 14), rng.uniform(0.85, 1.25)))
-    run_mask = gaussian_filter(w["piste"], 2)
-    houses = [q for q in houses if at(run_mask, q[0], q[1]) < 0.2]
+    houses = placing.settle_houses(w, h, houses, placing.taken(w, h, LIFTS, ropeway.HALLS))
     houses = [{"p": [q[0], float(at(h, q[0], q[1])) - 0.2, q[1]], "turn": q[2], "size": q[3]} for q in houses]
 
     # Things to steer around or fly through.
@@ -255,13 +257,8 @@ def main():
         side = np.array([-way[2], way[0]]) / np.hypot(way[0], way[2])
         px, pz = run[i, [0, 2]] + side * (5.0 if k % 2 else -5.0)
         slalom.append([px, float(at(h, px, pz)), pz, np.degrees(np.arctan2(way[0], way[2])), k % 2])
-    arches = []
-    for name, spots in {"Long Ribbon": (0.05, 0.42, 0.95), "Flag Run": (0.05, 0.95), "Moonlight": (0.06, 0.55),
-                        "Sister's Way": (0.08,)}.items():
-        for t in spots:
-            i = int(t * (len(w["runs"][name]) - 3)) + 1
-            q, way = w["runs"][name][i], w["runs"][name][i + 1] - w["runs"][name][i - 1]
-            arches.append([*q, np.degrees(np.arctan2(way[0], way[2])), land.PISTES[name][0]])
+    arches = placing.set_arches(w, h, land.PISTES, {
+        "Long Ribbon": (0.05, 0.42, 0.95), "Flag Run": (0.05, 0.95), "Moonlight": (0.06, 0.55), "Sister's Way": (0.08,)})
 
     lifts = ropeway.plan(w, h, LIFTS, houses, bridges, flags, arches, slalom)
     n = normals(h, CELL)

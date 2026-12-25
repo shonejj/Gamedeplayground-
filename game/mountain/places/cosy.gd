@@ -50,11 +50,8 @@ func _add_village() -> void:
 		_shine(fir + Vector3.UP * size * (2.2 + i * 1.3), 3.4 - i * 0.5)
 	_shine(fir + Vector3.UP * size * 8.6, 1.8)
 	var posts: Array[Vector3] = []
-	for i in 8:
-		var a := i * TAU / 8.0
-		posts.append(
-			_on_ground(fir + Vector3(cos(a) * 21.0, 0.0, sin(a) * 15.0)) + Vector3.UP * 4.1
-		)
+	for post in square_posts(land):
+		posts.append(post + Vector3.UP * 4.1)
 	for i in 8:
 		_shine(posts[i] + Vector3.DOWN * 0.5)
 		_hang(posts[i], posts[(i + 1) % 8], 0.8)
@@ -63,6 +60,21 @@ func _add_village() -> void:
 	for i in 4:
 		var a := i * TAU / 4.0 + 0.45
 		_set_table(_on_ground(fir + Vector3(cos(a) * 14.0, 0.0, sin(a) * 10.0)), a)
+
+
+## Where the lamps around the village square stand: in an oval, closer in where a road passes.
+static func square_posts(on: Land) -> Array[Vector3]:
+	var middle := Land.vec(Land.places.square_fir)
+	var posts: Array[Vector3] = []
+	for i in 8:
+		var a := i * TAU / 8.0
+		var p := Vector3.ZERO
+		for size: float in [1.0, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52]:
+			p = middle + Vector3(cos(a) * 21.0, 0.0, sin(a) * 15.0) * size
+			if on.cover_at(p.x, p.z).r < 0.05 and on.solids.is_free(p + Vector3.UP, 0.8):
+				break
+		posts.append(Vector3(p.x, on.height_at(p.x, p.z), p.z))
+	return posts
 
 
 func _add_terraces() -> void:
@@ -78,17 +90,17 @@ func _add_terraces() -> void:
 			for z: float in [4.6, 7.4, 10.0]:
 				_shade(place.translated_local(Vector3(14.8, 0.0, z)), 0.85)
 				_seat(place.translated_local(Vector3(14.8, 0.0, z)))
-			_hang(place * Vector3(17.5, 3.0, 11.3), place * Vector3(7.9, 3.0, 11.3), 0.7)
-			_hang(place * Vector3(17.5, 3.0, 11.3), place * Vector3(17.5, 3.0, -3.9), 0.6)
+			_hang(place * Vector3(17.5, 3.85, 11.3), place * Vector3(7.9, 3.85, 11.3), 0.7)
+			_hang(place * Vector3(17.5, 3.85, 11.3), place * Vector3(17.5, 3.85, -3.9), 0.6)
 			_burn(place * (LODGE - Vector3.UP * DECK))
 			for lamp: Vector2 in [Vector2(18, 11.3), Vector2(18, -3.9), Vector2(8.4, 11.3)]:
-				_shine(place * Vector3(lamp.x, 2.5, lamp.y))
+				_shine(place * Vector3(lamp.x, 3.5, lamp.y))
 		else:
 			_shade(place.translated_local(Vector3(8.9, 0.06, -5.6)), 0.95)
 			_seat(place.translated_local(Vector3(8.9, 0.06, -5.6)))
-			_hang(place * Vector3(10.6, 3.0, 7.3), place * Vector3(10.6, 3.0, -7.3), 0.6)
+			_hang(place * Vector3(10.6, 3.85, 7.3), place * Vector3(10.6, 3.85, -7.3), 0.6)
 			for z: float in [-7.3, 7.3]:
-				_shine(place * Vector3(11.0, 2.5, z))
+				_shine(place * Vector3(11.0, 3.5, z))
 
 
 ## Every house has a fire going, and a sledge or a table outside.
@@ -99,12 +111,15 @@ func _add_doors() -> void:
 		var turn := Basis(Vector3.UP, deg_to_rad(house.turn))
 		var place := Transform3D(turn.scaled(Vector3.ONE * size), Land.vec(house.p))
 		_burn(place * CHIMNEYS[i % 3])
-		var front := place * Vector3(3.0 if i % 2 else -3.0, 0.0, 5.6)
-		if land.normal_at(front.x, front.z, 2.0).y > 0.95:
+		# To the right of the door, which is on the left of every house.
+		var front := place * Vector3(2.6, 0.0, 6.6)
+		var is_dry := land.cover_at(front.x, front.z).r < 0.05
+		if land.normal_at(front.x, front.z, 2.0).y > 0.95 and is_dry:
 			var at := _on_ground(front)
-			if i % 3 == 0 and land.touching(at, 1.6) == Vector4.ZERO:
+			var is_free := land.solids.is_free(at, 1.0)
+			if i % 3 == 0 and land.solids.is_free(at, 2.4) and land.ways.is_free(at, 1.6):
 				_set_table(at, deg_to_rad(house.turn))
-			else:
+			elif is_free and land.ways.is_free(at, 0.8):
 				_sleds.append(Transform3D(turn * Basis(Vector3.UP, i * 0.9), at))
 		i += 1
 

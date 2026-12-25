@@ -51,6 +51,9 @@ func is_on_deck(at: Vector3) -> bool:
 func add_solids(land: Land) -> void:
 	var walls := land.solids
 	walls.add(place, Vector3(-left, -4.0, -half), Vector3(right, DECK - 0.5, half), "platform")
+	land.ways.add(place, Vector3(5.6, 0.0, -1.2), Vector3(right + STAIRS, 6.0, 1.2), "way in")
+	land.ways.add(place, Vector3(right, 0.0, -3.4), Vector3(right + 10.0, 6.0, 3.4), "stairs")
+	land.ways.add(place, Vector3(-6.0, 0.0, -half), Vector3(6.0, 9.0, half), "cars")
 	var top := DECK + RAIL
 	var inner := 7.6 if is_big else 6.6
 	for z: float in [-half + 0.1, half - 0.1]:

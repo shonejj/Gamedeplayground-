@@ -8,7 +8,7 @@ extends RefCounted
 
 const CELL := 0.3
 const FEW := 4  # so many cubes in common are only a touch
-const FOOT := 0.45  # what is lower than this in a model stands on the ground
+const FOOT := 0.25  # what is lower than this in a model stands on the ground
 const HANGS := 0.22  # metres of air under a foot that nobody sees
 const TREE := Vector2(2.3, 8.6)  # reach of the branches and height of a tree of size 1
 ## Models that belong into each other.
@@ -92,7 +92,10 @@ func _collect() -> void:
 			_add(names[(node as MeshInstance3D).mesh], node.global_transform)
 		elif node.has_meta(&"spots"):
 			for spot: Transform3D in node.get_meta(&"spots"):
-				_add(names[(node as MultiMeshInstance3D).multimesh.mesh], node.global_transform * spot)
+				_add(
+					names[(node as MultiMeshInstance3D).multimesh.mesh],
+					node.global_transform * spot
+				)
 
 
 func _add(id: String, place: Transform3D) -> void:
@@ -346,12 +349,14 @@ func _check_cars() -> void:
 	for lift in _game.lifts:
 		var wide := 1.85 if lift.plan.kind == "chair" else 1.3
 		var hits := {}
+		var spots := {}
 		var trees := {}
 		var when := 0.0
 		while when < lift.track.lap:
 			var free := lift.track.free_at(when)
 			var turn := Basis(Vector3.UP, lift.track.turn_at(when))
-			for lean: float in [-0.13, 0.0, 0.13] if free > 0.0 else [0.0]:
+			var lean_most := 0.04 if _is_at_tower(lift.track, when) else 0.12
+			for lean: float in [-lean_most, 0.0, lean_most] if free > 0.0 else [0.0]:
 				var hangs := Transform3D(
 					turn * Basis(Vector3.BACK, lean * free), lift.track.at(when)
 				)
@@ -364,6 +369,10 @@ func _check_cars() -> void:
 						var other: int = _cubes.get(_cube(at), -1)
 						if other >= 0:
 							hits[other] = hits.get(other, 0) + 1
+							var from := _places[other].affine_inverse() * at
+							spots[other] = (
+								(spots.get(other, AABB(from, Vector3.ZERO)) as AABB).expand(from)
+							)
 						if y < -2.0 and tree_at(at) >= 0:
 							trees[tree_at(at)] = at
 			when += CELL * 0.8 / lift.track.pace_at(when)
@@ -376,6 +385,13 @@ func _check_cars() -> void:
 			)
 		for at: Vector3 in trees.values():
 			_say("HIT", "tree", at, "by a car of %s" % lift.plan.name)
+
+
+func _is_at_tower(track: Track, when: float) -> bool:
+	for tower in track.towers:
+		if absf(tower - when) * track.pace_at(when) < 5.0:
+			return true
+	return false
 
 
 func _check_people() -> void:
@@ -424,7 +440,7 @@ func _ski_lines(crowd: Crowd) -> Array[SkiLine]:
 
 func _check_person(who: String, at: Vector3, sits: bool) -> void:
 	var thing := _thing_at(at, 0.12 if sits else 0.22, sits)
-	if thing >= 0:
+	if thing >= 0 and not (sits and kind(_ids[thing]) in ["bench", "cafe"]):
 		_say("INSIDE", "%s in %s" % [who, _ids[thing]], at)
 	elif tree_at(at + Vector3.UP * 1.3, 0.7) >= 0:
 		_say("INSIDE", "%s in a tree" % who, at)

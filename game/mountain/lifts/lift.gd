@@ -49,7 +49,6 @@ func _ready() -> void:
 		stations.append(station)
 		marks.append((station.place.origin - first).dot(along))
 		halves.append(station.half)
-		station.add_solids(land)
 	track = Track.new(plan, marks, halves, Vector2(stations[0].wheel(), stations[-1].wheel()))
 	for i in stations.size():
 		doors.append(boarding(i, true))

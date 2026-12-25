@@ -10,6 +10,14 @@ const CLIFF_FAR: Array[float] = [1500.0, 900.0, 600.0, 400.0]
 const ROCK_FAR: Array[float] = [700.0, 400.0, 260.0, 160.0]
 const RED := Color("d9573f")
 const BLUE := Color("3b6fd1")
+const NET := 6.0  # length of a piece of netting
+## The three kinds of houses as tools/world/make_kit.py builds them: length, height and depth of
+## their walls, how high these begin, and the slope of the roof.
+const HOUSES: Array[Vector3] = [
+	Vector3(7.8, 3.2, 6.2), Vector3(8.6, 2.8, 5.8), Vector3(6.8, 4.0, 6.4)
+]
+const HOUSE_BASE := 0.7
+const HOUSE_ROOFS: Array[float] = [34.0, 30.0, 38.0]
 
 @export var land: Land
 @export var rider: Rider
@@ -101,10 +109,42 @@ func _add_houses() -> void:
 		var at := Land.vec(house.p)
 		var size: float = house.size
 		spots[i % 3].append(_spot(at, deg_to_rad(house.turn), size))
-		land.add_solid(at, 4.4 * size, at.y + 7.0 * size)
+		_wall_in(i % 3, spots[i % 3][-1])
 		i += 1
 	for k in 3:
 		Kit.many(self, "house_%d" % k, spots[k])
+
+
+## Nobody walks through a house, and who lands on its roof slides down.
+func _wall_in(kind: int, place: Transform3D) -> void:
+	var size := HOUSES[kind]
+	var half := Vector2(size.x, size.z) / 2.0
+	var eaves := HOUSE_BASE + size.y
+	var walls := land.solids
+	walls.add(place, Vector3(-half.x, -2.0, -half.y), Vector3(half.x, eaves, half.y), "house")
+	var steep := tan(deg_to_rad(HOUSE_ROOFS[kind]))
+	var edge := eaves - steep * 0.85
+	var out := Vector2(half.x + 0.85, half.y + 0.85)
+	var roof := walls.add(place, Vector3(-out.x, edge, -out.y), Vector3(out.x, edge, out.y), "roof")
+	roof.roof = Solids.Roof.GABLE
+	roof.rise = steep * out.y * place.basis.get_scale().y
+	walls.add(place, Vector3(-half.x - 1.3, -1.0, -2.05), Vector3(-half.x, 2.0, 2.05), "firewood")
+	var door := -0.24 * size.x
+	var front := half.y + (2.2 if kind == 1 else 0.0)
+	land.ways.add(place, Vector3(door - 0.9, 0.0, front), Vector3(door + 0.9, 3.0, front + 3.0))
+	if kind == 1:
+		var porch := Vector3(half.x, HOUSE_BASE + 1.0, half.y + 2.15)
+		walls.add(place, Vector3(-half.x, -1.0, half.y), porch, "porch")
+	elif kind == 2:
+		var from := Vector3(half.x, HOUSE_BASE + 2.6, -2.1)
+		walls.add(place, from, Vector3(half.x + 1.2, HOUSE_BASE + 3.7, 2.1), "balcony")
+
+
+## A box to bump into around each of these things.
+func _make_solid(id: String, spots: Array[Transform3D]) -> void:
+	var size := Kit.mesh(id).get_aabb()
+	for spot in spots:
+		land.solids.add(spot, size.position, size.end, id)
 
 
 func _add_stations() -> void:
@@ -119,6 +159,7 @@ func _add_stations() -> void:
 				var node := Kit.put(self, part, "things" if part == id else "glass")
 				node.position = Vector3(pad[0], pad[1], pad[2])
 				node.rotation.y = yaw
+			Station.new(stop, yaw).add_solids(land)
 
 
 func _add_bridges() -> void:
@@ -145,10 +186,11 @@ func _add_runs() -> void:
 	for arch: Array in Land.places.arches:
 		var at := Land.vec(arch)
 		var yaw := deg_to_rad(arch[3])
-		arches.append(_spot(at, yaw))
-		for side: float in [-6.0, 6.0]:
-			var post := at + Vector3(side, 0.0, 0.0).rotated(Vector3.UP, yaw)
-			land.add_solid(post, 0.5, at.y + 6.0)
+		var size: float = arch[4]
+		arches.append(_spot(at, yaw, size))
+		for side: float in [-14.2, 14.2]:
+			var post := at + Vector3(side * size, 0.0, 0.0).rotated(Vector3.UP, yaw)
+			land.add_solid(post, 0.8 * size, at.y + 9.5 * size)
 	Kit.many(self, "arch", arches)
 
 
@@ -175,14 +217,17 @@ func _add_details() -> void:
 				var p := (
 					middle + Vector3(spots[list][0], 0.0, spots[list][1]).rotated(Vector3.UP, yaw)
 				)
-				list.append(_spot(_on_ground(p.x, p.z), yaw + 0.3))
+				if (
+					land.cover_at(p.x, p.z).r < 0.05
+					and land.ways.is_free(p + Vector3.UP * pad[1], 0.8)
+				):
+					list.append(_spot(_on_ground(p.x, p.z), yaw + 0.3))
 			for side: float in [-4.6, 4.6]:
 				var p := middle + Vector3(right + 5.6, 0.0, side).rotated(Vector3.UP, yaw)
-				lamps.append(_spot(_on_ground(p.x, p.z)))
-	var square: Array = Land.places.pads.village
-	for i in 8:
-		var a := i * TAU / 8.0
-		lamps.append(_spot(_on_ground(square[0] + cos(a) * 21.0, square[2] + sin(a) * 15.0)))
+				if land.cover_at(p.x, p.z).r < 0.05:
+					lamps.append(_spot(_on_ground(p.x, p.z)))
+	for post in Cosy.square_posts(land):
+		lamps.append(_spot(post))
 	for p: Vector2 in [
 		Vector2(-52, 806), Vector2(-440, 452), Vector2(-792, 118), Vector2(-96, 588)
 	]:
@@ -203,16 +248,39 @@ func _add_details() -> void:
 					land.height_at(edge.x, edge.z)
 					- land.height_at(edge.x + out.x * 9.0, edge.z + out.z * 9.0)
 				)
-				if drop > 7.0 and land.cover_at(edge.x, edge.z).r < 0.1:
+				if drop > 7.0:
 					for k in 2:
-						var p := edge + way.normalized() * 6.0 * k
-						if land.cover_at(p.x, p.z).r > 0.1:
-							continue
-						nets.append(_spot(_on_ground(p.x, p.z), atan2(-way.z, way.x)))
+						_add_net(nets, edge + way.normalized() * 6.0 * k, way.normalized())
 	land.seats.append_array(benches)
+	_make_solid("bench", benches)
+	_make_solid("ski_rack", racks)
+	for spot in lamps + signs:
+		land.add_solid(spot.origin, 0.16, spot.origin.y + 3.6)
+	for spot in men:
+		land.add_solid(spot.origin, 0.8, spot.origin.y + 2.9)
 	Kit.scatter(self, "net", nets, 400.0)
 	Kit.scatter(self, "lamp", lamps, 600.0)
 	Kit.scatter(self, "bench", benches, 260.0)
 	Kit.scatter(self, "ski_rack", racks, 320.0)
 	Kit.scatter(self, "signpost", signs, 320.0)
 	Kit.scatter(self, "snowman", men, 420.0)
+
+
+## Six metres of netting that follow the ground, if it is even enough and beside the runs.
+func _add_net(nets: Array[Transform3D], at: Vector3, way: Vector3) -> void:
+	var a := _on_ground(at.x, at.z)
+	var b := _on_ground(at.x + way.x * NET, at.z + way.z * NET)
+	var middle := (a + b) / 2.0
+	if absf(b.y - a.y) > NET * 0.6 or absf(_on_ground(middle.x, middle.z).y - middle.y) > 0.4:
+		return
+	for i in 4:
+		var p := a.lerp(b, i / 3.0)
+		if land.cover_at(p.x, p.z).r > 0.05 or land.touching(p, 0.8) != Vector4.ZERO:
+			return
+	var x := (b - a) / NET
+	nets.append(Transform3D(Basis(x, Vector3.UP, Vector3(-way.z, 0.0, way.x)), a))
+	for i in 3:
+		var part := Transform3D(
+			Basis(way, Vector3.UP, Vector3(-way.z, 0.0, way.x)), a.lerp(b, i / 3.0)
+		)
+		land.solids.add(part, Vector3(0.0, -1.0, -0.06), Vector3(NET / 3.0, 1.6, 0.06), "net")

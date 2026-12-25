@@ -174,6 +174,7 @@ def house(k):
     base = 0.7
     top = lodge(p, (0, 0, 0), size, wall, (34, 30, 38)[k], True, 20 + k, base=base)
     long, wide, high = size
+    p.box((0, -0.8, 0), (long + 0.3, 1.8, wide + 0.3), "stone", 0.85)  # the ground is never quite even
     x = (-1.9, 2.3, 1.6)[k]
     p.box((x, top - 0.1, -1.0), (0.95, 2.6, 0.95), "stone", cuts=(1, 3, 1))
     p.box((x, top + 1.25, -1.0), (1.2, 0.16, 1.2), "concrete").drift((x, top + 1.33, -1.0), (1.2, 1.2), 0.2, round_=0.3)
@@ -213,20 +214,30 @@ def house(k):
 
 @model("arch")
 def arch(_):
+    """A wooden gate over a whole run. Its posts stand 14.2 m from the middle, so it is made larger or
+    smaller for the width of a run, and they reach far down because the ground there is uneven."""
     p = Part(31)
+    low, high, out = 8.3, 9.5, 14.2
     for s in (-1, 1):
-        x = s * 6
-        p.box((x, 0.15, 0), (1.35, 1.5, 1.35), "stone", 0.88)
-        p.tube((x, 0.6, 0), (x, 6.2, 0), 0.36, "beam", 0.33, 12, cuts=3)
-        p.tube((x, 0.95, 0), (x, 1.15, 0), 0.41, "iron", sides=12, caps=False)
-        p.tube((x - s * 0.1, 4.1, 0), (x - s * 2.1, 6.0, 0), 0.20, "beam", sides=9)
-        p.ball((x, -0.1, 0.2), (1.5, 0.75, 1.35), "snow", 4, 13, True, 0.05)
-        p.tube((x, 5.92, 0), (x, 6.12, 0), 0.40, "iron", sides=12, caps=False)
+        x = s * out
+        p.box((x, -1.35, 0), (1.5, 4.9, 1.5), "stone", 0.88, cuts=(1, 3, 1))
+        p.tube((x, 1.0, 0), (x, high + 0.1, 0), 0.40, "beam", 0.36, 12, cuts=4)
+        p.tube((x, 1.12, 0), (x, 1.34, 0), 0.46, "iron", sides=12, caps=False)
+        p.tube((x - s * 0.1, 5.6, 0), (x - s * 2.8, low, 0), 0.22, "beam", sides=9)
+        for y in (low, high):
+            p.tube((x, y - 0.13, 0), (x, y + 0.13, 0), 0.44, "iron", sides=12, caps=False)
+        p.ball((x, 0.9, 0.2), (1.6, 0.55, 1.45), "snow", 4, 13, True, 0.05)
     for z in (-0.27, 0.27):
-        p.tube((-7.3, 6.42, z), (7.3, 6.42, z), 0.27, "beam", 0.25, 10, cuts=6)
-    p.tube((-6.0, 5.35, 0), (6.0, 5.35, 0), 0.15, "beam", sides=8, cuts=4)
-    p.box((0, 5.55, 0.32), (4.6, 0.95, 0.10), "planks#8a6448!", along=0)
-    p.drift((0, 6.60, 0), (14.5, 0.95), 0.30, seed=3, round_=0.34)
+        for y in (low, high):
+            p.tube((-out - 1.0, y, z), (out + 1.0, y, z), 0.20, "beam", sides=9, cuts=9)
+    xs = np.linspace(-out, out, 13)
+    for i, (a, b) in enumerate(zip(xs, xs[1:])):
+        up = i % 2 == 0
+        p.tube((a, low if up else high, 0), (b, high if up else low, 0), 0.11, "beam", sides=7, caps=False)
+    p.box((0, 7.45, 0.12), (6.4, 1.25, 0.12), "planks#8a6448!", along=0)
+    for x in (-2.6, 2.6):
+        p.tube((x, 8.0, 0.12), (x, low, 0.12), 0.03, "iron", sides=5, caps=False)
+    p.drift((0, high + 0.17, 0), (2 * out + 2.0, 0.95), 0.32, seed=3, round_=0.34)
     return p
 
 

@@ -215,8 +215,7 @@ func _physics_process(delta: float) -> void:
 	if state != State.RIDE and state != State.WAIT:
 		_turn_back_at_edge(delta)
 		_keep_out_of_stations()
-		if _squeeze <= 0.0:
-			_bump_into_things()
+		_bump_into_things()
 		_notice_being_stuck(delta)
 	height = position.y - land.floor_at(position)
 	if state == State.SKI or state == State.AIR or state == State.GLIDE:
@@ -834,12 +833,19 @@ func _keep_out_of_stations() -> void:
 
 
 func _bump_into_things() -> void:
-	var hit := land.touching(position, 0.40 if state == State.WALK else 0.55)
-	if hit.z <= 0.0:
-		return
-	var out := Vector3(position.x - hit.x, 0.0, position.z - hit.y).normalized()
-	position += out * hit.z
-	bump(out, 0.0)
+	var wide := 0.40 if state == State.WALK else 0.55
+	# In a corner two walls push one after the other.
+	for i in 3:
+		var hit := (
+			land.touching(position, wide)
+			if _squeeze <= 0.0
+			else land.solids.touching(position, wide, Vector4.ZERO)
+		)
+		if hit.z <= 0.0:
+			return
+		var out := Vector3(position.x - hit.x, 0.0, position.z - hit.y).normalized()
+		position += out * hit.z
+		bump(out, 0.0)
 
 
 ## Something solid or somebody is in the way. out: away from it. theirs: how fast it comes closer

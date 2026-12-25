@@ -32,6 +32,7 @@ var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
 var trees: PackedFloat32Array
 var tree_table: PackedInt32Array
 var solids := Solids.new()  # walls: houses, stations, railings
+var ways := Solids.new()  # stairs, doors and the like, where nothing may stand
 ## Round things to bump into: Vector4(x, z, radius, top) by 8 m square.
 var _solids := {}
 var _heights: PackedFloat32Array  # including the tops of rocks
