@@ -26,7 +26,7 @@ func _cabin_in() -> void:
 func _chair_in() -> void:
 	_ask(1, 0, true)
 	await _until(Passenger.Step.GET_IN)
-	await _eight("chair_in", 3.6, 6.5, 1.8, 0.3)
+	await _eight("chair_in", 5.2, 5.5, 1.6, 0.3)
 
 
 func _chair_ride() -> void:

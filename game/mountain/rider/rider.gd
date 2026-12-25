@@ -216,6 +216,8 @@ func _physics_process(delta: float) -> void:
 		_turn_back_at_edge(delta)
 		_keep_out_of_stations()
 		_bump_into_things()
+		if state == State.AIR or state == State.GLIDE:
+			land.solids.slide_off(self, delta)
 		_notice_being_stuck(delta)
 	height = position.y - land.floor_at(position)
 	if state == State.SKI or state == State.AIR or state == State.GLIDE:
