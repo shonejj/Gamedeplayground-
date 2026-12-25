@@ -223,7 +223,7 @@ func _add_skiers(random: RandomNumberGenerator) -> void:
 				skier.sway *= 0.5
 				skier.number = sledges.size()
 				sledges.append(Transform3D())
-	_sledges = Kit.many(self, "sledge", sledges).multimesh
+	_sledges = Kit.many(self, "sledge", sledges, "sky").multimesh
 	(get_child(-1) as MultiMeshInstance3D).custom_aabb = Throng.WORLD
 
 
@@ -288,10 +288,10 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 			at.y = land.height_at(at.x, at.z)
 			var up := land.normal_at(at.x, at.z, 2.0)
 			var is_steep := up.y < 0.985 and up.y > 0.80
-			if is_steep and land.touching(at, 1.5) == Vector4.ZERO:
+			if is_steep and not land.is_ice(at) and land.touching(at, 1.5) == Vector4.ZERO:
 				# They look down the slope, so the board lies across it.
 				var way := Vector3(up.z, 0.0, -up.x)
-				_idlers.add(Transform3D(Skier.facing(way, up), at), "board_sit", random.randf())
+				_idlers.add(Transform3D(Skier.facing(way, up), at), "board_sit", i * 0.37)
 	# Small groups in the village and by the flags.
 	var groups: Array[Vector3] = [Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-436, 0, 446)]
 	_gather(Vector3(-60, 0, 786), 24.0, 22, random)

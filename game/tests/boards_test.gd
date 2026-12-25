@@ -286,3 +286,113 @@ func test_choice_is_kept() -> void:
 	Journey.settings.gear = "no such thing"
 	_game.apply_settings()
 	_check(_rider.gear.id == "skis", "something unknown means skis")
+
+
+# --- Choosing ------------------------------------------------------------------------------------
+
+
+func _press_at(at: Vector2, by_finger: bool) -> void:
+	for is_down: bool in [true, false]:
+		var event: InputEvent
+		if by_finger:
+			var touch := InputEventScreenTouch.new()
+			touch.position = at
+			touch.pressed = is_down
+			event = touch
+		else:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.position = at
+			click.pressed = is_down
+			event = click
+		Input.parse_input_event(event.xformed_by(get_viewport().get_final_transform()))
+		await _wait(0.05)
+
+
+func test_choose_at_a_rack() -> void:
+	var screen := _game.gear_screen
+	var cards := screen.picker._cards
+	var rack := _land.racks[0].origin
+	_put(Vector2(rack.x + 1.2, rack.z), Vector2(rack.x, rack.z))
+	await _wait(0.3)
+	_check(screen.is_at_rack(_rider), "a rack is close")
+	await _tap("interact")
+	_check(screen.visible and get_tree().paused, "the choice opens and time stops")
+	_check(cards[0].has_focus(), "the skis are chosen")
+	await _tap("ui_right")
+	_check(cards[1].has_focus(), "a key or a pad moves on")
+	await _tap("ui_accept")
+	_check(_rider.gear.id == "snowboard", "and takes the snowboard")
+	await _tap("ui_accept")
+	_check(Journey.settings.gear_look == 1, "once more is the next design")
+	await _press_at(cards[2].get_global_rect().get_center(), false)
+	_check(_rider.gear.id == "surfer", "the mouse takes the powder surfer")
+	await _press_at(cards[3].get_global_rect().get_center(), true)
+	_check(_rider.gear.id == "sledge", "a finger takes the sledge")
+	await _tap("pause")
+	_check(not screen.visible and not get_tree().paused, "and on it goes")
+	_put(Vector2(rack.x + 9.0, rack.z), Vector2(rack.x, rack.z))
+	await _wait(0.1)
+	_check(not screen.is_at_rack(_rider), "nothing to choose further away")
+
+
+func test_choose_in_the_menu() -> void:
+	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_game.menu.open()
+	_game.menu.gear_wanted.emit()
+	_check(_game.gear_screen.visible, "the menu leads there too")
+	_game.gear_screen.close()
+	_check(_game.menu.visible and get_tree().paused, "and back to the menu")
+	_game.menu.close()
+	_check(not get_tree().paused, "and out")
+
+
+func test_choose_fits_the_screen() -> void:
+	var window := get_window()
+	var before := window.content_scale_size
+	_game.gear_screen.open()
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(720, 1280)]:
+		window.content_scale_size = size
+		await _wait(0.1)
+		var screen := get_viewport().get_visible_rect()
+		var all := _game.gear_screen.picker.get_parent() as Control
+		_check(
+			screen.encloses(all.get_global_rect()), "fits %s: %s" % [size, all.get_global_rect()]
+		)
+	window.content_scale_size = before
+	_game.gear_screen.close()
+
+
+# --- Others --------------------------------------------------------------------------------------
+
+
+func test_others_ride_them_too() -> void:
+	var crowd: Crowd = _game.get_node("Crowd")
+	var boards := 0
+	var sledges := 0
+	for skier in crowd._skiers:
+		if skier is Skater:
+			continue
+		boards += int(skier.moves == Skier.ON_BOARD)
+		sledges += int(skier is Sledger)
+	var all := crowd._skiers.filter(func(s: Skier) -> bool: return s is not Skater).size()
+	print("  %d on the runs: %d boards, %d sledges" % [all, boards, sledges])
+	_check(absf(boards / float(all) - 0.33) < 0.06, "a third rides a snowboard")
+	_check(sledges > 5 and sledges < all / 6, "and a few a sledge")
+
+
+func test_others_spin_when_bumped() -> void:
+	var crowd: Crowd = _game.get_node("Crowd")
+	for skier in crowd._skiers:
+		if skier is Sledger:
+			skier.act = Skier.Act.SKI
+			_check(not skier.hit(Vector3.RIGHT, 9.0), "a sledger stays on")
+			var turned := 0.0
+			var last := skier.place.basis.orthonormalized()
+			for i in 80:
+				skier.move(1.0 / FPS, _land, _rider)
+				var now := skier.place.basis.orthonormalized()
+				turned += last.z.angle_to(now.z)
+				last = now
+			_check(turned > 5.0 and turned < 8.0, "but goes round once (%.1f)" % turned)
+			return

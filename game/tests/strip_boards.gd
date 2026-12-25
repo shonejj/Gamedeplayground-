@@ -226,11 +226,43 @@ func _on_the_chair() -> void:
 		_with(id)
 		_rider.place(_game.lifts[1]._stop_spots[0], 0.0)
 		_game.hud.ride_wanted.emit(true)
-		for i in 60:
+		for i in 200:
 			await _wait(0.25)
-			if _rider.state == Rider.State.RIDE and _rider.height > 8.0:
+			if _rider.state == Rider.State.RIDE:
 				break
+		await _wait(6.0)
 		await _eight(id + "_chair", 2.6, 4.8, 0.2, 0.02)
+
+
+## Half a turn in the air and landing the other way round, then pressing the tail.
+func _switch() -> void:
+	_with("snowboard", "Moonlight", 0.4, 14.0)
+	_rider.position.y += 3.5
+	_rider._leave_ground()
+	await _wait(0.1)
+	_rider.whirl(Vector2(1, 0))
+	await _eight("switch", 2.4, 5.0, 1.0, 0.14)
+	Input.action_press("trick")
+	await _wait(0.4)
+	await _eight("switch_press", 1.9, 4.6, 1.0, 0.08)
+	Input.action_release("trick")
+
+
+## Down a steep place on one edge, to and fro.
+func _leaf() -> void:
+	_with("snowboard", "Moonlight", 0.4, 0.5)
+	var form := _game.land.round_at(_rider.position.x, _rider.position.z)
+	var across := Vector3(form.z, 0.0, -form.y).normalized()
+	for k in 2:
+		_way = 0.0
+		for i in 50:
+			_steer(across * (1.0 if k == 0 else -1.0))
+			await get_tree().physics_frame
+		await _eight("leaf_%s" % "rl"[k], 2.4, 5.0, 1.2, 0.10)
+
+
+func _skis() -> void:
+	await _turns("skis", 2.7)
 
 
 func _falling(id: String) -> void:
@@ -246,3 +278,62 @@ func _board_fall() -> void:
 
 func _sledge_fall() -> void:
 	await _falling("sledge")
+
+
+## What the crowd does on boards and sledges: one picture for each movement, eight moments in a row.
+func _others() -> void:
+	_put(Vector2(-60, 780), Vector2(-60, 900))
+	await _wait(0.3)
+	_game.camera.set_process(false)
+	_game.body.visible = false
+	for other: String in ["Land", "Scenery", "Forest", "Crowd", "Hud"]:
+		_game.get_node(other).visible = false
+	_game.camera.cull_mask = 2
+	var at := _rider.position + Vector3.UP * 60.0
+	var floor_plane := MeshInstance3D.new()
+	floor_plane.mesh = PlaneMesh.new()
+	(floor_plane.mesh as PlaneMesh).size = Vector2(60.0, 30.0)
+	floor_plane.layers = 2
+	_game.add_child(floor_plane)
+	floor_plane.global_position = at
+	var k := 0
+	for move: String in People.MOVES:
+		if not (move.begins_with("board_") or move.begins_with("sledge_")):
+			continue
+		var made: Array[Node] = []
+		var spots: Array[Transform3D] = []
+		for i in 8:
+			spots.append(Transform3D(Basis(Vector3.UP, 2.4), at + Vector3(i * 1.75, 0.0, 0.0)))
+		var people := Kit.many(_game, "sledge", spots)
+		people.multimesh = people.multimesh.duplicate()
+		people.multimesh.instance_count = 0
+		people.multimesh.use_custom_data = true
+		people.multimesh.mesh = People.mesh(0)
+		people.material_override = People.material(true)
+		people.multimesh.instance_count = 8
+		for i in 8:
+			people.multimesh.set_instance_transform(i, spots[i])
+			people.multimesh.set_instance_color(i, Color("e0713c").srgb_to_linear())
+			var loops: bool = People.MOVES[move][1] == 0.0
+			var t := i / (8.0 if loops else 7.0)
+			var row := People.moment(move, t, 3) if loops else People.moment_once(move, t, 3)
+			people.multimesh.set_instance_custom_data(i, row)
+		made.append(people)
+		if move.begins_with("sledge_"):
+			made.append(Kit.many(_game, "sledge", spots))
+		for node: VisualInstance3D in made:
+			node.layers = 2
+		_game.camera.position = at + Vector3(6.1, 2.2, 9.0)
+		_game.camera.fov = 22.0
+		_game.camera.look_at(at + Vector3(6.1, 0.7, 0.0))
+		get_viewport().disable_3d = false
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var shot := get_viewport().get_texture().get_image()
+		shot.save_png(_folder.path_join("others_%d.png" % k))
+		get_viewport().disable_3d = true
+		for node in made:
+			node.queue_free()
+		k += 1
+	_game.camera.set_process(true)
+	_game.body.visible = true

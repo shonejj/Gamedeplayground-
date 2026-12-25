@@ -176,10 +176,11 @@ func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
-	var lift := lift_here()
+	# Right in front of a ski rack the rack counts, not the lift behind it.
+	var rack := gear_screen.is_at_rack(rider)
+	var lift := lift_here() if not rack else null
 	if lift == null:
 		var is_lost := _lost > LOST_AFTER
-		var rack := gear_screen.is_at_rack(rider)
 		hud.offer(false, false, is_lost and not rack, rack)
 		if rack and Input.is_action_just_pressed("interact"):
 			gear_screen.open()

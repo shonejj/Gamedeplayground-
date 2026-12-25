@@ -583,6 +583,7 @@ func _open_wing() -> void:
 	spin = 0.0
 	flip = 0.0
 	grabbing = false
+	tricks.begin()
 	if Vector2(velocity.x, velocity.z).length() > 3.0:
 		_face(velocity)
 	flight.begin(velocity)
