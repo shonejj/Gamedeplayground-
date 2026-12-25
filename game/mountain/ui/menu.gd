@@ -5,6 +5,7 @@ extends CanvasLayer
 signal started
 signal restarted
 signal map_wanted
+signal gear_wanted
 signal rescue_wanted
 signal settings_changed
 
@@ -19,6 +20,7 @@ var _title := VBoxContainer.new()
 var _box := GridContainer.new()
 var _shade := ColorRect.new()
 var _go := Button.new()
+var _gear := Button.new()
 var _wing := Button.new()
 var _sound := Button.new()
 var _music := Button.new()
@@ -58,6 +60,7 @@ func _ready() -> void:
 		[_go, _on_go],
 		[_map, _on_map],
 		[_back, _on_back],
+		[_gear, gear_wanted.emit],
 		[_wing, _on_wing],
 		[_sound, _toggle.bind("sound")],
 		[_music, _toggle.bind("music")],
@@ -90,14 +93,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func show_title() -> void:
 	on_title = true
 	visible = true
-	_refresh()
+	refresh()
 
 
 func open() -> void:
 	visible = true
 	get_tree().paused = true
 	_sure = false
-	_refresh()
+	refresh()
 
 
 func close() -> void:
@@ -106,7 +109,9 @@ func close() -> void:
 	Journey.save()
 
 
-func _refresh() -> void:
+func refresh() -> void:
+	if not visible:
+		return
 	_title.visible = on_title
 	_shade.color.a = 0.0 if on_title else 0.42
 	for button: Button in [_map, _back, _wing, _sound, _music, _blur]:
@@ -114,6 +119,7 @@ func _refresh() -> void:
 	_fill.visible = not on_title and Page.can_fill()
 	_again.visible = not on_title or not Journey.flags.is_empty()
 	_go.text = "Continue" if not on_title or not Journey.flags.is_empty() else "Start"
+	_gear.text = Gear.of(Journey.settings.gear).title
 	_wing.text = "Wing: %s" % WINGS[Journey.settings.wing]
 	_sound.text = "Sounds: %s" % _on_off("sound")
 	_music.text = "Music: %s" % _on_off("music")
@@ -185,7 +191,7 @@ func _toggle(setting: String) -> void:
 	settings_changed.emit()
 	Sfx.play("tap")
 	var focused := get_viewport().gui_get_focus_owner()
-	_refresh()
+	refresh()
 	if focused:
 		focused.grab_focus()
 

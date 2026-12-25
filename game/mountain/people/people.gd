@@ -28,6 +28,15 @@ const MOVES := {
 	"get_up": [36, 1.4],
 	"sway": [32, 1.1],
 	"hail": [24, 0.7],
+	"board_carve": [36, 0.0],
+	"board_wave": [16, 0.7],
+	"board_wobble": [20, 1.1],
+	"board_fall": [32, 1.5],
+	"board_rise": [24, 1.4],
+	"board_sit": [14, 0.0],
+	"sledge_ride": [20, 0.0],
+	"sledge_cheer": [14, 0.7],
+	"sledge_spin": [20, 1.1],
 }
 
 static var _materials: Array[ShaderMaterial] = [null, null]

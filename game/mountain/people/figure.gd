@@ -180,18 +180,28 @@ func fist(i: int) -> Vector3:
 	return (bones[s + POLE].origin - bones[s + HAND].origin).limit_length(0.14)
 
 
+## Which way a joint bends for a limb that points along this line. It changes softly wherever the
+## limb goes, but for the one direction that it never takes. usual: the bend in the opposite one.
+static func easy_bend(line: Vector3, never: Vector3, usual: Vector3) -> Vector3:
+	return usual * (1.0 - line.dot(never)) + (never - line) * line.dot(usual)
+
+
 ## Where an elbow goes by itself when that hand is there: down and out in front of the body, back
-## beside it, out to the side above the head. Never flips over, wherever the hand moves, but for
-## one place behind the back that no hand gets to.
+## beside it, out to the side above the head.
 func easy_elbow(i: int, hand: Vector3) -> Vector3:
 	var side := -1.0 if i == 0 else 1.0
-	var s := LEFT if i == 0 else RIGHT
 	var turn := bones[CHEST].basis
-	var joint := _collar(i, s, hand) * (rest[s + ARM] - rest[s + COLLAR])
+	var joint := shoulder(i, hand)
 	var line := (turn.transposed() * (hand - joint)).normalized()
 	var never := Vector3(-0.497 * side, 0.348, 0.795)
 	var usual := Vector3(0.395 * side, -0.536, 0.488)
-	return turn * (usual * (1.0 - line.dot(never)) + (never - line) * line.dot(usual))
+	return (turn * easy_bend(line, never, usual)).normalized()
+
+
+## Where the upper arm starts when that hand is there.
+func shoulder(i: int, hand: Vector3) -> Vector3:
+	var s := LEFT if i == 0 else RIGHT
+	return _collar(i, s, hand) * (rest[s + ARM] - rest[s + COLLAR])
 
 
 ## The shoulder goes along when the hand reaches up.
@@ -205,13 +215,12 @@ func _collar(i: int, s: int, hand: Vector3) -> Transform3D:
 
 
 func _solve_arm(i: int, s: int) -> void:
-	var side := -1.0 if i == 0 else 1.0
 	var chest := bones[CHEST]
 	bones[s + COLLAR] = _collar(i, s, hands[i])
 	var joint := bones[s + COLLAR] * (rest[s + ARM] - rest[s + COLLAR])
 	var hint := elbows[i]
 	if hint == Vector3.ZERO:
-		hint = chest.basis * Vector3(side * 0.55, -0.75, 0.55)
+		hint = easy_elbow(i, hands[i])
 	var wrist := _reach(i * 2, s + ARM, joint, hands[i], hint)
 	var along := wrist - bones[s + FOREARM].origin
 	var grip := frame(_grip(poles[i], along, chest.basis.x), along) * _fists[i]

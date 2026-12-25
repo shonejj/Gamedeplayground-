@@ -15,6 +15,7 @@ var ascent: Ascent
 
 var steep := 0.0  # metres up per metre ahead
 var softness := 0.0  # 1 in deep snow, where boots sink in
+var is_new := false  # put down somewhere else: the feet start again there
 
 var _walked := 0.0  # seconds
 var _downhill_time := 0.0
@@ -119,6 +120,7 @@ func floor_under(at: Vector3) -> float:
 		var far := Holds.meet(land, at + Vector3.UP * 0.9, Vector3.DOWN, 2.6)
 		if far < INF and far > 0.05:
 			return at.y + 0.9 - far
+		return at.y
 	return land.floor_at(at + Vector3.UP * 0.8)
 
 
@@ -196,4 +198,5 @@ func meets_wall_in_air(delta: float) -> bool:
 
 ## Fell, flew off or took a lift.
 func leave() -> void:
+	is_new = true
 	ascent.let_go()

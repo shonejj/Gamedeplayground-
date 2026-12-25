@@ -46,6 +46,9 @@ func _watch(seconds: float) -> Watch:
 			)
 		for bone in bones:
 			seen.is_sound = seen.is_sound and bone.is_finite()
+		if _rider.state != Rider.State.WALK:
+			before.clear()  # flying and skiing are looked at in other tests
+			continue
 		for i in Figure.COUNT:
 			var part := i - (Figure.LEFT if i < Figure.RIGHT else Figure.RIGHT)
 			if before.is_empty() or (i >= Figure.LEFT and part >= Figure.SKI):
@@ -95,7 +98,8 @@ func _watch_wall(seen: Watch, climbing: Climbing, place: Transform3D) -> void:
 		if not limb.holds():
 			continue
 		holds += 1
-		if climbing._still > Climbing.REST_AFTER:
+		var changes := climbing._icy > 0.05 and climbing._icy < 0.95  # taking the axes out or away
+		if climbing._still > Climbing.REST_AFTER or changes:
 			continue
 		var figure := climbing.figure
 		var at := Vector3.ZERO
@@ -195,6 +199,7 @@ func test_wall_rock_and_ice() -> void:
 			_check(seen.faced > 0.8, "always facing it (%.2f)" % seen.faced)
 			_check(seen.off_wall < 0.14, "hands and toes hold it (%.2f m)" % seen.off_wall)
 			_check(seen.least >= 2, "never less than two holds (%d)" % seen.least)
+			_check(seen.turned < 0.9, "no bone snaps (%.2f)" % seen.turned)
 			_check(seen.held > seen.on_wall * 0.5, "mostly three (%d)" % seen.held)
 			_check(seen.is_sound, "no broken numbers")
 			_let_go()
@@ -215,6 +220,7 @@ func test_wall_sideways_and_down() -> void:
 		_check(seen.on_wall > 80, "%s: still on the wall" % key)
 		_check(gone.length() > 1.4, "%s moves along it (%.1f m)" % [key, gone.length()])
 		_check(seen.faced > 0.8, "with the face to it (%.2f)" % seen.faced)
+		_check(seen.turned < 1.1, "no bone snaps (%.2f, %s)" % [seen.turned, seen.turned_bone])
 		_check(seen.off_wall < 0.16, "holding on (%.2f m)" % seen.off_wall)
 	_let_go()
 	var there := _rider.position
@@ -248,15 +254,19 @@ func test_wall_jumps() -> void:
 func test_wall_over_the_top() -> void:
 	var tops := 0
 	var worst := 0.0
+	var bone := ""
 	var tried := 0
 	for skip in 5:
 		_climb_at(steep(_land, 62.0, 86.0, true, 5.0, skip))
+		await _wait(0.1)  # being put there is a jump, that does not count
 		var seconds := 0.0
 		var got_up := false
 		Input.action_press("move_up")
 		while seconds < 45.0 and not got_up:
 			var seen := await _watch(0.5)
-			worst = maxf(worst, seen.turned)
+			if seen.turned > worst:
+				worst = seen.turned
+				bone = seen.turned_bone + seen.path
 			seconds += 0.5
 			got_up = Ascent.Mode.TOP in seen.modes
 		tried += 1
@@ -266,7 +276,7 @@ func test_wall_over_the_top() -> void:
 		_let_go()
 	print("  %d of %d walls climbed to the top, quickest turn %.2f" % [tops, tried, worst])
 	_check(tops >= 3, "most walls end at an edge that can be climbed over (%d)" % tops)
-	_check(worst < 1.0, "no pose jumps (%.2f)" % worst)
+	_check(worst < 1.0, "no pose jumps (%.2f, %s)" % [worst, bone])
 
 
 func _tell(seen: Watch) -> String:
@@ -363,6 +373,7 @@ static func hang(game: Mountain, place: Array[Vector3]) -> void:
 	rider.position = at
 	if not rider.afoot.ascent.grab(place[1], 3.0):
 		print("  nothing to hold on to")
+	rider.cut()
 	game.camera.snap()
 
 

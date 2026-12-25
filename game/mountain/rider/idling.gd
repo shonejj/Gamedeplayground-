@@ -46,7 +46,7 @@ func step(delta: float, stands: bool) -> int:
 	_quits = _quits or not stands
 	var long: float = HABITS[habit]
 	if _quits:
-		_much = move_toward(_much, 0.0, delta * 4.0)
+		_much = move_toward(_much, 0.0, delta * 3.2)
 	else:
 		_much = clampf(minf(_t, long - _t) * 2.4, 0.0, 1.0)
 	if _t >= long or (_quits and _much <= 0.0):
@@ -149,4 +149,4 @@ func place_hands(f: Figure) -> void:
 		# Round the body, not through it.
 		way += Vector3(side * 0.10, 0.0, -0.08) * sin(much * PI)
 		f.hands[i] = way
-		f.elbows[i] = f.elbows[i].normalized().lerp(f.easy_elbow(i, way).normalized(), much)
+		f.elbows[i] = f.elbows[i].normalized().lerp(f.easy_elbow(i, way), much)

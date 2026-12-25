@@ -20,11 +20,14 @@ var idling := Idling.new()
 
 var _feet: Array[Foot] = [Foot.new(), Foot.new()]
 var _phase := 0.0
+var _late := 0.0  # how far back and arms are behind the feet, which start wherever they stand
 var _speed := 0.0  # a little late, so that nothing jumps
+var _swings := 0.0  # the same for the arms, which get going later than the legs
 var _steep := 0.0
 var _moves := false
 var _is_new := true
 var _was_on_wall := false
+var _rests := 1.0  # hands resting on the poles
 var _crawl := 0.0  # 0 upright, 1 on hands and feet
 var _palms: Array[Palm] = [Palm.new(), Palm.new()]
 var _tips: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  # of the poles, in the world
@@ -45,6 +48,7 @@ class Foot:
 class Palm:
 	var at := Vector3.ZERO
 	var from := Vector3.ZERO
+	var shown := Vector3.ZERO  # where the hand is drawn: it gets there softly
 	var is_down := false
 
 
@@ -79,14 +83,19 @@ func take_pose(delta: float) -> void:
 		body.soften(0.30)
 		if on_wall:
 			climbing.begin()
+	elif on_wall and rider.afoot.is_new:
+		body.soften(0.30)
+		climbing.begin()
 	if on_wall:
+		rider.afoot.is_new = false
 		climbing.take_pose(delta)
 		return
 	figure.knees = [Vector3.ZERO, Vector3.ZERO]
 	figure.elbows = [Vector3.ZERO, Vector3.ZERO]
 	var place := body._frame.global_transform
-	if _is_new or _feet[0].stands.origin.distance_squared_to(place.origin) > 6.0:
+	if _is_new or rider.afoot.is_new:
 		_is_new = false
+		rider.afoot.is_new = false
 		_moves = false
 		_speed = 0.0
 		for i in 2:
@@ -95,9 +104,11 @@ func take_pose(delta: float) -> void:
 			_feet[i].pitch = 0.0
 	var velocity := Vector3(rider.velocity.x, 0.0, rider.velocity.z)
 	_speed = lerpf(_speed, velocity.length(), 1.0 - exp(-11.0 * delta))
+	_swings = lerpf(_swings, _speed, 1.0 - exp(-7.0 * delta))
+	_late *= exp(-7.0 * delta)
 	_steep = lerpf(_steep, rider.afoot.steep, 1.0 - exp(-6.0 * delta))
 	_crawl = move_toward(_crawl, 1.0 if rider.climbing else 0.0, delta * 3.5)
-	figure.has_poles = _crawl < 0.3
+	figure.has_poles = _crawl < 0.3 and rider.gear.kind == Gear.Kind.SKIS
 	var stands := velocity.length() <= STILL
 	if stands:
 		_stand(place, delta)
@@ -123,23 +134,31 @@ func take_pose(delta: float) -> void:
 				RiderBody.SIZE
 			)
 			free[i] = Stride.in_air(foot.t)
-		figure.feet[i] = Transform3D(turned * at.basis, back * at.origin)
+		var sole := back * at.origin
+		sole.y = minf(sole.y, 0.46)
+		figure.feet[i] = Transform3D(turned * at.basis, sole)
 	_carry_trunk(place)
+	# Nobody sinks lower than that, not even with one foot on a step far above the other.
+	var least := figure.hips.origin.y - 0.33
 	Stride.settle(figure, free)
+	figure.hips.origin.y = maxf(figure.hips.origin.y, least)
 	body._look_around(0.0)
 	idling.bend(figure)
 	figure.solve_trunk()
 	for i in 2:
-		Stride.set_arm(figure, i, _phase, _speed)
+		Stride.set_arm(figure, i, _phase - _late, _swings)
 		figure.hands[i] += body._arms.at * 0.35
-	if _speed < 1.5:
+	_rests = move_toward(_rests, 1.0 - smoothstep(0.3, 1.5, _speed), delta * 5.0)
+	if _rests > 0.0:
 		_rest_hands()
 	idling.place_hands(figure)
 	var ways := place.basis.orthonormalized()
 	for i in 2:
 		_hold_pole(i, place, ways, delta)
 		if _crawl > 0.0:
-			_support(i, place, back)
+			_support(i, place, back, delta)
+		else:
+			_palms[i].shown = place * figure.hands[i]
 	figure.solve_limbs()
 
 
@@ -162,7 +181,9 @@ func _on_ground(at: Vector3) -> Vector3:
 ## A boot flat on the ground there, or a little deep in the snow.
 func _print(at: Vector3, place: Transform3D, i: int) -> Transform3D:
 	var side := -1.0 if i == 0 else 1.0
-	at.y = rider.afoot.floor_under(at)
+	# A boot does not go down over an edge or up a wall by itself.
+	var high := place.origin.y
+	at.y = clampf(rider.afoot.floor_under(at), high - 0.5, high + 0.5)
 	var up := Vector3.UP
 	if land.deck_at(at + Vector3.UP * 0.3) == null:
 		up = Vector3.UP.slerp(land.normal_at(at.x, at.z, 0.4), 0.9)
@@ -220,7 +241,9 @@ func _choose_first(place: Transform3D, way: Vector3, stays: float) -> void:
 		first = 0
 	elif way.dot(place.basis.x) < -0.5:
 		first = 0
+	var before := _phase
 	_phase = fposmod(p - 0.5 * first, 1.0)
+	_late = wrapf(_late + _phase - before, -0.5, 0.5)
 	for foot in _feet:
 		foot.u = 0.45
 
@@ -272,7 +295,7 @@ func _stand(place: Transform3D, delta: float) -> void:
 
 ## Hips and back, with what the speed, a turn or a landing does to them.
 func _carry_trunk(place: Transform3D) -> void:
-	Stride.set_trunk(figure, _phase, _speed, _steep)
+	Stride.set_trunk(figure, _phase - _late, _speed, _steep)
 	var shaken := body._hips.at
 	var pushed := place.basis.orthonormalized().transposed() * body._shaken
 	var into := clampf(-pushed.z, -30.0, 30.0) * smoothstep(0.0, 1.0, _speed + 0.4)
@@ -295,13 +318,14 @@ func _carry_trunk(place: Transform3D) -> void:
 
 ## Standing, the hands rest on the poles.
 func _rest_hands() -> void:
-	var much := 1.0 - smoothstep(0.3, 1.5, _speed)
+	var much := smoothstep(0.0, 1.0, _rests)
 	var from := figure.shoulders()
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var rests := from * Vector3(side * 0.27, -0.41, -0.15)
 		figure.hands[i] = figure.hands[i].lerp(rests, much)
-		figure.elbows[i] = figure.elbows[i].lerp(Vector3(side * 0.4, -0.3, 1.0), much)
+		var elbow := figure.easy_elbow(i, figure.hands[i])
+		figure.elbows[i] = figure.elbows[i].normalized().lerp(elbow, much)
 
 
 ## Walking, each pole is set down beside the other foot and stays there until the hand has passed
@@ -330,7 +354,7 @@ func _hold_pole(i: int, place: Transform3D, ways: Basis, delta: float) -> void:
 
 
 ## On a steep slope the hands come down in front, each together with the foot of the other side.
-func _support(i: int, place: Transform3D, back: Transform3D) -> void:
+func _support(i: int, place: Transform3D, back: Transform3D, delta: float) -> void:
 	var side := -1.0 if i == 0 else 1.0
 	var palm := _palms[i]
 	var p := fposmod(_phase + 0.5 * i + 0.5, 1.0)
@@ -354,7 +378,8 @@ func _support(i: int, place: Transform3D, back: Transform3D) -> void:
 	if now.distance_to(next) > 1.6:
 		palm.at = next
 		now = next
-	var fist := back * now + Vector3(0.0, 0.05, 0.0)
+	palm.shown = palm.shown.lerp(now, 1.0 - exp(-14.0 * delta))
+	var fist := back * palm.shown + Vector3(0.0, 0.05, 0.0)
 	var much := smoothstep(0.0, 1.0, _crawl)
 	figure.hands[i] = figure.hands[i].lerp(fist - figure.fist(i), much)
 	figure.elbows[i] = figure.elbows[i].lerp(Vector3(side * 0.7, -0.2, 0.8), much)

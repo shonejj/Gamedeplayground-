@@ -32,6 +32,7 @@ enum {
 	LOOK
 }
 
+const TAP := 0.34  # seconds a pole touches the snow before a turn
 const SIZE := 1.25  # people are a little larger than life, or you would lose sight of them
 const WING_TIME := 0.7
 const BLADE := Figure.BLADE_HIGH
@@ -86,6 +87,7 @@ const SITTING: Array[float] = [
 @export var rider: Rider
 
 var figure := Figure.new()
+var ride: RidePoses  # boards and sledges
 var gait: Gait
 var wing: MeshInstance3D
 var wing_open := 0.0
@@ -112,6 +114,9 @@ var _hang := 0.90  # height of the hips when they are not carried by the feet
 var _push_before := 0.0
 var _strokes := 0
 var _weight := 0.0  # which skate carries the body: -1 the left one, 1 the right one
+var _edge := 0.0  # -1 while turning left, 1 right
+var _tap := 0.0  # seconds left of a pole's touch
+var _is_down := [false, false]
 var _old: Array[Transform3D] = []  # the pose before the last change, fading out
 var _fade := 0.0
 var _fade_time := 0.3
@@ -137,6 +142,7 @@ func _ready() -> void:
 			child.custom_aabb = AABB(Vector3(-3, -2, -3), Vector3(6, 6, 6))
 	for i in 2:
 		_blades.append(Kit.put(_frame, "skate_blade", "sky"))
+	ride = RidePoses.new(self)
 	wing = Kit.put(self, "wing", "wing")
 	wing.visible = false
 	rider.landed.connect(_on_landed)
@@ -161,6 +167,8 @@ func _on_fell(push: Vector3) -> void:
 ## Where the skis touch the snow, for tracks and spray. Empty while they do not.
 func skis_on_snow() -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
+	if rider.gear.kind != Gear.Kind.SKIS:
+		return out
 	if _state == Rider.State.SKI and rider.land.deck_at(rider.position) == null:
 		for foot in figure.feet:
 			out.append(_frame.global_transform * foot)
@@ -185,6 +193,7 @@ func _process(delta: float) -> void:
 	var state := rider.state
 	if state != _state:
 		_change(state)
+	ride.begin(delta)
 	_turn(delta)
 	_feel(delta)
 	var goal := _skating_pose() if rider.on_skates else _goal_pose()
@@ -194,6 +203,7 @@ func _process(delta: float) -> void:
 	if state == Rider.State.FALL:
 		_tumble.step(delta, rider.land, Rider.GRAVITY, rider.visible_position)
 		_tumble.pose(figure, _frame.global_transform)
+		ride.fall(delta)
 		figure.solve()
 	else:
 		_take_pose(delta)
@@ -205,6 +215,7 @@ func _process(delta: float) -> void:
 		figure.blend(_old, smoothstep(0.0, 1.0, _fade) / before)
 		_old = figure.bones.duplicate()
 	figure.show()
+	ride.show(delta)
 	gait.climbing.show_gear(_is_on_foot() and rider.afoot.ascent.mode == Ascent.Mode.WALL)
 	for i in 2:
 		_blades[i].visible = rider.on_skates
@@ -223,19 +234,30 @@ func soften(seconds: float) -> void:
 
 func _change(state: Rider.State) -> void:
 	soften(0.55 if _state == Rider.State.FALL else 0.26)
+	ride.change(_state, state)
 	_state = state
 	gait.begin()
-	var is_chair: bool = state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
-	if rider.on_skates:
-		figure.skis = Figure.Skis.HIDDEN
-	elif _is_on_foot():
-		figure.skis = Figure.Skis.CARRIED
-	else:
-		var stands: bool = state == Rider.State.RIDE and not is_chair
-		figure.skis = Figure.Skis.CARRIED if stands else Figure.Skis.WORN
+	wear_skis()
 	if state == Rider.State.GLIDE:
 		_swing.at = Vector3(0.6, 0.0, 0.0)
 		_swing.speed = Vector3.ZERO
+
+
+## Go on from how the body is now, and take so many seconds to get where it should be.
+func fade_from_here(seconds: float) -> void:
+	soften(seconds)
+	ride.keep()
+
+
+## Skis on the feet, on the back or left at home.
+func wear_skis() -> void:
+	var is_chair: bool = _state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
+	if rider.on_skates or rider.gear.kind != Gear.Kind.SKIS:
+		figure.skis = Figure.Skis.HIDDEN
+	elif _is_on_foot() or (_state == Rider.State.RIDE and not is_chair):
+		figure.skis = Figure.Skis.CARRIED
+	else:
+		figure.skis = Figure.Skis.WORN
 
 
 ## Face where the rider is going, lie down into turns, spin and flip in the air.
@@ -254,8 +276,9 @@ func _turn(delta: float) -> void:
 	var across := -rider.bank * 0.75 if rider.drifting else 0.0
 	if rider.braking:
 		across = 1.15 if across > 0.0 or _skid > 0.0 else -1.15
-	_skid = lerpf(_skid, across, 1.0 - exp(-7.0 * delta))
-	_roll = lerpf(_roll, rider.bank * (0.85 if rider.drifting else 0.72), 1.0 - exp(-7.0 * delta))
+	_skid = lerpf(_skid, ride.yaw_for(across), 1.0 - exp(-7.0 * delta))
+	var lean := rider.gear.lean * (1.18 if rider.drifting else 1.0)
+	_roll = lerpf(_roll, rider.bank * lean, 1.0 - exp(-7.0 * delta))
 	var turned := Basis.IDENTITY
 	var middle := Vector3.ZERO
 	if _state == Rider.State.AIR:
@@ -332,14 +355,19 @@ func _skating_pose() -> Array[float]:
 
 
 func _take_pose(delta: float) -> void:
+	if ride.takes_over():
+		ride.pose(delta)
+		return
 	var sits := _state == Rider.State.RIDE and figure.skis == Figure.Skis.WORN
 	var floats := _state == Rider.State.AIR or _state == Rider.State.GLIDE or sits
 	_air = move_toward(_air, 1.0 if floats else 0.0, delta * 7.0)
 	_hang = 0.56 if sits else 0.90
 	if _is_on_foot():
 		gait.take_pose(delta)
+		ride.carry(delta)
 		return
 	figure.has_poles = not (_state == Rider.State.GLIDE or sits or rider.on_skates)
+	figure.has_poles = figure.has_poles and rider.gear.kind == Gear.Kind.SKIS
 	figure.knees = [Vector3.ZERO, Vector3.ZERO]
 	figure.elbows = [Vector3.ZERO, Vector3.ZERO]
 	var lift := 0.0
@@ -377,11 +405,13 @@ func _take_pose(delta: float) -> void:
 		lies * 0.40 - _arms.at.x * 0.8
 	)
 	_look_around(twist)
+	_tap_poles(delta)
 	if _air > 0.0:
 		_dangle_feet(hips)
 	figure.solve_trunk()
 	_hold_hands()
 	figure.solve_limbs()
+	ride.carry(delta)
 
 
 func _look_around(twist: float) -> void:
@@ -400,7 +430,9 @@ func _standing_foot(i: int) -> Transform3D:
 	var side := -1.0 if i == 0 else 1.0
 	var place := _frame.global_transform
 	var turn := Basis(Vector3.UP, _skid)
-	var local := turn * Vector3(side * _pose[STANCE], 0.0, side * _pose[STAGGER])
+	# In a turn the inside ski runs a little ahead.
+	var ahead_by := side * (_pose[STAGGER] - _roll * 0.09)
+	var local := turn * Vector3(side * _pose[STANCE], 0.0, ahead_by)
 	if figure.skis != Figure.Skis.WORN:
 		return Transform3D(Basis(Vector3.UP, -side * 0.18), local)
 	var at := place * local
@@ -474,6 +506,19 @@ func _dangle_feet(hips: Vector3) -> void:
 		figure.feet[i] = figure.feet[i].interpolate_with(there, _air) if _air < 1.0 else there
 
 
+## A quick touch of the pole where a new turn begins.
+func _tap_poles(delta: float) -> void:
+	var edge := signf(rider.bank) if absf(rider.bank) > 0.10 else _edge
+	_tap = maxf(_tap - delta, 0.0)
+	if edge == _edge:
+		return
+	_edge = edge
+	var speed := rider.speed()
+	if _state == Rider.State.SKI and speed > 5.0 and speed < 21.0 and not rider.tucked:
+		_tap = TAP
+		poled.emit()
+
+
 func _hold_hands() -> void:
 	var from := figure.shoulders()
 	var speed := rider.speed()
@@ -494,6 +539,10 @@ func _hold_hands() -> void:
 		elif _state == Rider.State.SKI and not rider.tucked:
 			# The inside hand drops and reaches for the snow, the outside one lifts.
 			hand += Vector3(side * absf(_roll) * 0.08, -side * _roll * 0.20, 0.0)
+			if side == _edge:
+				var tap := sin(_tap / TAP * PI)
+				hand += Vector3(-0.04 * side, 0.02, -0.17) * tap
+				pole = pole.lerp(Vector3(side * 0.10, -1.0, -0.10), tap)
 		elif _state == Rider.State.SKATE and rider.skating.whirl == 0.0:
 			# Arms swing against the legs, and rest wide when the skates just run.
 			var much := rider.skating.effort

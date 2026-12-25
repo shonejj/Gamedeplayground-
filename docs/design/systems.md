@@ -26,6 +26,21 @@ Jump with the stick pushed leaps to holds further up. Jump without it pushes you
 
 **Measured:** the Long Ribbon is 1.8 km and takes about a minute and a half. Top speed on snow is 34 m/s (about 120 km/h).
 
+## Other things to ride on
+
+**Works now:** skis, a snowboard, a powder surfer (a wide board without bindings) and a wooden sledge. You choose at a ski rack in front of any station or in the menu: a picture and a word for each, a second tap shows the next colour. Everything is remembered, also which foot goes in front.
+
+| | Likes | Is slow on | Special |
+|---|---|---|---|
+| Skis | groomed runs | nothing | quickest to turn |
+| Snowboard | everything a little | the flat: one foot pushes | half turns count, then you ride switch; slides down steep places like a leaf |
+| Powder surfer | deep snow | groomed runs and ice | long slow curves, a wave of snow |
+| Sledge | firm snow | deep snow | steers with the feet, brakes with the heels, shouts for joy when it jumps |
+
+Each has its own way of standing, falling, being carried and riding a lift, its own marks in the snow, sounds and grabs. The trick button on the ground lifts one end of the snowboard, and grabs in the air: every press is the next grab.
+
+**Later:** an airboard to lie on (the model is there), rails to slide on.
+
 ## On the ice
 
 **Works now:** Mirror Lake is a place of its own. Skates go on by themselves. There is a round rink with lamps, light strings and benches, a field with two goals and a puck you push with your feet, and a trail of ice lanterns around the lake. Eighteen others skate with you, and some of them spin. The map shows where it is.
@@ -61,11 +76,11 @@ On the ice there are Pirouette, Circle, Figure Eight, Goal, Round the Lake, and 
 
 **Works now:** twelve flags, saved at once. Four flags unlock a second wing colour, eight a third. The pause menu takes you back to the last flag, and the map to any flag you have reached.
 
-**Later:** small finds between the flags (snowmen, lost mittens, lookouts), skis and jackets to choose, little requests from people you meet.
+**Later:** small finds between the flags (snowmen, lost mittens, lookouts), jackets to choose, little requests from people you meet.
 
 ## People
 
-**Works now:** skiers who follow the runs, people standing at stations and in the village, skaters, eight paragliders: more than 400 in all. They have real bodies with joints, lean into their turns, make way, and wave when you pass. Run into somebody and you both wobble or fall, and get up again. In the village people stroll around the square, pull sledges and sit at the tables.
+**Works now:** skiers who follow the runs, a third of them on snowboards and some on sledges, people standing at stations and in the village, skaters, eight paragliders: more than 400 in all. They have real bodies with joints, lean into their turns, make way, and wave when you pass. Run into somebody and you both wobble or fall, and get up again. In the village people stroll around the square, pull sledges and sit at the tables.
 
 **Later:** races you can join, a ski school of tiny children in a line.
 
