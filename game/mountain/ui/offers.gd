@@ -82,6 +82,11 @@ func shows(id: String) -> bool:
 	return button_of(id) != null
 
 
+## Does this button do something here just now?
+func uses(action: String) -> bool:
+	return visible and _choices[KEYS.find(action)].visible
+
+
 func button_of(id: String) -> Button:
 	for choice in _choices:
 		if choice.id == id and choice.is_visible_in_tree():

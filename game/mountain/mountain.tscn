@@ -24,6 +24,9 @@
 
 [ext_resource type="Script" path="res://mountain/land/forest.gd" id="22"]
 [ext_resource type="Script" path="res://mountain/life/soundscape.gd" id="23"]
+[ext_resource type="Script" path="res://mountain/places/things.gd" id="24"]
+[ext_resource type="Script" path="res://mountain/rider/repose.gd" id="25"]
+[ext_resource type="Script" path="res://mountain/rider/snowballs.gd" id="26"]
 
 [sub_resource type="ShaderMaterial" id="soft"]
 shader = ExtResource("18")
@@ -78,6 +81,14 @@ rider = NodePath("../Rider")
 [node name="Rings" type="Node3D" parent="." node_paths=PackedStringArray("rider")]
 script = ExtResource("11")
 rider = NodePath("../Rider")
+
+[node name="Things" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider", "body", "hud", "marks")]
+script = ExtResource("24")
+land = NodePath("../Land")
+rider = NodePath("../Rider")
+body = NodePath("../Body")
+hud = NodePath("../Hud")
+marks = NodePath("../SnowMarks")
 
 [node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider", "marks")]
 script = ExtResource("12")
@@ -146,6 +157,22 @@ layer = 2
 rider = NodePath("../../Rider")
 camera = NodePath("../../Camera")
 hud = NodePath("../../Hud")
+
+[node name="Repose" type="Node" parent="." node_paths=PackedStringArray("rider", "camera", "hud", "touch")]
+script = ExtResource("25")
+rider = NodePath("../Rider")
+camera = NodePath("../Camera")
+hud = NodePath("../Hud")
+touch = NodePath("../Touch/Controls")
+
+[node name="Snowballs" type="Node3D" parent="." node_paths=PackedStringArray("rider", "body", "hud", "marks", "powder", "crowd")]
+script = ExtResource("26")
+rider = NodePath("../Rider")
+body = NodePath("../Body")
+hud = NodePath("../Hud")
+marks = NodePath("../SnowMarks")
+powder = NodePath("../Powder")
+crowd = NodePath("../Crowd")
 
 [node name="MapLayer" type="CanvasLayer" parent="."]
 process_mode = 3

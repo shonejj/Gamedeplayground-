@@ -670,7 +670,7 @@ func _go_to_car(delta: float) -> void:
 	else:
 		var goal := lift.facing() if lift else pastime.facing()
 		heading = lerp_angle(heading, goal, 1.0 - exp(-6.0 * delta))
-		if lift == null and pastime.is_there(self, delta):
+		if lift == null and pastime.is_ready(self, delta):
 			state = State.PASTIME
 			pastime.start()
 			return

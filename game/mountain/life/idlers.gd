@@ -187,6 +187,24 @@ func _touch(person: Person, out: Vector3, deep: float) -> void:
 	rider.meet(away, 0.0, maxf(deep, 0.0) * 0.5)
 
 
+## A snowball at this place, flying this way: whoever it hits staggers a step.
+func struck(at: Vector3, way: Vector3) -> bool:
+	var key := Vector2i(floori(at.x / REACH), floori(at.z / REACH))
+	for person: Person in _spots.get(key, []):
+		var off := at - person.place.origin
+		if off.y < 0.1 or off.y > 2.3 or Vector2(off.x, off.z).length() > 0.55:
+			continue
+		if not person.is_loose:
+			_loosen(person)
+			person.act = "stand"
+			person.time = 0.0
+		if person.act not in ["tumble", "rise"]:
+			person.slide = (way * Vector3(1, 0, 1)).normalized() * 0.9
+			_begin(person, "wobble")
+		return true
+	return false
+
+
 func _begin(person: Person, act: String) -> void:
 	person.before = _pose(person)
 	person.act = act
