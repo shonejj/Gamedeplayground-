@@ -180,38 +180,67 @@ func fist(i: int) -> Vector3:
 	return (bones[s + POLE].origin - bones[s + HAND].origin).limit_length(0.14)
 
 
-func _solve_arm(i: int, s: int) -> void:
+## Which way a joint bends for a limb that points along this line. It changes softly wherever the
+## limb goes, but for the one direction that it never takes. usual: the bend in the opposite one.
+static func easy_bend(line: Vector3, never: Vector3, usual: Vector3) -> Vector3:
+	return usual * (1.0 - line.dot(never)) + (never - line) * line.dot(usual)
+
+
+## Where an elbow goes by itself when that hand is there: down and out in front of the body, back
+## beside it, out to the side above the head.
+func easy_elbow(i: int, hand: Vector3) -> Vector3:
+	var side := -1.0 if i == 0 else 1.0
+	var turn := bones[CHEST].basis
+	var joint := shoulder(i, hand)
+	var line := (turn.transposed() * (hand - joint)).normalized()
+	var never := Vector3(-0.497 * side, 0.348, 0.795)
+	var usual := Vector3(0.395 * side, -0.536, 0.488)
+	return (turn * easy_bend(line, never, usual)).normalized()
+
+
+## Where the upper arm starts when that hand is there.
+func shoulder(i: int, hand: Vector3) -> Vector3:
+	var s := LEFT if i == 0 else RIGHT
+	return _collar(i, s, hand) * (rest[s + ARM] - rest[s + COLLAR])
+
+
+## The shoulder goes along when the hand reaches up.
+func _collar(i: int, s: int, hand: Vector3) -> Transform3D:
 	var side := -1.0 if i == 0 else 1.0
 	var chest := bones[CHEST]
-	# The shoulder goes along when the hand reaches up.
 	var shoulder := chest * (rest[s + ARM] - rest[CHEST])
-	var lifted := clampf((hands[i] - shoulder).dot(chest.basis.y) / 0.45, -0.3, 1.0)
-	var collar := chest.basis * Basis(Vector3.BACK, side * maxf(lifted, 0.0) * 0.42)
-	bones[s + COLLAR] = Transform3D(collar, chest * (rest[s + COLLAR] - rest[CHEST]))
+	var lifted := clampf((hand - shoulder).dot(chest.basis.y) / 0.45, 0.0, 1.0)
+	var turn := chest.basis * Basis(Vector3.BACK, side * lifted * 0.42)
+	return Transform3D(turn, chest * (rest[s + COLLAR] - rest[CHEST]))
+
+
+func _solve_arm(i: int, s: int) -> void:
+	var chest := bones[CHEST]
+	bones[s + COLLAR] = _collar(i, s, hands[i])
 	var joint := bones[s + COLLAR] * (rest[s + ARM] - rest[s + COLLAR])
 	var hint := elbows[i]
 	if hint == Vector3.ZERO:
-		hint = chest.basis * Vector3(side * 0.55, -0.75, 0.55)
+		hint = easy_elbow(i, hands[i])
 	var wrist := _reach(i * 2, s + ARM, joint, hands[i], hint)
 	var along := wrist - bones[s + FOREARM].origin
-	var grip := frame(_grip(poles[i], along, chest.basis.z), along) * _fists[i]
+	var grip := frame(_grip(poles[i], along, chest.basis.x), along) * _fists[i]
 	bones[s + HAND] = Transform3D(grip, wrist)
 	var fist := wrist + grip * (rest[s + POLE] - rest[s + HAND])
 	var pole := frame(poles[i], along) * _fists[i] if has_poles else NOWHERE
 	bones[s + POLE] = Transform3D(pole, fist)
 
 
-## A fist cannot turn so far that a stick in it lies along the arm; the stick then tips in the fist.
-static func _grip(stick: Vector3, along: Vector3, back: Vector3) -> Vector3:
+## A fist cannot turn so far that a stick in it lies along the arm; then the stick tips in the fist.
+## right: of the chest. Going over the arm the stick never makes the hand flip round.
+static func _grip(stick: Vector3, along: Vector3, right: Vector3) -> Vector3:
 	var arm := along.normalized()
 	var pole := stick.normalized()
 	var same := pole.dot(arm)
-	if absf(same) < 0.7:
-		return pole
-	var aside := (
-		pole - arm * same + (back - arm * back.dot(arm)) * smoothstep(0.7, 0.95, absf(same))
-	)
-	return arm * signf(same) * 0.7 + aside.normalized() * 0.714
+	# How a stick lies in the hand of a relaxed arm: back when it hangs, down when it points ahead.
+	var usual := arm.cross(right) + Vector3(0.0, -0.25, 0.0)
+	usual = (usual - arm * usual.dot(arm)).normalized()
+	var aside := pole - arm * same + usual * lerpf(0.2, 1.4, smoothstep(0.45, 0.9, absf(same)))
+	return arm * clampf(same, -0.7, 0.7) + aside.normalized() * 0.75
 
 
 ## Turn an upper and a lower bone so that their end meets a goal. Returns where it got to.

@@ -6,7 +6,17 @@ More on movement, touch controls and mood: [How it feels](feel.md).
 
 ## On foot
 
-**Works now:** walk, jump, climb any rock face, walk on station decks and stairs. Rope bridges sag and sway under you. Boots leave prints. The skis are on your back.
+**Works now:** stroll, jog and run, with boots that roll from heel to toe and stay exactly where they stand. Uphill you lean in and take shorter steps, in deep snow you sink in and lift your knees. Poles are planted when you walk. Stand still and you look around, stretch, warm your hands or brush off the snow. Rope bridges sag and sway under you. Boots leave prints. The skis are on your back.
+
+How you climb depends on how steep it is and what is under you:
+
+| Ground | What you do |
+|---|---|
+| About 40 to 50 degrees | Scramble on hands and feet |
+| Steeper snow and ice | Two ice axes and the front points of your crampons. Now and then you slip a little |
+| Steeper rock | Climb with your hands: always facing the wall, up, sideways and down |
+
+Jump with the stick pushed leaps to holds further up. Jump without it pushes you off the wall, and holding on opens the wing. At the top you press yourself over the edge. Let go of the stick and you hang there, shake out one arm and look down. Fly gently into a wall and you hold on to it.
 
 **Later:** hand-holds that make some walls quicker.
 

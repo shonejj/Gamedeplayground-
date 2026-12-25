@@ -207,7 +207,9 @@ func _follow_direction(delta: float) -> void:
 				quick = 0.7
 				most = 0.6
 			Rider.State.WALK:
-				if rider.afoot.ascent.mode != Ascent.Mode.NONE:
+				if rider.afoot.ascent.mode == Ascent.Mode.TOP:
+					_walked = 0.0
+				elif rider.afoot.ascent.mode == Ascent.Mode.WALL:
 					# A little from the side, so you see the body, the wall and how deep it goes.
 					goal = rider.heading + 0.55 * _beside_wall
 					quick = 1.1

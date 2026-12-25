@@ -29,6 +29,16 @@ This prints how much the player shakes on the screen. On all four runs it is und
 .tools/godot --headless --fixed-fps 60 --path game res://tests/measure.tscn -- smooth
 ```
 
+## Walking and climbing
+
+Nothing is a recorded animation. `people/stride.gd` says where every part of the body is at each moment of two steps, after how people really walk and run: walking, the hips swing over the standing leg like a pendulum on its head, running, they are highest in the air. Hips and shoulders turn against each other, so the head stays calm. `rider/gait.gd` puts the feet on the real ground, `rider/climbing.gd` does the same for hands and feet on a wall.
+
+- A foot that stands does not move, not even a centimetre. Only then a body looks heavy.
+- Steps get longer with speed more than quicker: 2.8 steps a second at 5 m/s, 3.1 at 8 m/s.
+- On a wall a hand, the opposite foot, the other hand and the other foot let go in turns, so mostly three of them hold on.
+- The cliffs you see are models that stick out of the height data by some metres. So `rider/holds.gd` follows a straight line to the stone that is drawn, and the hands reach for that.
+- "Up" on the stick is up the wall, whatever the view does.
+
 ## Boards and sledges
 
 - A board has one long edge. Changing it goes through a short flat moment, so it answers a little later than skis and then draws one clean line. Toe side stands tall, heel side sits down.
