@@ -16,7 +16,15 @@ var points := 0
 var learned := {}
 ## quality: -1 lets the game choose, 0 to 3 from the best picture to the simplest one.
 var settings := {
-	"sound": true, "music": true, "blur": false, "rumble": true, "quality": -1, "wing": 0
+	"sound": true,
+	"music": true,
+	"blur": false,
+	"rumble": true,
+	"quality": -1,
+	"wing": 0,
+	"gear": "skis",
+	"gear_look": 0,
+	"goofy": false
 }
 ## How rich a picture this device manages, see quality.gd.
 var look := {}

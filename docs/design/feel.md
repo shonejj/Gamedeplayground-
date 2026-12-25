@@ -29,6 +29,14 @@ This prints how much the player shakes on the screen. On all four runs it is und
 .tools/godot --headless --fixed-fps 60 --path game res://tests/measure.tscn -- smooth
 ```
 
+## Boards and sledges
+
+- A board has one long edge. Changing it goes through a short flat moment, so it answers a little later than skis and then draws one clean line. Toe side stands tall, heel side sits down.
+- The body stands sideways but the eyes go where it goes. After a half turn in the air the other foot is in front, and nothing jumps round.
+- Slow and steep, nobody turns the nose downhill by themselves: the board slides on its edge to the side you point to.
+- The powder surfer is only quicker where the snow is deep. That is a reason to leave the run.
+- The sledge is there for laughing. Nobody else falls off theirs, they spin round with both arms up.
+
 ## Skating
 
 Walk onto Mirror Lake and the skates go on by themselves, or come in slowly on skis. Skating has its own small set of rules in `rider/skating.gd`:

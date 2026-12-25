@@ -5,6 +5,9 @@ extends RefCounted
 
 enum Act { SKI, WAVE, WOBBLE, TUMBLE, RISE }
 const MOVE: Array[String] = ["carve", "wave", "wobble", "tumble", "rise"]
+const ON_BOARD: Array[String] = [
+	"board_carve", "board_wave", "board_wobble", "board_fall", "board_rise"
+]
 
 const WIGGLE := 0.085  # radians of a turn for each metre downhill
 const HARD := 6.5  # hit faster than this, people fall
@@ -20,6 +23,7 @@ var sway: float
 var phase: float
 var style: int
 var lane := -1  # where its tracks are drawn, or -1
+var number := 0  # among those with a sledge
 var greeted := 0.0
 
 var act := Act.SKI
@@ -80,7 +84,7 @@ func pass_by(delta: float, land: Land) -> void:
 	var at := found[0]
 	at.y = land.height_at(at.x, at.z)
 	velocity = found[1] * pace
-	_turn = _upright(found[1], land.normal_at(at.x, at.z, 2.0))
+	_turn = facing(found[1], land.normal_at(at.x, at.z, 2.0))
 	place = Transform3D(_turn.scaled_local(Vector3.ONE * size), at)
 
 
@@ -96,7 +100,7 @@ func move(delta: float, land: Land, rider: Rider) -> void:
 		at.y = land.height_at(at.x, at.z)
 		up = land.normal_at(at.x, at.z, 2.0)
 		place.origin = at
-		_turn = _turn.slerp(_upright(-_turn.z, up), 1.0 - exp(-6.0 * delta))
+		_turn = _turn.slerp(facing(-_turn.z, up), 1.0 - exp(-6.0 * delta))
 		if act == Act.TUMBLE and _time > People.MOVES.tumble[1] + 0.35:
 			start(Act.RISE)
 		elif act == Act.RISE and _time > People.MOVES.rise[1]:
@@ -113,7 +117,7 @@ func move(delta: float, land: Land, rider: Rider) -> void:
 		at.y = land.height_at(at.x, at.z)
 		up = land.normal_at(at.x, at.z, 2.0)
 		place.origin = at
-		_turn = _turn.slerp(_upright(found[1], up), 1.0 - exp(-9.0 * delta))
+		_turn = _turn.slerp(facing(found[1], up), 1.0 - exp(-9.0 * delta))
 		if act != Act.SKI and _time > (1.5 if act == Act.WAVE else People.MOVES.wobble[1]):
 			start(Act.SKI)
 	velocity = (place.origin - before).limit_length(pace * 1.5) / maxf(delta, 0.001)
@@ -129,7 +133,7 @@ func hit(out: Vector3, hard: float) -> bool:
 	if hard > HARD:
 		_slide = (velocity * 0.55 - out * hard * 0.55).limit_length(8.0)
 		_slide.y = 0.0
-		_turn = _upright(_slide, Vector3.UP)
+		_turn = facing(_slide, Vector3.UP)
 		start(Act.TUMBLE)
 		return true
 	_drift -= out * 0.5
@@ -165,7 +169,7 @@ func _path() -> Array[Vector3]:
 	return found
 
 
-static func _upright(ahead: Vector3, up: Vector3) -> Basis:
+static func facing(ahead: Vector3, up: Vector3) -> Basis:
 	var flat := ahead - up * ahead.dot(up)
 	return Basis.looking_at(flat if flat.length() > 0.01 else Vector3.FORWARD, up)
 

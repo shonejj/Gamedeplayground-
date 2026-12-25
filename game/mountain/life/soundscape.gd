@@ -24,12 +24,24 @@ const HITS := {
 	"leap": [2, 60.0],
 	"stroke": [5, 40.0],
 	"puck": [3, 90.0],
+	"strap": [2, 40.0],
+	"whee": [3, 70.0],
 	"titmouse": [4, 160.0],
 	"chough": [4, 420.0],
 }
 ## Loops that stay around you, and those that have a place, with how far they carry.
 const AROUND: Array[String] = [
-	"glide", "powder", "carve", "scrape", "rush", "whistle", "flutter", "wind", "forest", "blade"
+	"glide",
+	"powder",
+	"carve",
+	"scrape",
+	"rush",
+	"whistle",
+	"flutter",
+	"wind",
+	"forest",
+	"blade",
+	"rattle"
 ]
 const PLACED := {"motor": 9.0, "village": 34.0, "passing": 4.0}
 
@@ -96,7 +108,7 @@ func _ready() -> void:
 	_outside = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Outside"), 0)
 	var pad: Array = Land.places.pads.village
 	(_loops.village as Node3D).position = Vector3(pad[0], pad[1] + 3.0, pad[2])
-	rider.jumped.connect(func() -> void: _at_feet("leap", 0.55))
+	rider.jumped.connect(_on_jumped)
 	rider.landed.connect(_on_landed)
 	rider.fell.connect(func(_push: Vector3) -> void: _at_feet("tumble", 0.9))
 	rider.bumped.connect(_on_bumped)
@@ -193,6 +205,8 @@ func _mix() -> Dictionary:
 		_pitch("powder", 0.82 + 0.38 * fast)
 		_pitch("carve", 0.82 + 0.40 * fast + 0.18 * _ice)
 		_pitch("scrape", 0.85 + 0.30 * fast)
+		if rider.gear.kind != Gear.Kind.SKIS:
+			_mix_gear(mix, moving, firm, fast)
 	elif rider.state == Rider.State.SKATE:
 		var spin := clampf(absf(rider.skating.whirl) / Skating.WHIRL, 0.0, 1.0)
 		var quick := clampf(speed / Skating.SPRINT, 0.0, 1.0)
@@ -224,6 +238,23 @@ func _mix() -> Dictionary:
 	return mix
 
 
+## One wide board sounds deeper than two skis. A sledge hisses and rattles.
+func _mix_gear(mix: Dictionary, moving: float, firm: float, fast: float) -> void:
+	if rider.gear.kind == Gear.Kind.SLEDGE:
+		mix.rattle = moving * (0.22 + 0.36 * firm)
+		mix.glide *= 0.35
+		mix.carve *= 0.25
+		if rider.braking:
+			mix.scrape = moving * 0.6
+		_pitch("rattle", 0.80 + 0.45 * fast)
+		return
+	var deep := 0.86 if rider.gear.kind == Gear.Kind.BOARD else 0.72
+	if rider.gear.kind == Gear.Kind.SURFER:
+		mix.powder = minf(mix.powder * 1.35, 1.0)
+	for id: String in ["glide", "powder", "carve", "scrape"]:
+		_loops[id].pitch_scale *= deep
+
+
 ## Lift motors and passing skiers: one player each, moved to whoever is nearest.
 func _follow_places() -> void:
 	var here := rider.visible_position
@@ -253,6 +284,12 @@ func _call_birds(delta: float) -> void:
 
 func _at_feet(id: String, loud: float) -> void:
 	_hit(id, rider.position, loud)
+
+
+func _on_jumped() -> void:
+	_at_feet("leap", 0.55)
+	if rider.gear.kind == Gear.Kind.SLEDGE and not rider.on_skates and rider.speed() > 6.0:
+		_at_feet("whee", 0.32)
 
 
 func _on_landed(hard: float) -> void:

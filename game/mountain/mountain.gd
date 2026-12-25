@@ -10,6 +10,8 @@ const LOST_AFTER := 7.0
 var is_ready := false  # everything has been drawn once
 var lifts: Array[Lift] = []
 
+var gear_screen := GearScreen.new()
+
 var _veil := Veil.new()
 var _flight := TitleFlight.new()
 var _lost := 0.0
@@ -38,6 +40,7 @@ func _ready() -> void:
 		add_child(lift)
 		lifts.append(lift)
 	add_child(_veil)
+	add_child(gear_screen)
 	if Loading.now == null:
 		_veil.cover()
 	hud.ride_wanted.connect(_ride)
@@ -47,6 +50,7 @@ func _ready() -> void:
 	menu.started.connect(_start)
 	menu.restarted.connect(_restart)
 	menu.map_wanted.connect(_open_map)
+	gear_screen.picked.connect(apply_settings)
 	menu.settings_changed.connect(apply_settings)
 	map.closed.connect(func() -> void: get_tree().paused = false)
 	Input.joy_connection_changed.connect(_on_pad_changed)
@@ -148,6 +152,8 @@ func apply_settings() -> void:
 	_music.set_on(settings.music)
 	_quality.apply()
 	body.set_wing(["wing", "wing_b", "wing_c"][int(settings.wing)])
+	rider.is_goofy = settings.goofy
+	rider.take(Gear.of(settings.gear))
 
 
 func _input(event: InputEvent) -> void:
@@ -176,13 +182,18 @@ func _process(_delta: float) -> void:
 
 
 func _show_touch() -> void:
-	touch.visible = Keys.device == Keys.Device.TOUCH and not menu.visible and not map.visible
+	var is_busy := menu.visible or map.visible or gear_screen.visible
+	touch.visible = Keys.device == Keys.Device.TOUCH and not is_busy
 
 
 func _physics_process(delta: float) -> void:
 	if not rider.is_physics_processing():
 		return
 	_notice_lost(delta)
+	if gear_screen.is_at_rack(rider):
+		# Right in front of a ski rack the rack counts, not the lift behind it.
+		hud.offer("gear", "Take another", gear_screen.open, 3)
+		return
 	if _lost > LOST_AFTER:
 		hud.offer("rescue", "Back to the last flag", _rescue, -1)
 	var lift := lift_here()

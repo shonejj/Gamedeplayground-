@@ -8,18 +8,15 @@ const WINGS: Array[String] = ["Sky", "Sunset", "Berry"]
 ## Flags needed for each wing colour.
 const WING_FLAGS: Array[int] = [0, 4, 8]
 const PAINT: Array[Color] = [Color("6f9cf2"), Color("f59a3c"), Color("ef5a5e")]
-const PICKER := "res://mountain/ui/gear_picker.gd"
 
-var _picker: Control
+var _picker := GearPicker.new()
 var _wings: Array[Button] = []
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 20)
-	if ResourceLoader.exists(PICKER):
-		_picker = (load(PICKER) as GDScript).new()
-		_picker.connect("picked", changed.emit)
-		add_child(_picker)
+	_picker.picked.connect(changed.emit)
+	add_child(_picker)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -38,10 +35,7 @@ func _ready() -> void:
 
 
 func focus_here() -> void:
-	if _picker and _picker.has_method("focus_here"):
-		_picker.call("focus_here")
-	else:
-		_wings[int(Journey.settings.wing)].grab_focus()
+	_picker.focus_here()
 
 
 func refresh() -> void:
