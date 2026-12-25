@@ -404,7 +404,7 @@ func _place_hand(i: int, hold: Vector3, stands: float) -> void:
 	var from := figure.shoulder(i, hand)
 	var near := 0.26 - hand.distance_to(from)
 	hand.z -= maxf(near, 0.0) * 2.0 * (1.0 - stands) * sin(limb.t * PI) * (1.0 - axe)
-	hand.z = minf(hand.z, lerpf(from.z - lerpf(0.20, 0.15, axe), hand.z, stands))
+	hand.z = minf(hand.z, lerpf(from.z - lerpf(0.20, 0.10, axe), hand.z, stands))
 	figure.hands[i] = hand
 	figure.elbows[i] = figure.easy_elbow(i, hand)
 	var flat := Vector3(side, -0.15, 0.25).lerp(Vector3(side * 0.3, 0.0, 1.0), stands)
