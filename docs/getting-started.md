@@ -39,7 +39,8 @@ docker compose -f tools/docker/compose.yaml run --rm toolbox tools/build_assets.
 | `tools/check.sh lift wing` | Only the mountain tests with "lift" or "wing" in the name |
 | `tools/build_assets.sh` | Rebuild the mountain, models, sounds and music |
 | `tools/export.sh web` | Build one platform (or several: `web linux android`) |
-| `node tools/web_test.cjs build/web` | Test the web build in a real browser, as a computer and as a phone held both ways (needs `npm i playwright`) |
+| `node tools/web_test.cjs build/web` | Test the web build in a real browser: as a computer, as a phone held both ways, with a bad net, and for a long time (needs `npm i playwright`) |
+| `node tools/web_measure.cjs build/web phone` | Count what the web build downloads and how much memory it takes |
 | `tools/engine/build_web_engine.sh` | Build the small engine of the browser version again (rarely needed) |
 | `tools/look.sh --play build/look ski glide` | Take pictures of short played scenes |
 | `tools/listen.sh build/listen` | Record and measure the sound |

@@ -55,6 +55,13 @@ static func fit(window: Window) -> void:
 		window.content_scale_size = Vector2i(base)
 
 
+## How big the name of the game is written, and how far from the top. The same as in web/page.html.
+static func name_place(screen: Vector2) -> Vector2i:
+	if screen.x < screen.y * 1.1:
+		return Vector2i(84, 58)
+	return Vector2i(92, 28) if screen.y < 640.0 else Vector2i(112, 58)
+
+
 ## The part of the screen without round corners, camera holes and the line at the bottom.
 static func safe_area(view: Viewport) -> Rect2:
 	var whole := view.get_visible_rect().size

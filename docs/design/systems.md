@@ -88,7 +88,7 @@ On the ice there are Pirouette, Circle, Figure Eight, Goal, Round the Lake, and 
 
 ## Runs smoothly
 
-The game measures its own speed. If pictures take too long, it gives up a little beauty in three steps: softer edges first, then the blur, then moving shadows and the broken stone of far cliffs. Phones start one step down.
+The game measures its own speed. If pictures take too long, it first draws a little less sharply, then gives up some beauty in three steps: smooth edges first, then the blur, then moving shadows and the broken stone of far cliffs. When there is time to spare again, it takes them back slowly. Phones start one step down. In the settings you can also choose yourself.
 
 ## Saving
 

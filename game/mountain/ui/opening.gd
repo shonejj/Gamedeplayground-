@@ -13,6 +13,7 @@ const TROUSERS := Color("22335a")
 ## How far everything is, 0 to 1.
 var part := 0.0
 
+var _name: Label
 var _line := PackedVector2Array()
 var _night: Texture2D
 var _dawn: Texture2D
@@ -38,7 +39,10 @@ func _ready() -> void:
 	_puff.fill_to = Vector2(1.0, 0.5)
 	_puff.gradient = Gradient.new()
 	_puff.gradient.colors = [Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0)]
-	add_child(_heading())
+	_name = _heading()
+	add_child(_name)
+	resized.connect(_place_name)
+	_place_name()
 
 
 ## The name as on the title screen, so it stays where it is when this fades away.
@@ -48,8 +52,13 @@ func _heading() -> Label:
 	made.text = "Powderwing"
 	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	made.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	made.offset_top = 58.0
 	return made
+
+
+func _place_name() -> void:
+	var plan := Page.name_place(get_viewport_rect().size)
+	_name.add_theme_font_size_override("font_size", plan.x)
+	_name.offset_top = plan.y
 
 
 func _process(delta: float) -> void:
@@ -58,9 +67,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# The picture fills the screen, whatever its shape, and the middle of it stays in the middle.
+	# The picture fills the screen, whatever its shape. More is cut off below than above the peak.
 	var k := maxf(size.x / PICTURE.x, size.y / PICTURE.y)
-	var from := (size - PICTURE * k) / 2.0
+	var from := (size - PICTURE * k) * Vector2(0.5, 0.2)
 	var all := Rect2(from, PICTURE * k)
 	draw_texture_rect(_start, all, false)
 	draw_texture_rect(_night, all, false, Color(1.0, 1.0, 1.0, smoothstep(0.0, 0.5, _time)))

@@ -149,10 +149,10 @@ func _refresh() -> void:
 ## Name on top, the rest at the bottom, inside of what is safe to use.
 func _arrange() -> void:
 	var safe := Page.safe_area(get_viewport())
-	var is_narrow := safe.size.x < NARROW
-	_name.add_theme_font_size_override("font_size", 84 if is_narrow else 112)
+	var plan := Page.name_place(get_viewport().get_visible_rect().size)
+	_name.add_theme_font_size_override("font_size", plan.x)
 	_name.reset_size()
-	_name.position = Vector2(safe.get_center().x - _name.size.x / 2.0, safe.position.y + 58.0)
+	_name.position = Vector2(safe.get_center().x - _name.size.x / 2.0, safe.position.y + plan.y)
 	var wide := minf(safe.size.x - 24.0, 900.0)
 	_entries.custom_minimum_size.x = wide
 	_front.reset_size()

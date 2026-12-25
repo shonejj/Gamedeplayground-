@@ -21,7 +21,7 @@ html, body {
 	overscroll-behavior: none; touch-action: none;
 	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
-#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; --u: min(100vw / 1280, 100vh / 720); --name: 112; }
+#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; --u: min(100vw / 1280, 100vh / 720); --name: 112; --top: 58; }
 #canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; background: #31476f; }
 #edges {
 	position: fixed; visibility: hidden; pointer-events: none;
@@ -36,7 +36,7 @@ html, body {
 	transition: opacity 1.1s ease; font: 500 20px Soft, ui-rounded, "Segoe UI", system-ui, sans-serif;
 }
 #cover.gone { opacity: 0; pointer-events: none; }
-.view { position: absolute; inset: 0; background: center / cover no-repeat; }
+.view { position: absolute; inset: 0; background: 50% 20% / cover no-repeat; }
 #night { background-image: url(opening_night.webp?v=BUILD_NUMBER), url(OPENING_SMALL); }
 #dawn { opacity: 0; transition: opacity .5s linear; }
 #way { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -53,7 +53,7 @@ html, body {
 .flakes + .flakes { animation-duration: 41s; opacity: .45; }
 @keyframes fall { from { transform: translate(0, 0); } to { transform: translate(-50px, 400px); } }
 h1 {
-	position: absolute; left: 0; right: 0; top: calc(var(--u) * 58); margin: 0; line-height: 1.2;
+	position: absolute; left: 0; right: 0; top: calc(var(--u) * var(--top)); margin: 0; line-height: 1.2;
 	font: 500 calc(var(--u) * var(--name))/1.2 Soft, ui-rounded, system-ui, sans-serif; letter-spacing: 0;
 	text-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 30) #1b2c5490;
 }
@@ -156,7 +156,13 @@ h1 {
 		const isUpright = w < h * 1.1, isPhone = Math.max(w, h) > Math.min(w, h) * 1.5;
 		const unit = (isUpright ? Math.min(w / 640, h / 900) : Math.min(w / 1280, h / 720)) * (!isHandheld ? 1 : isPhone ? 1.3 : 1.12);
 		stage.style.setProperty("--u", unit + "px");
-		stage.style.setProperty("--name", isUpright ? 84 : 112);
+		// Low screens: a smaller name, so that the top of the mountain can be seen below it.
+		const isLow = h / unit < 640;
+		stage.style.setProperty("--name", isUpright ? 84 : isLow ? 92 : 112);
+		stage.style.setProperty("--top", isLow ? 28 : 58);
+		// The way of the skier lies exactly on the picture.
+		const k = Math.max(w / 1600, h / 900);
+		Object.assign(el("way").style, { width: k * 1600 + "px", height: k * 900 + "px", left: (w - k * 1600) / 2 + "px", top: (h - k * 900) * 0.2 + "px" });
 		const sharp = window.gameLook >= 3 ? 1 : 2;
 		const dots = Math.min(window.devicePixelRatio || 1, sharp, Math.sqrt(MOST_DOTS / (w * h)));
 		const cw = Math.round(w * dots), ch = Math.round(h * dots);
