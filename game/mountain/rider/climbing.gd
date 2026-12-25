@@ -12,8 +12,8 @@ const TURNS: Array[float] = [0.0, 0.5, 0.72, 0.22]
 const ROUND := Vector2(1.02, 1.5)
 const HOLDS_ON := Vector2(0.71, 0.58)  # the part of a round that a limb stays where it is
 ## Where hands and feet are at home, in metres from the point the body stands on: right and up.
-const HAND_HOME := Vector2(0.31, 1.86)
-const FOOT_HOME := Vector2(0.25, 0.28)
+const HAND_HOME := Vector2(0.30, 2.16)
+const FOOT_HOME := Vector2(0.25, 0.54)
 ## From the fist to the tip of the axe, in the figure's own metres.
 const AXE := Vector3(0.0, 0.395, -0.17)
 const TOE := Vector3(0.0, 0.0, -0.17)  # from the middle of a sole
@@ -31,6 +31,7 @@ var _place := Transform3D.IDENTITY  # of the figure, on the wall as it is drawn
 var _hips := Vector3.ZERO
 var _pull := Vector3.ZERO  # what the arms add to that
 var _twist := 0.0
+var _hangs := 0.0  # leaning back on straight arms, from 0 to 1
 var _look := Vector2.ZERO
 var _icy := 0.0
 var _still := 0.0
@@ -78,6 +79,7 @@ func begin() -> void:
 		limb.let_go(0.26, 0.05 * TURNS[k] * 4.0)
 	_hips = figure.hips.origin
 	_twist = 0.0
+	_hangs = 0.0
 	_pull = Vector3.ZERO
 
 
@@ -113,7 +115,7 @@ func _home(k: int) -> Vector2:
 	var side := -1.0 if k % 2 == 0 else 1.0
 	var home := HAND_HOME if k < 2 else FOOT_HOME
 	if k < 2:
-		home.y += _icy * 0.52
+		home.y += _icy * 0.26
 	return home * Vector2(side, 1.0)
 
 
@@ -232,7 +234,8 @@ func _reach_over() -> void:
 		var limb := _limbs[k]
 		var side := -1.0 if k % 2 == 0 else 1.0
 		var spot := flat * Vector3(side * (0.36 if k < 2 else 0.17), 0.0, 0.34 if k < 2 else 0.05)
-		spot.y = land.floor_at(spot + Vector3.UP * 0.5)
+		var far := Holds.meet(land, spot + Vector3.UP * 0.7, Vector3.DOWN, 1.6)
+		spot.y += 0.7 - far if far < INF else 0.0
 		limb.at = spot
 		var time := ascent._rise_time
 		if k < 2:
@@ -278,8 +281,12 @@ func _solve(delta: float) -> void:
 		middle += figure.feet[i].origin.x * (1.0 - free[i] * 0.8) * 0.5
 		if not _limbs[i].holds():
 			reach += side * sin(_limbs[i].t * PI)
+	# Hips at the wall and shoulders away from it: straight arms do not get tired. For the next
+	# hold the chest comes close, which makes the reach longer.
+	var is_rock := (1.0 - _icy) * (1.0 - stands)
+	_hangs = lerpf(_hangs, is_rock * (1.0 - absf(reach)), 1.0 - exp(-8.0 * delta))
 	var quick := 1.0 - exp(-13.0 * delta)
-	var goal := Vector3(middle * 0.55, 1.0, lerpf(0.26, 0.34, _icy))
+	var goal := Vector3(middle * 0.55, 1.06, lerpf(0.26, 0.34, _icy))
 	if _still > REST_AFTER:
 		goal += Vector3(0.0, -0.07, 0.07)
 	if ascent.mode == Ascent.Mode.TOP:
@@ -292,11 +299,11 @@ func _solve(delta: float) -> void:
 		(
 			Basis(Vector3.UP, _twist * 0.18)
 			* Basis(Vector3.BACK, _twist * 0.06)
-			* Basis(Vector3.RIGHT, 0.10 * (1.0 - stands) - folds * 0.55)
+			* Basis(Vector3.RIGHT, (0.10 + _hangs * 0.22) * (1.0 - stands) - folds * 0.55)
 		),
 		_hips
 	)
-	figure.bend = Vector3(0.02 + folds * 0.75, _twist * -0.10, _twist * 0.06)
+	figure.bend = Vector3(0.02 + folds * 0.75 - _hangs * 0.06, _twist * -0.10, _twist * 0.06)
 	Stride.settle(figure, free)
 	_look_about(delta, stands)
 	figure.solve_trunk()
@@ -317,10 +324,10 @@ func _pull_up(back: Transform3D, quick: float) -> void:
 			figure.bones[Figure.CHEST] * (Figure.rest[s + Figure.ARM] - Figure.rest[Figure.CHEST])
 		)
 		var to := _wrist(i, back * _limbs[i].now) - shoulder
-		var over := to.length() - 0.47
+		var over := to.length() - 0.465
 		if over > 0.0:
-			more += to.normalized() * minf(over, 0.3) * 0.8
-	_pull = _pull.lerp(more, quick)
+			more += to.normalized() * minf(over, 0.35) * 0.95
+	_pull = _pull.lerp(more, minf(quick * 1.5, 1.0))
 	if _pull.length() > 0.001:
 		figure.hips.origin += _pull
 		figure.solve_trunk()
@@ -350,14 +357,15 @@ func _place_foot(i: int, hold: Vector3, stands: float) -> void:
 
 func _place_hand(i: int, hold: Vector3, stands: float) -> void:
 	var side := -1.0 if i == 0 else 1.0
-	figure.elbows[i] = Vector3(side * 0.9, -0.40, 0.55)
 	if _icy > 0.5:
 		var limb := _limbs[i]
 		var swing := 0.0 if limb.holds() else sin(limb.t * PI) * (1.1 - 0.4 * limb.t)
 		figure.hands[i] = _wrist(i, hold, swing)
+		figure.elbows[i] = figure.easy_elbow(i, figure.hands[i])
 		figure.poles[i] = Basis(Vector3.RIGHT, swing) * Vector3.DOWN
 		return
 	figure.hands[i] = _wrist(i, hold)
+	figure.elbows[i] = figure.easy_elbow(i, figure.hands[i])
 	figure.poles[i] = Vector3(side, -0.15, 0.25).lerp(Vector3(side * 0.3, 0.0, 1.0), stands)
 
 

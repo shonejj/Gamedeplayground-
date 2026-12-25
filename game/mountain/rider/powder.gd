@@ -111,6 +111,9 @@ func _aim(snow: GPUParticles3D, at: Vector3, push: Vector3) -> void:
 
 
 func _on_landed(hard: float) -> void:
+	var ascent := rider.afoot.ascent
+	if ascent.mode == Ascent.Mode.WALL and not ascent.is_icy:
+		return  # bare rock
 	if hard > 2.5 and rider.land.deck_at(rider.position) == null:
 		_throw(hard)
 

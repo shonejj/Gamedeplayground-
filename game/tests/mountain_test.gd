@@ -517,21 +517,22 @@ func test_body_walks_without_sliding() -> void:
 	_put(Vector2(-40, 800), Vector2(-60, 900))
 	Input.action_press("move_up")
 	await _wait(0.8)
-	var before: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-	var still := 0
+	var before: Array[Vector3] = [Vector3.INF, Vector3.INF]
+	var stood := 0
+	var slid := 0.0
 	var frames := 90
 	for i in frames:
 		await _wait(1.0 / FPS)
-		var one_stands := false
 		for k in 2:
-			var foot: Vector3 = _game.body.gait._feet[k].stands.origin
-			one_stands = one_stands or foot.distance_to(before[k]) < 0.01
+			var boot: Variant = _game.body.gait.boot(k)
+			var foot: Vector3 = boot.origin if boot != null else Vector3.INF
+			if foot != Vector3.INF and before[k] != Vector3.INF:
+				stood += 1
+				slid = maxf(slid, foot.distance_to(before[k]))
 			before[k] = foot
-		still += int(one_stands)
-	_check(_rider.speed() > 3.0, "the rider is walking")
-	_check(
-		still > frames * 0.9, "a foot on the snow stays where it is (%d of %d)" % [still, frames]
-	)
+	_check(_rider.speed() > 3.0, "the rider is running")
+	_check(stood > frames * 0.35, "with a foot on the snow again and again (%d)" % stood)
+	_check(slid < 0.01, "which stays where it is (%.3f m)" % slid)
 
 
 func test_body_knees_give_on_landing() -> void:

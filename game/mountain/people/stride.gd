@@ -137,7 +137,7 @@ static func hang_arm(
 	var lower := upper * Basis(Vector3.UP, side * across) * Basis(Vector3.RIGHT, bent)
 	var elbow := shoulder - upper.y * UPPER_ARM
 	f.hands[i] = elbow - lower.y * FOREARM
-	f.elbows[i] = elbow - (shoulder + f.hands[i]) * 0.5
+	f.elbows[i] = (elbow - (shoulder + f.hands[i]) * 0.5).normalized()
 	# A stick in the fist points back and down.
 	f.poles[i] = lower * Vector3(0.0, 0.30, 1.0)
 

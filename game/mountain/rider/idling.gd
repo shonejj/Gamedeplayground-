@@ -24,6 +24,8 @@ var _wait := 3.0
 var _much := 0.0  # how far into the pose the body is
 var _last := ""
 var _quits := false
+var _at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  # the hands, seen from the shoulders
+var _quick := 0.0
 var _random := RandomNumberGenerator.new()
 
 
@@ -40,10 +42,11 @@ func step(delta: float, stands: bool) -> int:
 		return 0
 	var before := _t
 	_t += delta
+	_quick = 1.0 - exp(-11.0 * delta)
 	_quits = _quits or not stands
 	var long: float = HABITS[habit]
 	if _quits:
-		_much = move_toward(_much, 0.0, delta * 6.0)
+		_much = move_toward(_much, 0.0, delta * 4.0)
 	else:
 		_much = clampf(minf(_t, long - _t) * 2.4, 0.0, 1.0)
 	if _t >= long or (_quits and _much <= 0.0):
@@ -87,7 +90,7 @@ func bend(f: Figure) -> void:
 			f.hips.origin += Vector3(0.0, 0.012, -0.05 * long) * much
 			turn = Vector2(0.0, 0.32 * long)
 		"brush":
-			var side := 1.0 if t < 1.9 else -1.0
+			var side := lerpf(1.0, -1.0, smoothstep(1.65, 2.15, t))
 			turn = Vector2(0.50 * side, -0.35)
 			f.bend += Vector3(0.10, 0.18 * side, 0.0) * much
 		"warm":
@@ -136,11 +139,14 @@ func place_hands(f: Figure) -> void:
 			goals[0] = head * Vector3(-0.13, 0.06, -0.12 + sin(t * 9.0) * 0.008)
 		"lean":
 			goals = [from * Vector3(-0.17, -0.30, -0.36), from * Vector3(0.17, -0.30, -0.36)]
+	var back := from.affine_inverse()
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var much := smoothstep(0.0, 1.0, _much)
+		_at[i] = back * goals[i] if much < 0.02 else _at[i].lerp(back * goals[i], _quick)
+		goals[i] = from * _at[i]
 		var way := f.hands[i].lerp(goals[i], much)
 		# Round the body, not through it.
 		way += Vector3(side * 0.10, 0.0, -0.08) * sin(much * PI)
 		f.hands[i] = way
-		f.elbows[i] = f.elbows[i].lerp(Vector3(side * 0.8, -0.5, 0.2), much)
+		f.elbows[i] = f.elbows[i].normalized().lerp(f.easy_elbow(i, way).normalized(), much)

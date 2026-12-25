@@ -198,8 +198,12 @@ func _process(delta: float) -> void:
 	else:
 		_take_pose(delta)
 	if _fade > 0.0:
+		# Bit by bit from the last picture: an arm that has to turn right round never changes its
+		# mind on the way about which side it goes.
+		var before := smoothstep(0.0, 1.0, _fade)
 		_fade = maxf(_fade - delta / _fade_time, 0.0)
-		figure.blend(_old, smoothstep(0.0, 1.0, _fade))
+		figure.blend(_old, smoothstep(0.0, 1.0, _fade) / before)
+		_old = figure.bones.duplicate()
 	figure.show()
 	gait.climbing.show_gear(_is_on_foot() and rider.afoot.ascent.mode == Ascent.Mode.WALL)
 	for i in 2:

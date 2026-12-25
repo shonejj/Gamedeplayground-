@@ -85,7 +85,7 @@ func take_pose(delta: float) -> void:
 	figure.knees = [Vector3.ZERO, Vector3.ZERO]
 	figure.elbows = [Vector3.ZERO, Vector3.ZERO]
 	var place := body._frame.global_transform
-	if _is_new:
+	if _is_new or _feet[0].stands.origin.distance_squared_to(place.origin) > 6.0:
 		_is_new = false
 		_moves = false
 		_speed = 0.0
@@ -155,10 +155,14 @@ func _home(place: Transform3D, i: int) -> Vector3:
 	return place * Vector3(side * lerpf(HOME, 0.065, Stride.running(_speed)), 0.0, 0.0)
 
 
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, rider.afoot.floor_under(at), at.z)
+
+
 ## A boot flat on the ground there, or a little deep in the snow.
 func _print(at: Vector3, place: Transform3D, i: int) -> Transform3D:
 	var side := -1.0 if i == 0 else 1.0
-	at.y = land.floor_at(at + Vector3.UP * 0.8)
+	at.y = rider.afoot.floor_under(at)
 	var up := Vector3.UP
 	if land.deck_at(at + Vector3.UP * 0.3) == null:
 		up = Vector3.UP.slerp(land.normal_at(at.x, at.z, 0.4), 0.9)
@@ -281,9 +285,9 @@ func _carry_trunk(place: Transform3D) -> void:
 	var shift := sin(body._time * 0.55) + 0.35 * sin(body._time * 1.31)
 	hips.origin += Vector3(shift * 0.028, -absf(shift) * 0.008, 0.0) * rest
 	hips.basis = Basis(Vector3.BACK, shift * 0.035 * rest) * hips.basis
-	hips.origin += Vector3(0.0, -0.15, 0.10) * _crawl
-	hips.basis = hips.basis * Basis(Vector3.RIGHT, -0.42 * _crawl)
-	figure.bend += Vector3(0.36 * _crawl, 0.0, -shift * 0.045 * rest)
+	hips.origin += Vector3(0.0, -0.17, 0.06) * _crawl
+	hips.basis = hips.basis * Basis(Vector3.RIGHT, -0.22 * _crawl)
+	figure.bend += Vector3(0.16 * _crawl, 0.0, -shift * 0.045 * rest)
 	figure.hips = hips
 	figure.bend += Vector3(into * 0.004 - shaken.y * 0.9, 0.0, -body._arms.at.x * 0.5)
 	figure.bend.x += sin(body._time * 1.7) * 0.012
@@ -313,7 +317,7 @@ func _hold_pole(i: int, place: Transform3D, ways: Basis, delta: float) -> void:
 		var ahead := 0.10 if _speed > STILL else 0.02
 		var spot := hand + ways * Vector3(side * 0.10, 0.0, -ahead)
 		if not _is_stuck_in[i] or (_speed < STILL and _tips[i].distance_to(spot) > 1.7):
-			_tips[i] = body._on_floor(spot)
+			_tips[i] = _on_ground(spot)
 			if _speed > STILL and not _is_stuck_in[i]:
 				body.poled.emit()
 		want = ways.transposed() * (_tips[i] - hand)
@@ -333,7 +337,7 @@ func _support(i: int, place: Transform3D, back: Transform3D) -> void:
 	var beat := Stride.rate(_speed, _steep)
 	var travel := minf(_speed * PALM_STAYS / beat / RiderBody.SIZE, 0.6)
 	var next := place * Vector3(side * 0.24, 0.0, -PALM - travel * 0.45)
-	next = body._on_floor(next)
+	next = _on_ground(next)
 	var now := palm.at
 	if p < PALM_STAYS and _speed > STILL:
 		if not palm.is_down:

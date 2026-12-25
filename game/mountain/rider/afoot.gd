@@ -113,6 +113,15 @@ func _find_floor(delta: float) -> float:
 	return from.y - far
 
 
+## The same under a boot or a hand.
+func floor_under(at: Vector3) -> float:
+	if _among_rocks:
+		var far := Holds.meet(land, at + Vector3.UP * 0.9, Vector3.DOWN, 2.6)
+		if far < INF and far > 0.05:
+			return at.y + 0.9 - far
+	return land.floor_at(at + Vector3.UP * 0.8)
+
+
 ## Coming from a wall, onto its top or to its foot: do not reach for it again at once.
 func walk_on(seconds: float) -> void:
 	_no_grab = seconds
