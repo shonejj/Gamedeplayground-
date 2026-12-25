@@ -6,6 +6,8 @@ extends Node3D
 
 signal jumped
 signal boarded
+## Let go of the wall for a moment to reach a hold further away.
+signal leapt
 signal bumped
 signal landed(hard: float)
 signal wing_opened
@@ -18,22 +20,10 @@ enum State { WALK, SKI, AIR, GLIDE, WAIT, RIDE, FALL, SKATE, PASTIME }
 const GRAVITY := 13.0
 const EDGE := 985.0  # the wind turns you back here
 
-const WALK_SPEED := 5.4
-const RUN_SPEED := 8.6
-const CLIMB_SPEED := 5.0  # along the slope
 const JUMP := 7.2
-
-const FASTEST := 34.0
-const DRAG := 0.0092  # of the air, on the snow as well as in a jump
-const DRAG_TUCKED := 0.0042
-const CARVE := 29.0  # metres per second squared: how hard the edges can turn you
-const CARVE_DRIFT := 46.0
-const TURN_FASTEST := 3.8  # radians per second, when slow
-const SKATE_SPEED := 8.5  # pushing with the poles
 
 const SKATES_ON := 11.0  # slower than this on the ice, skis make way for skates
 const HOP := 5.5  # skating into a bank of snow faster than this takes you over it
-const TURN_NAMES := {360: "Toe Loop", 540: "Axel", 720: "Double Loop", 900: "Double Axel"}
 
 const WING_ROOM := 1.7  # height needed to open the paraglider
 const HOLD_TO_FLY := 0.32  # seconds the jump button is held for the wing to open by itself
@@ -65,11 +55,16 @@ var is_pushing := false  # with the poles, on the flat
 var height := 0.0  # above the floor
 var updraft := 0.0
 var lift: Lift
+var gear := Gear.of("skis")
+var is_goofy := false  # the right foot in front
+var skiing: Skiing
+var tricks: Tricks
 var flight := Flight.new()
 var skating := Skating.new()
 var on_skates := false  # on the ice, and in a jump from there
 var feats: Feats
-var pastime := Pastime.new()  # sitting down, petting the dog and so on
+var pastime := Pastime.new()  # sitting down, ringing a bell and so on
+var afoot: Afoot
 
 ## Where everything is drawn: between two movement steps, so fast screens see even movement.
 var visible_position := Vector3.ZERO
@@ -81,13 +76,13 @@ var _heading_before := PI
 var _up_before := Vector3.UP
 var _soft := 0.0  # metres the picture still lags behind after a step up or down
 var _soft_before := 0.0
+var _shift := Vector3.ZERO  # the same sideways, after taking hold of a wall
+var _shift_before := Vector3.ZERO
 var _twist := 0.0  # radians the picture still has to turn after facing another way at once
 var _twist_before := 0.0
 
 var _stick := Vector2.ZERO
 var _steer := Vector3.ZERO  # the stick, turned to where the camera looks
-var _turning := 0.0  # radians per second, on skis
-var _walked := 0.0  # seconds
 var _air_time := 0.0
 var _trick_time := 0.0
 var _hold_time := 0.0
@@ -96,8 +91,6 @@ var _jump_wish := 0.0
 var _jump_held := 0.0
 var _has_jumped := false
 var _wing_rest := 0.0
-var _downhill_time := 0.0
-var _climb_rest := 0.0  # no skis for a moment after climbing
 var _bump_rest := 0.0
 var _squeeze := 0.0  # seconds left in which trees let you through
 var _stuck_time := 0.0
@@ -113,7 +106,10 @@ var _leaned := 0.0  # seconds spent pushing against a bank of snow
 
 func _ready() -> void:
 	combo.banked.connect(func(points: int, chain: int) -> void: Journey.bank(points, chain))
+	skiing = Skiing.new(self)
+	tricks = Tricks.new(self)
 	feats = Feats.new(self)
+	afoot = Afoot.new(self)
 
 
 func place(at: Vector3, facing: float) -> void:
@@ -124,10 +120,11 @@ func place(at: Vector3, facing: float) -> void:
 	up = Vector3.UP
 	state = State.WALK
 	lift = null
-	_turning = 0.0
+	skiing.turning = 0.0
 	_squeeze = 0.0
 	bank = 0.0
 	_path.clear()
+	afoot.leave()
 	combo.drop()
 	cut()
 
@@ -141,6 +138,8 @@ func cut() -> void:
 	_soft_before = 0.0
 	_twist = 0.0
 	_twist_before = 0.0
+	_shift = Vector3.ZERO
+	_shift_before = Vector3.ZERO
 	visible_position = position
 	visible_heading = heading
 	visible_up = up
@@ -154,6 +153,32 @@ func _face(way: Vector3) -> void:
 	_twist = wrapf(_twist + by, -PI, PI)
 	_twist_before = wrapf(_twist_before + by, -PI, PI)
 	_heading_before = heading
+
+
+## The other end of the snowboard is its front from now on. Nothing you see changes by that.
+func turn_label() -> void:
+	heading = wrapf(heading + PI, -PI, PI)
+	_heading_before = wrapf(_heading_before + PI, -PI, PI)
+	bank = -bank
+
+
+## Ride on something else from now on.
+func take(wanted: Gear) -> void:
+	if wanted == gear:
+		return
+	gear = wanted
+	skiing.is_switch = false
+	skiing.is_leafing = false
+	skiing.press = 0
+
+
+## Moved at once, but drawn as a quick movement.
+func _slide(by: Vector3) -> void:
+	_before += by
+	_shift -= Vector3(by.x, 0.0, by.z)
+	_shift_before -= Vector3(by.x, 0.0, by.z)
+	_soft -= by.y
+	_soft_before -= by.y
 
 
 func forward() -> Vector3:
@@ -173,6 +198,7 @@ func _process(_delta: float) -> void:
 	var t := Engine.get_physics_interpolation_fraction()
 	visible_position = _before.lerp(position, t)
 	visible_position.y += lerpf(_soft_before, _soft, t)
+	visible_position += _shift_before.lerp(_shift, t)
 	visible_heading = lerp_angle(_heading_before, heading, t) + lerpf(_twist_before, _twist, t)
 	visible_up = _up_before.lerp(up, t).normalized()
 	if state == State.RIDE and _boarding >= 1.0:
@@ -185,6 +211,8 @@ func _physics_process(delta: float) -> void:
 	_up_before = up
 	_soft_before = _soft
 	_soft *= exp(-11.0 * delta)
+	_shift_before = _shift
+	_shift *= exp(-9.0 * delta)
 	_twist_before = _twist
 	_twist *= exp(-8.0 * delta)
 	_stick = Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -199,7 +227,7 @@ func _physics_process(delta: float) -> void:
 	combo.step(delta)
 	match state:
 		State.WALK:
-			_walk(delta)
+			afoot.step(delta)
 		State.SKI:
 			_ski(delta)
 		State.AIR:
@@ -216,6 +244,8 @@ func _physics_process(delta: float) -> void:
 			_skate(delta)
 		State.PASTIME:
 			_enjoy(delta)
+	if state != State.WALK:
+		afoot.leave()
 	on_skates = state == State.SKATE or (on_skates and state == State.AIR)
 	if state not in [State.RIDE, State.WAIT, State.PASTIME]:
 		_turn_back_at_edge(delta)
@@ -231,62 +261,9 @@ func _physics_process(delta: float) -> void:
 # --- On foot -------------------------------------------------------------------------------------
 
 
-func _walk(delta: float) -> void:
-	var push := _steer.length()
-	_walked = _walked + delta if push > 0.7 and not climbing else 0.0
-	# Whoever keeps walking starts to run; the tuck button runs at once.
-	var pace := RUN_SPEED if tucked else lerpf(WALK_SPEED, RUN_SPEED, smoothstep(0.7, 2.2, _walked))
-	var want := _steer * pace
-	climbing = false
-	var form := land.round_at(position.x, position.z)
-	var ground := Vector3(-form.y, 1.0, -form.z).normalized()
-	var deck := land.deck_at(position)
-	if push > 0.1 and deck == null and land.is_ice(position):
-		_start_skating()
-		return
-	if push > 0.1 and deck == null:
-		var dir := _steer / push
-		var rise := form.y * dir.x + form.z * dir.z  # metres up per metre forward
-		if rise > 0.0:
-			want *= lerpf(1.0, 0.62, clampf(rise / 0.8, 0.0, 1.0))
-		if rise > 0.85:
-			# Too steep to walk: use the hands.
-			climbing = true
-			_climb_rest = 0.5
-			want = dir * push * CLIMB_SPEED / sqrt(1.0 + rise * rise) * (1.35 if tucked else 1.0)
-		_climb_rest -= delta
-		var skiable := rise < -0.10 and _climb_rest <= 0.0
-		_downhill_time = _downhill_time + delta if skiable else 0.0
-		if _downhill_time > 0.12:
-			_start_skiing(dir)
-			return
-	elif deck == null and ground.y < 0.55:
-		climbing = true  # hold on to the rock
-	if push > 0.1:
-		var off := wrapf(atan2(-_steer.x, -_steer.z) - heading, -PI, PI)
-		heading += off * (1.0 - exp(-12.0 * delta))
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	flat = flat.lerp(want, 1.0 - exp(-(11.0 if push > 0.1 else 13.0) * delta))
-	if push <= 0.1 and flat.length() < 0.15:
-		flat = Vector3.ZERO
-	velocity = flat
-	position += flat * delta
-	bank = 0.0
-	drifting = false
-	_stay_between_rails()
-	if _takes_off():
-		_leave_ground()
-		return
-	_stand_on(land.floor_at(position))
-	_lean(Vector3.UP.lerp(ground, 0.75 if climbing else 0.12), 9.0, delta)
-	if _jump_wish > 0.0:
-		_jump(JUMP * 0.85)
-
-
 func _start_skiing(dir: Vector3) -> void:
 	state = State.SKI
-	_downhill_time = 0.0
-	_turning = 0.0
+	skiing.turning = 0.0
 	_face(dir)
 	velocity = dir * maxf(3.0, velocity.length())
 
@@ -305,118 +282,19 @@ func _stand_on(bottom: float) -> void:
 
 func _ski(delta: float) -> void:
 	var deck := land.deck_at(position)
-	var form := land.round_at(position.x, position.z)
-	var ground := Vector3(-form.y, 1.0, -form.z).normalized() if deck == null else Vector3.UP
-	_lean(ground, 12.0, delta)
-	var cover := land.cover_at(position.x, position.z)
-	var pull := Vector3.DOWN * GRAVITY
-	pull -= ground * pull.dot(ground)
-	velocity += pull * delta
-
-	var ahead := forward()
-	ahead = (ahead - ground * ahead.dot(ground)).normalized()
-	var side := ahead.cross(ground).normalized()
-	var fast := velocity.dot(ahead)
-	var slip := velocity.dot(side)
-	drifting = Input.is_action_pressed("trick") and absf(fast) > 5.0
-	var off := _choose_turn(fast, pull, delta)
-	heading += _turning * delta
-	# Lean as far as the turn needs.
-	var lies := clampf(-_turning * maxf(fast, 0.0) / CARVE * 1.15, -1.0, 1.0)
-	bank = lerpf(bank, lies, 1.0 - exp(-9.0 * delta))
-
-	# Edges: sideways speed is turned into forward speed, less so in a drift or on ice.
-	var grip := 1.5 if drifting else lerpf(6.5, 1.8, cover.b)
-	var kept := slip * exp(-grip * delta)
-	# Turning keeps most of the energy; a drift scrubs more of it off.
-	var saved := (slip * slip - kept * kept) * (0.60 if drifting else 0.90)
-	fast = (1.0 if fast >= 0.0 else -1.0) * sqrt(fast * fast + saved)
-	slip = kept
-	# Snow and air slow you down, stone much more.
-	var rub := lerpf(0.085, 0.040, cover.g)
-	rub = lerpf(lerpf(rub, 0.22, cover.r), 0.015, cover.b)
-	var drag := DRAG_TUCKED if tucked else DRAG
-	fast = move_toward(
-		fast, 0.0, (rub * GRAVITY + 15.0 * float(braking) + drag * fast * fast) * delta
-	)
-	# On the flat, push with the poles.
-	var push := _steer.length()
-	var uphill := -pull.dot(ahead) / GRAVITY
-	is_pushing = push > 0.3 and absf(off) < 1.2 and fast < SKATE_SPEED and uphill > -0.08
-	if is_pushing and uphill < 0.13:
-		fast += 7.5 * push * (1.0 - fast / SKATE_SPEED * 0.6) * delta + uphill * GRAVITY * delta
-	# Standing still on a slope: edges hold you.
-	if push < 0.15 and absf(fast) < 0.9 and absf(slip) < 0.9:
-		fast = 0.0
-		slip = 0.0
-	skid = side * slip
-	velocity = (ahead * fast + side * slip).limit_length(FASTEST)
-	position += velocity * delta
-	_count_drift(slip, off, delta)
-
+	skiing.step(delta, _steer, deck)
 	_stay_between_rails()
 	if _takes_off():
 		_leave_ground()
 		return
 	_ride_the_snow()
 	if _jump_wish > 0.0:
-		_jump(JUMP)
-		return
-	if deck == null and speed() < SKATES_ON and land.is_ice(position):
+		_jump(gear.jump)
+	elif deck == null and speed() < SKATES_ON and land.is_ice(position):
 		_start_skating()
-		return
-	# Slow and wanting to go uphill, or on a deck: carry on by foot.
-	var rise := 0.0
-	if push > 0.3:
-		rise = (form.y * _steer.x + form.z * _steer.z) / push
-	if speed() < 2.6 and (rise > 0.09 or deck != null):
+	elif skiing.is_over(_steer, deck):
 		state = State.WALK
 		drifting = false
-
-
-## How the skis turn, eased so that they draw curves and never corners. Returns how far the skier
-## wants to turn altogether.
-func _choose_turn(fast: float, pull: Vector3, delta: float) -> float:
-	var push := _steer.length()
-	var off := 0.0
-	var want := 0.0
-	var most := minf(TURN_FASTEST, (CARVE_DRIFT if drifting else CARVE) / maxf(absf(fast), 1.0))
-	if push > 0.15:
-		off = wrapf(atan2(-_steer.x, -_steer.z) - heading, -PI, PI)
-		want = clampf(off * 3.4, -most, most) * minf(push * 1.15, 1.0)
-		braking = absf(off) > 2.2 and fast > 2.5  # pulling back: hockey stop
-	elif fast > 4.0 and pull.length() > 1.0:
-		# Hands off: the skis find their own way down.
-		off = wrapf(atan2(-pull.x, -pull.z) - heading, -PI, PI)
-		want = clampf(off * 0.6, -0.5, 0.5) if absf(off) < 2.0 else 0.0
-	if fast > 6.0 and absf(off) < 1.3:
-		want = clampf(want + _look_out() * most, -most, most)
-	_turning = lerpf(_turning, want, 1.0 - exp(-(11.0 if drifting else 8.5) * delta))
-	return off if push > 0.15 else 0.0
-
-
-## A tree straight ahead? Then the skis turn a little aside, -1 to the right, 1 to the left.
-func _look_out() -> float:
-	var way := velocity.normalized()
-	for t: float in [0.28, 0.55]:
-		var at := position + velocity * t
-		var thing := land.touching(at, 1.5)
-		if thing.z > 0.0:
-			var to := Vector3(thing.x - position.x, 0.0, thing.y - position.z)
-			var aside := way.cross(to).y  # positive when it stands to the left
-			return (-0.55 if aside > 0.0 else 0.55) * (1.0 - t * 0.7)
-	return 0.0
-
-
-func _count_drift(slip: float, off: float, delta: float) -> void:
-	if drifting and absf(slip) + absf(off) * 4.0 > 1.4:
-		_hold_time += delta
-		combo.hold()
-		if _hold_time > 0.7:
-			_hold_time = -0.9
-			combo.add("Powder Drift", 120)
-	else:
-		_hold_time = minf(_hold_time, 0.0) if drifting else 0.0
 
 
 func _lean(toward: Vector3, quick: float, delta: float) -> void:
@@ -440,12 +318,6 @@ func _ride_the_snow() -> void:
 func _takes_off() -> bool:
 	if Vector2(velocity.x, velocity.z).length() < 2.0:
 		return false
-	if state == State.WALK:
-		# Over an edge, not just down a slope.
-		var next := position + velocity * 0.35
-		return (
-			position.y - land.floor_at(next) > 2.4 and position.y - land.floor_at(position) > 0.02
-		)
 	var early := position + velocity * 0.16 + Vector3.DOWN * GRAVITY * 0.0128
 	if early.y - _snow_at(early) < 0.10:
 		return false
@@ -478,6 +350,7 @@ func _leave_ground() -> void:
 	flip = 0.0
 	drifting = false
 	climbing = false
+	tricks.begin()
 
 
 # --- On the ice ----------------------------------------------------------------------------------
@@ -547,18 +420,17 @@ func _meet_banks(delta: float) -> bool:
 func _fall(delta: float) -> void:
 	_air_time += delta
 	velocity.y -= GRAVITY * delta
-	velocity -= velocity * velocity.length() * (DRAG_TUCKED if tucked else DRAG) * delta
+	velocity -= (velocity * velocity.length() * (gear.drag_tucked if tucked else gear.drag) * delta)
 	var trick := Input.is_action_pressed("trick")
-	grabbing = false
+	grabbing = tricks.reach(delta, _stick, trick)
 	if trick:
 		_trick_time += delta
-		_whirl = Vector2(roundf(spin / TAU), roundf(flip / TAU)) * TAU
+		var whole := tricks.whole_turn()
+		_whirl = Vector2(roundf(spin / whole) * whole, roundf(flip / TAU) * TAU)
 		if absf(_stick.x) > 0.4:
-			spin += signf(_stick.x) * (11.0 if on_skates else 7.6) * delta
+			spin += signf(_stick.x) * (11.0 if on_skates else gear.spin) * delta
 		elif absf(_stick.y) > 0.4:
 			flip += signf(_stick.y) * 6.4 * delta
-		else:
-			grabbing = true
 		combo.hold()
 	else:
 		# Let go and you finish the turn by yourself. A swipe asks for a whole one.
@@ -572,12 +444,14 @@ func _fall(delta: float) -> void:
 	position += velocity * delta
 	bank = lerpf(bank, 0.0, 1.0 - exp(-4.0 * delta))
 	_lean(Vector3.UP, 4.0, delta)
+	if afoot.meets_wall_in_air(delta):
+		return
 	if _jump_wish > 0.0 and _air_time < 0.14 and not _has_jumped and not can_open_wing():
 		# Pressed just after the edge: that was meant to be a jump.
-		_jump(JUMP)
+		_jump(gear.jump)
 	elif can_open_wing() and _wing_rest <= 0.0 and (_jump_wish > 0.0 or _jump_held > HOLD_TO_FLY):
 		_open_wing()
-	elif position.y <= _snow_at(position + Vector3.UP * 0.5):
+	elif position.y <= afoot.floor_in_air(position):
 		_land()
 
 
@@ -586,22 +460,22 @@ func whirl(way: Vector2) -> void:
 	if state != State.AIR:
 		return
 	if absf(way.x) > absf(way.y):
-		_whirl.x += signf(way.x) * TAU
+		_whirl.x += signf(way.x) * tricks.whole_turn()
 	else:
 		_whirl.y += signf(way.y) * TAU
 	_trick_time += 0.3
 
 
 func can_open_wing() -> bool:
-	return state == State.AIR and position.y - land.floor_at(position) > WING_ROOM
+	return state == State.AIR and position.y - afoot.floor_in_air(position) > WING_ROOM
 
 
 func _land() -> void:
-	position.y = _snow_at(position + Vector3.UP * 0.5)
+	position.y = afoot.floor_in_air(position)
 	var deck := land.deck_at(position)
 	var ground := land.normal_at(position.x, position.z) if deck == null else Vector3.UP
 	var hit := -velocity.dot(ground)
-	velocity = (velocity + ground * maxf(hit, 0.0)).limit_length(FASTEST)
+	velocity = (velocity + ground * maxf(hit, 0.0)).limit_length(Skiing.FASTEST)
 	var turns := roundi(absf(spin) / TAU * 2.0) * 180
 	var flips := roundi(absf(flip) / TAU)
 	if absf(wrapf(flip, -PI, PI)) > 1.5:
@@ -610,19 +484,11 @@ func _land() -> void:
 		flip = 0.0
 		_fall_over(velocity * 0.7)
 		return
-	if flips > 0:
-		combo.add("Backflip" if flips == 1 else "%d Backflips" % flips, 350 * flips)
-	if turns >= 360:
-		var usual := "%d Spin" % turns
-		combo.add(TURN_NAMES.get(turns, usual) if on_skates else usual, turns)
-	if grabbing or (_trick_time > 0.45 and turns < 360 and flips == 0):
-		combo.add("Grab", 160)
-	if _air_time > 1.1:
-		combo.add("Big Air", int(_air_time * 130.0))
+	tricks.count(turns, flips, flip > 0.0, _air_time)
 	spin = 0.0
 	flip = 0.0
 	grabbing = false
-	_turning = 0.0
+	skiing.turning = 0.0
 	landed.emit(hit)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var is_slow := flat.length() < 3.0
@@ -630,9 +496,13 @@ func _land() -> void:
 		_start_skating()
 	else:
 		state = State.WALK if deck != null or (is_slow and ground.y > 0.97) else State.SKI
+	if deck == null and afoot.catches(_steer, hit):
+		state = State.WALK
 	if state == State.SKI:
 		if hit > 17.0:
 			velocity *= 0.65
+	if state == State.SKI and turns % 360 == 180 and gear.kind == Gear.Kind.BOARD:
+		skiing.is_switch = not skiing.is_switch
 	if state != State.WALK and flat.length() > 5.0 and flat.normalized().dot(forward()) < -0.2:
 		_face(flat)
 
@@ -656,7 +526,7 @@ func _slide_to_rest(delta: float) -> void:
 	bank = 0.0
 	drifting = false
 	if _down <= 0.0:
-		_turning = 0.0
+		skiing.turning = 0.0
 		var ground := land.normal_at(position.x, position.z)
 		if land.deck_at(position) != null or ground.y > 0.97:
 			state = State.WALK
@@ -678,6 +548,7 @@ func _open_wing() -> void:
 	spin = 0.0
 	flip = 0.0
 	grabbing = false
+	tricks.begin()
 	if Vector2(velocity.x, velocity.z).length() > 3.0:
 		_face(velocity)
 	flight.begin(velocity)
@@ -716,7 +587,10 @@ func _glide(delta: float) -> void:
 	velocity = forward() * way.x + Vector3.UP * (way.y + updraft)
 	position += velocity * delta
 	_lean(Vector3.UP, 5.0, delta)
-	bottom = land.floor_at(position)
+	if afoot.meets_wall_in_air(delta):
+		wing_closed.emit()
+		return
+	bottom = afoot.floor_in_air(position)
 
 	_hold_time += delta
 	combo.hold()
@@ -785,7 +659,7 @@ func is_at_car() -> bool:
 
 func _go_to_car(delta: float) -> void:
 	var want := Vector3.ZERO
-	var pace := RUN_SPEED * 1.1 if lift else Pastime.WALK
+	var pace := Afoot.RUN_SPEED * 1.1 if lift else Pastime.WALK
 	if not _path.is_empty():
 		var to := (_path[0] - position) * Vector3(1, 0, 1)
 		if to.length() < (0.5 if _path.size() == 1 else 1.4):

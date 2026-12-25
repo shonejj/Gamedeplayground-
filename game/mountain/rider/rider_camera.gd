@@ -9,6 +9,7 @@ const NEAR_BY := 23.0  # distance on foot
 const SKIING := 27.0
 const GLIDING := 33.0
 const RIDING := 38.0
+const CLIMBING := 28.0
 const SMALL_SCREEN := 0.82  # closer on phones, where everything is smaller
 const VIEW := 52.0
 const LOOK := 0.0052  # radians for each point a finger or the mouse moves
@@ -34,6 +35,7 @@ var _hands_off := 0.0  # seconds before the view turns by itself again
 var _is_held := false  # a finger rests on the picture
 var _spin := Vector2.ZERO  # how fast the player turns the view, radians per second
 var _turning := 0.0
+var _beside_wall := 1.0  # which side of a climber the view is on
 var _way := Vector2.ZERO  # where the rider is going, without the single turns
 var _walked := 0.0
 var _asked := NAN  # a direction to turn to once
@@ -147,6 +149,8 @@ func _follow_direction(delta: float) -> void:
 	if _before == Rider.State.RIDE and state != _before and rider.height < 5.0:
 		turn_to(rider.heading)
 	_before = state
+	if not rider.climbing:
+		_beside_wall = 1.0 if wrapf(yaw - rider.heading, -PI, PI) > 0.0 else -1.0
 	var flat := Vector2(rider.velocity.x, rider.velocity.z)
 	# Linked turns go left and right; what counts is where they lead.
 	var patience := 0.4 if state == Rider.State.GLIDE else 0.9
@@ -184,7 +188,13 @@ func _follow_direction(delta: float) -> void:
 				quick = 0.7
 				most = 0.6
 			Rider.State.WALK:
-				if _walked > 1.2:
+				if rider.afoot.ascent.mode != Ascent.Mode.NONE:
+					# A little from the side, so you see the body, the wall and how deep it goes.
+					goal = rider.heading + 0.55 * _beside_wall
+					quick = 1.1
+					most = 0.9
+					calm = Vector2(0.10, 0.5)
+				elif _walked > 1.2:
 					goal = rider.heading
 					quick = 0.5
 					most = 0.5
@@ -213,6 +223,8 @@ func _place(delta: float) -> void:
 			away = GLIDING
 		Rider.State.RIDE:
 			away = RIDING
+	if rider.climbing:
+		away = CLIMBING
 	if state != Rider.State.RIDE:
 		away += clampf(speed - 12.0, 0.0, 20.0) * 0.30
 	_distance.step(away, 1.1, delta)

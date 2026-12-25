@@ -92,6 +92,8 @@ static func _hands(f: Figure, left: Vector3, right: Vector3, poles := Vector3.DO
 
 
 static func _do(move: String, f: Figure, t: float) -> void:
+	if MovesBoards.pose(move, f, t):
+		return
 	var a := t * TAU
 	match move:
 		"carve":

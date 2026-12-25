@@ -55,6 +55,7 @@ func _ready() -> void:
 	rider.landed.connect(_on_landed)
 	rider.fell.connect(func(_push: Vector3) -> void: _throw(9.0))
 	rider.bumped.connect(_on_bumped)
+	body.touched.connect(_on_touched)
 	_add_shade()
 	_add_tips()
 
@@ -68,6 +69,7 @@ func _process(_delta: float) -> void:
 	var soft := 0.75 if rider.land.is_groomed(rider.position) else 1.0
 	var edge := clampf(skid.length() / 6.0, 0.0, 1.0) + (0.5 if rider.drifting else 0.0)
 	var much := smoothstep(3.0, 14.0, speed) * soft * (0.55 + edge * 1.3) if on_skis else 0.0
+	much *= _by_gear(speed)
 	if falling:
 		much = 0.9
 		edge = 0.6
@@ -82,6 +84,10 @@ func _process(_delta: float) -> void:
 		# The edges push snow outwards, the speed carries it along, the air stops it.
 		var out := skid.limit_length(9.0) * 0.55 + Vector3.UP * (1.2 + speed * 0.07 + edge * 1.5)
 		var at := rider.visible_position - rider.forward() * 0.35 + rider.up * 0.3
+		if rider.gear.is_sideways() and on_skis:
+			# All of it comes off the one edge that cuts, right behind the rear foot.
+			at += body.basis.x * signf(rider.bank) * 0.25 - rider.forward() * 0.25
+			out += body.basis.x * -rider.bank * (2.0 + speed * 0.10) * rider.gear.spray
 		_aim(_clouds, at, out + way * speed * 0.22)
 		_aim(_grains, at, out * 1.25 + way * speed * 0.35)
 
@@ -94,6 +100,15 @@ func _process(_delta: float) -> void:
 	for i in _tips.size():
 		_tips[i].emitting = is_gliding and speed > 7.0
 		_tips[i].global_position = body.wing.global_transform * Vector3(i * 10.4 - 5.2, 5.1, 1.2)
+
+
+## A sledge throws little, unless the heels dig in. A powder surfer in deep snow draws a wave.
+func _by_gear(speed: float) -> float:
+	var gear := rider.gear
+	if gear.kind == Gear.Kind.SLEDGE and rider.braking:
+		return 1.8
+	var turns := absf(rider.bank) * smoothstep(7.0, 16.0, speed)
+	return gear.spray if gear.kind == Gear.Kind.SKIS else gear.spray * (0.7 + 0.9 * turns)
 
 
 func _feed(snow: GPUParticles3D, much: float) -> void:
@@ -118,6 +133,14 @@ func _on_bumped() -> void:
 	_throw(4.0)
 	_shed.position = rider.position + Vector3.UP * 5.5
 	_shed.restart()
+
+
+## An axe goes into the ice.
+func _on_touched(at: Vector3, is_hand: bool, is_ice: bool) -> void:
+	if is_hand and is_ice:
+		_aim(_chunks, at, rider.afoot.ascent.out * 1.6 + Vector3.UP * 0.8)
+		_chunks.amount_ratio = 0.2
+		_chunks.restart()
 
 
 ## Somebody else went down in the snow.

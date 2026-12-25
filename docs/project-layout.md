@@ -46,7 +46,8 @@ docs/                   this website
 |---|---|
 | Move or add a flag | Edit `FLAGS` in `tools/world/make_world.py`, then run it |
 | Change a ski run or a peak | Edit `tools/world/land.py`, then run `make_world.py` |
-| Change how skiing or flying feels | The constants at the top of `rider/rider.gd` |
+| Change how skiing or flying feels | The constants at the top of `rider/skiing.gd` and `rider/flight.gd` |
+| Change a snowboard or sledge, or add another thing to ride on | The numbers in `rider/gear.gd`, how it looks in `rider/ride_poses.gd` and `rider/sledge_poses.gd`, models in `tools/world/kit_boards.py`. Then take new pictures for the choice with `tests/gear_pictures.gd` |
 | Change how skating feels | The constants at the top of `rider/skating.gd` |
 | Change the view | The constants at the top of `rider/rider_camera.gd` |
 | Change light, mist, snowfall or clouds | `land/weather.gd` |

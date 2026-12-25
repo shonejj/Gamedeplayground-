@@ -19,17 +19,34 @@ const HITS := {
 	"clack": [2, 110.0],
 	"door": [1, 60.0],
 	"pole": [3, 40.0],
+	"grab": [4, 40.0],
+	"scuff": [4, 40.0],
+	"axe": [4, 70.0],
+	"kick": [4, 50.0],
+	"pebbles": [2, 70.0],
 	"wing_open": [1, 120.0],
 	"wing_fold": [1, 80.0],
 	"leap": [2, 60.0],
 	"stroke": [5, 40.0],
 	"puck": [3, 90.0],
+	"strap": [2, 40.0],
+	"whee": [3, 70.0],
 	"titmouse": [4, 160.0],
 	"chough": [4, 420.0],
 }
 ## Loops that stay around you, and those that have a place, with how far they carry.
 const AROUND: Array[String] = [
-	"glide", "powder", "carve", "scrape", "rush", "whistle", "flutter", "wind", "forest", "blade"
+	"glide",
+	"powder",
+	"carve",
+	"scrape",
+	"rush",
+	"whistle",
+	"flutter",
+	"wind",
+	"forest",
+	"blade",
+	"rattle"
 ]
 const PLACED := {"motor": 9.0, "village": 34.0, "passing": 4.0}
 
@@ -96,7 +113,7 @@ func _ready() -> void:
 	_outside = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Outside"), 0)
 	var pad: Array = Land.places.pads.village
 	(_loops.village as Node3D).position = Vector3(pad[0], pad[1] + 3.0, pad[2])
-	rider.jumped.connect(func() -> void: _at_feet("leap", 0.55))
+	rider.jumped.connect(_on_jumped)
 	rider.landed.connect(_on_landed)
 	rider.fell.connect(func(_push: Vector3) -> void: _at_feet("tumble", 0.9))
 	rider.bumped.connect(_on_bumped)
@@ -104,6 +121,7 @@ func _ready() -> void:
 	rider.wing_closed.connect(func() -> void: _at_feet("wing_fold", 0.7))
 	rider.wing_opened.connect(_on_wing_opened)
 	body.stepped.connect(_on_stepped)
+	body.touched.connect(_on_touched)
 	body.poled.connect(func() -> void: _at_feet("pole", 0.35))
 	body.stroked.connect(func() -> void: _at_feet("stroke", 0.30 + 0.25 * rider.skating.effort))
 
@@ -193,6 +211,8 @@ func _mix() -> Dictionary:
 		_pitch("powder", 0.82 + 0.38 * fast)
 		_pitch("carve", 0.82 + 0.40 * fast + 0.18 * _ice)
 		_pitch("scrape", 0.85 + 0.30 * fast)
+		if rider.gear.kind != Gear.Kind.SKIS:
+			_mix_gear(mix, moving, firm, fast)
 	elif rider.state == Rider.State.SKATE:
 		var spin := clampf(absf(rider.skating.whirl) / Skating.WHIRL, 0.0, 1.0)
 		var quick := clampf(speed / Skating.SPRINT, 0.0, 1.0)
@@ -222,6 +242,23 @@ func _mix() -> Dictionary:
 	mix.motor = 0.34 * open
 	mix.passing = 0.30
 	return mix
+
+
+## One wide board sounds deeper than two skis. A sledge hisses and rattles.
+func _mix_gear(mix: Dictionary, moving: float, firm: float, fast: float) -> void:
+	if rider.gear.kind == Gear.Kind.SLEDGE:
+		mix.rattle = moving * (0.22 + 0.36 * firm)
+		mix.glide *= 0.35
+		mix.carve *= 0.25
+		if rider.braking:
+			mix.scrape = moving * 0.6
+		_pitch("rattle", 0.80 + 0.45 * fast)
+		return
+	var deep := 0.86 if rider.gear.kind == Gear.Kind.BOARD else 0.72
+	if rider.gear.kind == Gear.Kind.SURFER:
+		mix.powder = minf(mix.powder * 1.35, 1.0)
+	for id: String in ["glide", "powder", "carve", "scrape"]:
+		_loops[id].pitch_scale *= deep
 
 
 ## Lift motors and passing skiers: one player each, moved to whoever is nearest.
@@ -255,6 +292,12 @@ func _at_feet(id: String, loud: float) -> void:
 	_hit(id, rider.position, loud)
 
 
+func _on_jumped() -> void:
+	_at_feet("leap", 0.55)
+	if rider.gear.kind == Gear.Kind.SLEDGE and not rider.on_skates and rider.speed() > 6.0:
+		_at_feet("whee", 0.32)
+
+
 func _on_landed(hard: float) -> void:
 	var on_wood := rider.land.deck_at(rider.position) != null
 	if on_wood or hard < 2.5:
@@ -278,8 +321,20 @@ func _on_wing_opened() -> void:
 
 
 func _on_stepped(at: Vector3) -> void:
-	var loud := 0.16 + 0.16 * clampf(rider.speed() / Rider.RUN_SPEED, 0.0, 1.0)
+	var loud := 0.16 + 0.16 * clampf(rider.speed() / Afoot.RUN_SPEED, 0.0, 1.0)
 	_hit("plank" if rider.land.deck_at(at + Vector3.UP * 0.3) else "step", at, loud)
+
+
+## Hands and feet on a wall.
+func _on_touched(at: Vector3, is_hand: bool, is_ice: bool) -> void:
+	if is_ice:
+		_hit("axe" if is_hand else "kick", at, 0.34 if is_hand else 0.24)
+	elif rider.land.cover_at(at.x, at.z).r < 0.4:
+		_hit("step", at, 0.18)
+	else:
+		_hit("grab" if is_hand else "scuff", at, 0.24 if is_hand else 0.18)
+		if not is_hand and _random.randf() < 0.05:
+			_hit("pebbles", at, 0.35)
 
 
 func _pitch(id: String, pitch: float) -> void:
