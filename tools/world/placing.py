@@ -127,11 +127,33 @@ def inside_run(w, pistes, x, z):
     return deep
 
 
+def skied(run):
+    """The way people really take down a run: they look 24 m ahead and cut its corners, as in life/ski_line.gd."""
+    line = run[:, [0, 2]]
+    here, way, goal, last = line[0].copy(), line[1] - line[0], 0.0, len(line) - 1.0
+    way, out = way / np.hypot(*way), [line[0]]
+    for _ in range(int(last * 4.5)):
+        aim = here
+        while goal < last and np.hypot(*(aim - here)) < 24:
+            goal = min(goal + 0.1, last)
+            i = int(goal)
+            aim = line[i] + (line[min(i + 1, len(line) - 1)] - line[i]) * (goal - i)
+        if goal >= last:
+            break
+        to = aim - here
+        turn = np.clip(np.arctan2(way[0] * to[1] - way[1] * to[0], way @ to), -1 / 3, 1 / 3)
+        way = np.array([way[0] * np.cos(turn) - way[1] * np.sin(turn), way[0] * np.sin(turn) + way[1] * np.cos(turn)])
+        here = here + way * 4
+        out.append(here)
+    return np.array(out)
+
+
 def set_arches(w, h, pistes, wanted):
     """Arches stand across a run with their posts beside it, where the ground is even on both sides."""
     out = []
     for name, spots in wanted.items():
         run, half = w["runs"][name], pistes[name][0] + 2.4
+        people = skied(run)
         for t in spots:
             middle, best = int(t * (len(run) - 3)) + 1, None
             for i in range(max(middle - 14, 1), min(middle + 40, len(run) - 2)):
@@ -140,10 +162,9 @@ def set_arches(w, h, pistes, wanted):
                 ground = [float(at(h, q[0] + side[0] * o, q[2] + side[1] * o)) for o in (-half, 0.0, half)]
                 # Another run beside it, or a drop: no place for a post.
                 feet = [inside_run(w, pistes, q[0] + side[0] * o, q[2] + side[1] * o) for o in (-half, half)]
-                # On a straight stretch: in a bend people come close to the posts.
-                a, b = (run[min(i + 5, len(run) - 1)] - run[i])[[0, 2]], (run[i] - run[max(i - 5, 0)])[[0, 2]]
-                bend = 1 - a @ b / max(np.hypot(*a) * np.hypot(*b), 1e-6)
-                cost = 40 * bend + np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.7)
+                # People swing up to 8 m to each side of their way.
+                near = min(np.hypot(*(people - [q[0] + side[0] * o, q[2] + side[1] * o]).T).min() for o in (-half, half))
+                cost = 30 * (near < 9.6) + np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.7)
                 if best is None or cost < best[0]:
                     best = (cost, [float(q[0]), min(ground), float(q[2])], way, np.ptp(ground))
             if best[3] > 3.5 or best[0] > 25:

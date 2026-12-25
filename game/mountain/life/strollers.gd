@@ -106,6 +106,10 @@ func _find_way(place: String, loop: Vector2) -> PackedVector2Array:
 	cost.fill(INF)
 	cost[0] = 0.0
 	var from: Array[PackedInt32Array] = []
+	# Begin where nothing is in the way, because the ring closes there.
+	var first := 0
+	while first < POINTS and not _is_open(middle + _ring(first, loop)):
+		first += 1
 	for i in range(1, POINTS + 1):
 		var next: Array[float] = []
 		var back := PackedInt32Array()
@@ -117,8 +121,8 @@ func _find_way(place: String, loop: Vector2) -> PackedVector2Array:
 				if cost[j] + bend * bend < best:
 					best = cost[j] + bend * bend
 					came = j
-			var p := middle + _ring(i, loop) * WIDER[k]
-			var before := middle + _ring(i - 1, loop) * WIDER[k]
+			var p := middle + _ring(i + first, loop) * WIDER[k]
+			var before := middle + _ring(i + first - 1, loop) * WIDER[k]
 			var is_open := _is_open(p) and _is_open((p + before) / 2.0)
 			next.append(best + absf(WIDER[k] - 1.0) * 8.0 + (0.0 if is_open else 500.0))
 			back.append(came)
@@ -128,7 +132,7 @@ func _find_way(place: String, loop: Vector2) -> PackedVector2Array:
 	path.resize(POINTS + 1)
 	var k := 0
 	for i in range(POINTS, -1, -1):
-		path[i] = middle + _ring(i, loop) * WIDER[k]
+		path[i] = middle + _ring(i + first, loop) * WIDER[k]
 		k = from[i - 1][k] if i > 0 else 0
 	return path
 
