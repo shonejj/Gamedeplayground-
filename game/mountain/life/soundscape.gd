@@ -80,6 +80,8 @@ func _ready() -> void:
 		for i in int(HITS[id][0]):
 			made.append(load(FOLDER + id + ("_%d.wav" % (i + 1) if HITS[id][0] > 1 else ".wav")))
 		_streams[id] = made
+	if OS.has_feature("web"):
+		_hand_over()
 	for i in VOICES:
 		var voice := AudioStreamPlayer3D.new()
 		voice.bus = &"Outside"
@@ -101,6 +103,15 @@ func _ready() -> void:
 	rider.wing_opened.connect(_on_wing_opened)
 	body.stepped.connect(_on_stepped)
 	body.poled.connect(func() -> void: _at_feet("pole", 0.35))
+
+
+## The browser plays the sounds by itself. Without this it gets each one when it is first heard, and
+## the game stops for a moment.
+func _hand_over() -> void:
+	for made: Array[AudioStream] in _streams.values():
+		for stream in made:
+			if not AudioServer.is_stream_registered_as_sample(stream):
+				AudioServer.register_stream_as_sample(stream)
 
 
 ## Play a single sound at a place in the world.

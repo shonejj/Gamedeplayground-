@@ -304,6 +304,40 @@ index f43d878..b4d9d2e 100644
  	if (!success) {
  		return;
  	}
+diff --git a/main/main.cpp b/main/main.cpp
+index a1352e6..23305fe 100644
+--- a/main/main.cpp
++++ b/main/main.cpp
+@@ -158,6 +158,10 @@
+ #endif // TOOLS_ENABLED && !GDSCRIPT_NO_LSP
+ #endif // MODULE_GDSCRIPT_ENABLED
+ 
++#ifdef WEB_ENABLED
++#include <emscripten/em_asm.h>
++#endif
++
+ /* Static members */
+ 
+ // Singletons
+@@ -4971,7 +4975,18 @@ bool Main::iteration() {
+ 
+ 	const uint64_t ticks = OS::get_singleton()->get_ticks_usec();
+ 	Engine::get_singleton()->_frame_ticks = ticks;
++#ifdef WEB_ENABLED
++	// Movement follows the time the browser gives this picture, not the moment it gets around to us.
++	static uint64_t picture_ticks = ticks;
++	const double late_msec = EM_ASM_DOUBLE({
++		const clock = document.timeline;
++		return clock && clock.currentTime ? performance.now() - clock.currentTime : 0;
++	});
++	picture_ticks = MAX(picture_ticks, ticks - uint64_t(CLAMP(late_msec, 0.0, 50.0) * 1000.0));
++	main_timer_sync.set_cpu_ticks_usec(picture_ticks);
++#else
+ 	main_timer_sync.set_cpu_ticks_usec(ticks);
++#endif
+ 	main_timer_sync.set_fixed_fps(fixed_fps);
+ 
+ 	const uint64_t ticks_elapsed = ticks - last_ticks;
 diff --git a/platform/web/audio_driver_web.cpp b/platform/web/audio_driver_web.cpp
 index 8652fd0..3f03515 100644
 --- a/platform/web/audio_driver_web.cpp
@@ -343,6 +377,42 @@ index 8652fd0..3f03515 100644
  	}
  
  	// Adjust loop start/end to match mix rate.
+diff --git a/platform/web/display_server_web.cpp b/platform/web/display_server_web.cpp
+index 3a5a8c3..c57baa9 100644
+--- a/platform/web/display_server_web.cpp
++++ b/platform/web/display_server_web.cpp
+@@ -1145,7 +1145,11 @@ DisplayServerWeb::DisplayServerWeb(const String &p_rendering_driver, DisplayServ
+ 		attributes.alpha = OS::get_singleton()->is_layered_allowed();
+ 		attributes.antialias = false;
+ 		attributes.majorVersion = 2;
+-		attributes.explicitSwapControl = true;
++		// Straight to the page. Explicit swaps draw into another buffer first, and copying that asks the
++		// graphics card for its state, which makes the browser wait until all drawing is done.
++		attributes.explicitSwapControl = false;
++		attributes.depth = false;
++		attributes.stencil = false;
+ 
+ 		webgl_ctx = emscripten_webgl_create_context(canvas_id, &attributes);
+ 		webgl2_inited = webgl_ctx && emscripten_webgl_make_context_current(webgl_ctx) == EMSCRIPTEN_RESULT_SUCCESS;
+@@ -1198,7 +1202,6 @@ DisplayServerWeb::~DisplayServerWeb() {
+ 	}
+ #ifdef GLES3_ENABLED
+ 	if (webgl_ctx) {
+-		emscripten_webgl_commit_frame();
+ 		emscripten_webgl_destroy_context(webgl_ctx);
+ 	}
+ #endif
+@@ -1514,9 +1517,5 @@ bool DisplayServerWeb::get_swap_cancel_ok() {
+ }
+ 
+ void DisplayServerWeb::swap_buffers() {
+-#ifdef GLES3_ENABLED
+-	if (webgl_ctx) {
+-		emscripten_webgl_commit_frame();
+-	}
+-#endif
++	// The browser shows the picture by itself when the code for it has run.
+ }
 diff --git a/platform/web/js/libs/library_godot_audio.js b/platform/web/js/libs/library_godot_audio.js
 index fb3dce4..9843dbb 100644
 --- a/platform/web/js/libs/library_godot_audio.js

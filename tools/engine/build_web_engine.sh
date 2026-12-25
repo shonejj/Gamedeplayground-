@@ -17,7 +17,7 @@ if [ ! -d godot ]; then
   git -C godot fetch -q --depth 1 https://github.com/godotengine/godot.git "$GODOT_COMMIT"
   git -C godot checkout -q FETCH_HEAD
 fi
-git -C godot checkout -q -- drivers platform
+git -C godot checkout -q -- drivers main platform
 git -C godot apply "$here/web.patch"
 
 [ -d emsdk ] || git clone -q --depth 1 --branch "$EMSCRIPTEN" https://github.com/emscripten-core/emsdk.git
