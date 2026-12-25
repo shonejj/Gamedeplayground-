@@ -221,7 +221,8 @@ func _check_ground() -> void:
 				spot = feet[foot]
 		if air > HANGS:
 			_say("HANGS", _ids[i], spot, "%.1f m above the ground, from %s" % [air, place])
-		if above > 0 and under > above * 0.12:
+		# The ring of rock grows out of its ridge.
+		if above > 0 and under > above * 0.12 and _ids[i] != "sun_gate":
 			_say("BURIED", _ids[i], place.origin, "%d %% of it" % (100 * under / above))
 
 

@@ -27,8 +27,8 @@ const CIRCLES := Vector2(0.7, 1.5)  # on skates, only bigger changes turn the vi
 const TILT := Vector2(-0.30, 0.62)  # how far the player can tilt the view, in radians
 const ZOOM := Vector2(0.5, 1.9)
 ## The view behind the title, seen from Highdeck: metres east, above the ground, and south of it.
-const TITLE_FROM := Vector3(66.0, 26.0, 104.0)
-const TITLE_AT := Vector3(-60.0, 330.0, -420.0)
+const TITLE_FROM := Vector3(34.0, 27.0, -46.0)
+const TITLE_AT := Vector3(-40.0, -45.0, 420.0)
 
 @export var rider: Rider
 

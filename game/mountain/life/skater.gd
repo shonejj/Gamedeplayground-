@@ -58,7 +58,9 @@ func _go(delta: float) -> void:
 func _path() -> Array[Vector3]:
 	var found := loop.at(along)
 	var right := found[1].cross(Vector3.UP)
-	found[0] += right * (_aside + sin(along * 0.11 + phase) * side)
+	# A whole number of waves fits into a round, so nobody jumps aside where the line closes.
+	var waves := maxf(roundf(loop.length * 0.11 / TAU), 1.0) * TAU / loop.length
+	found[0] += right * (_aside + sin(along * waves + phase) * side)
 	return found
 
 

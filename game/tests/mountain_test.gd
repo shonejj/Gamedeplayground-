@@ -115,7 +115,8 @@ func test_trees_stop_you_gently() -> void:
 	for i in range(0, _land.trees.size(), Land.TREE):
 		var at := Vector2(_land.trees[i + 3], _land.trees[i + 11])
 		var is_inside := maxf(absf(at.x), absf(at.y)) < Land.HALF - 160.0
-		if is_inside and _land.normal_at(at.x, at.y + 5.0, 6.0).y > 0.985 and _is_lonely(at):
+		var is_even := _land.normal_at(at.x, at.y + 7.0, 8.0).y > 0.99
+		if is_inside and is_even and _land.trees[i + 5] < 1.0 and _is_lonely(at):
 			tree = at
 			break
 	_put(tree + Vector2(0, 2.0), tree, 9.0)
