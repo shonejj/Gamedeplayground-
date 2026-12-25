@@ -141,7 +141,7 @@ async function rough(browser, server, options, log) {
   });
   await forgetful.page.goto(server.url + "?look=3");
   await isReady(forgetful.page);
-  await forgetful.page.keyboard.press("Enter");
+  await tapStart(forgetful.page);
   await forgetful.page.waitForFunction(() => window.gamePlace);
   await forgetful.context.close();
   return "survived a broken net, two reloads and a browser that keeps nothing";
