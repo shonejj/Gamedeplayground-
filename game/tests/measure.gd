@@ -69,7 +69,7 @@ func _smooth(args: PackedStringArray) -> void:
 	_rider._open_wing()
 	await _watch("glide", 20.0, _weave)
 	var lift: Lift = _game.lifts[0]
-	_rider.place(lift._stop_spots[0] + lift._side * 14.0, 0.0)
+	_rider.place(lift.stations[0].on_deck(25.0, 0.0), 0.0)
 	lift.ask(_rider, true)
 	await _watch("ride", 25.0, func(_t: float) -> void: pass)
 

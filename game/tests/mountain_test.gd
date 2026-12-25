@@ -645,7 +645,7 @@ func test_physics_cabins_swing_and_settle() -> void:
 	var most := 0.0
 	for i in 600:
 		await _wait(1.0 / FPS)
-		for swing in lift._swings:
+		for swing in lift.cars._swings:
 			most = maxf(most, maxf(absf(swing.at.x), absf(swing.at.z)))
 	_check(most > 0.01, "cabins move in the wind and over the towers (%.3f rad)" % most)
 	_check(most < 0.35, "but never swing wildly (%.3f rad)" % most)

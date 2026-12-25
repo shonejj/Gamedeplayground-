@@ -18,6 +18,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 import cliffs
 import land
 import pack
+import ropeway
 from land import CELL, FAR_CELL, FAR_HALF, HALF, N, at, curve, normals
 from noise import fbm, smoothstep
 
@@ -171,67 +172,6 @@ def set_cliffs(w, keep_clear, kinds, rng):
     return np.array(out)
 
 
-def keep_open(walls, pieces, ways):
-    """Leave out walls that stick into a bridge or into the path of a cable car."""
-    out = []
-    for q in walls:
-        points = cliffs.place(pieces[int(q[6])], *q[:6]).reshape(-1, 3)
-        for a, b, beside, below in ways:
-            a, b = np.array(a), np.array(b)
-            flat = (b - a)[[0, 2]]
-            t = (points[:, [0, 2]] - a[[0, 2]]) @ flat / (flat @ flat)
-            line = a + (b - a) * t[:, None]
-            off = np.hypot(points[:, 0] - line[:, 0], points[:, 2] - line[:, 2])
-            if ((t > -0.05) & (t < 1.05) & (off < beside) & (points[:, 1] > line[:, 1] - below)).any():
-                break
-        else:
-            out.append(q)
-    return np.array(out)
-
-
-def string_lift(w, lift, pads):
-    """Pylons stand where a tight cable would touch the hill, plus some to share long spans."""
-    stops = [pads[s] for s in lift["stops"]]
-    a, b = np.array([stops[0][0], stops[0][2]]), np.array([stops[-1][0], stops[-1][2]])
-    length = np.hypot(*(b - a))
-    s = np.arange(0, length, 4.0)
-    p = a + (b - a) * (s / length)[:, None]
-    need = at(w["h"], p[:, 0], p[:, 1]) + 15
-    marks = [np.hypot(q[0] - a[0], q[2] - a[1]) for q in stops]
-    points = [(marks[0], stops[0][1] + 8.0)]
-    for start, end, stop in zip(marks[:-1], marks[1:], stops[1:]):
-        inner = (s > start + 26) & (s < end - 26)
-        chain = [points[-1]]
-        goal = (end, stop[1] + 8.0)
-        for q in [*zip(s[inner], need[inner]), goal]:
-            while len(chain) > 1 and (chain[-1][1] - chain[-2][1]) * (q[0] - chain[-2][0]) <= (
-                q[1] - chain[-2][1]
-            ) * (chain[-1][0] - chain[-2][0]):
-                chain.pop()
-            chain.append(q)
-        full = [chain[0]]
-        for q in chain[1:]:
-            gap = q[0] - full[-1][0]
-            if gap < 38 and q is not chain[-1]:
-                continue
-            if gap < 38:
-                full.pop()
-            before = full[-1]
-            pieces = max(1, int(np.ceil((q[0] - before[0]) / 150)))
-            full += [
-                (before[0] + (q[0] - before[0]) * i / pieces, before[1] + (q[1] - before[1]) * i / pieces)
-                for i in range(1, pieces + 1)
-            ]
-        points += full[1:]
-    supports = []
-    for at_s, top in points:
-        x, z = a + (b - a) * at_s / length
-        near = min(range(len(stops)), key=lambda i: abs(marks[i] - at_s))
-        station = lift["stops"][near] if abs(marks[near] - at_s) < 1 else ""
-        supports.append({"p": [x, top, z], "ground": float(at(w["h"], x, z)), "station": station})
-    return {**lift, "supports": supports}
-
-
 def build_land():
     """The land takes a minute to shape, so keep the result until its recipe changes."""
     here = Path(__file__).parent
@@ -251,7 +191,6 @@ def main():
     w = build_land()
     h, x, z, pads = w["h"], w["x"], w["z"], w["pads"]
     n = normals(h, CELL)
-    lifts = [string_lift(w, lift, pads) for lift in LIFTS]
 
     # Bridges over the gorge, from rim to rim.
     line = curve(land.GORGE)
@@ -324,6 +263,9 @@ def main():
             q, way = w["runs"][name][i], w["runs"][name][i + 1] - w["runs"][name][i - 1]
             arches.append([*q, np.degrees(np.arctan2(way[0], way[2])), land.PISTES[name][0]])
 
+    lifts = ropeway.plan(w, h, LIFTS, houses, bridges, flags, arches, slalom)
+    n = normals(h, CELL)
+
     def rings(points, top, drop):
         path = curve(points, 34.0)
         out = []
@@ -359,9 +301,6 @@ def main():
     clear *= 1 - gaussian_filter(w["ice"], 2) * 1.2
     blocks = [(q[0], q[2], q[3] + 6) for q in pads.values()] + [(q["p"][0], q["p"][2], 13) for q in houses]
     blocks += [(q["p"][0], q["p"][2], 10) for q in flags]
-    for lift in lifts:
-        a, b = (np.array(lift["supports"][i]["p"])[[0, 2]] for i in (0, -1))
-        blocks += [(*(a + (b - a) * t), 9) for t in np.linspace(0, 1, 160)]
     for q in bridges:
         blocks += [(q[e][0], q[e][2], 14) for e in "ab"]
         a, b = np.array(q["a"]), np.array(q["b"])
@@ -370,7 +309,7 @@ def main():
         clear = np.where(np.hypot(x - bx, z - bz) < r, 0, clear)
     vx, _, vz, _ = pads["village"]
     clear = np.where(np.hypot((x - vx) / 1.3, z - vz) < 64, 0, clear)
-    trees, rocks = plant_trees(w, clear, rng), scatter_rocks(w, clear, rng)
+    trees, rocks = ropeway.fell(lifts, plant_trees(w, clear, rng)), scatter_rocks(w, clear, rng)
     fir = [vx, float(at(h, vx, vz)) - 0.25, vz, 1.32, 0.0, 0]  # the big one on the village square, with lights
     trees = np.concatenate([trees, [fir]])
     room = 1 - smoothstep(0.004, 0.05, gaussian_filter(w["piste"], 3.5))
@@ -383,8 +322,7 @@ def main():
     pieces = cliffs.pieces()
     walls = set_cliffs(w, room, len(pieces), rng)
     ways = [(q["a"], q["b"], 3.5, 2.0) for q in bridges]  # from, to, room to each side, room below
-    ways += [(p["p"], q["p"], 6, 10) for lift in lifts for p, q in zip(lift["supports"], lift["supports"][1:])]
-    walls = keep_open(walls, [v for v, _ in pieces], ways)
+    walls = ropeway.keep_open(walls, lambda q: cliffs.place(pieces[int(q[6])][0], *q[:6]).reshape(-1, 3), lifts, ways)
     lids = [v[n[:, 1] > 0.12] for v, n in pieces]
     parts = [pool.submit(cliffs.tops, lids, walls[k::3], h, HALF, CELL) for k in range(3)]
     stand = np.maximum.reduce([part.result() for part in parts])
@@ -490,8 +428,6 @@ def main():
     }
     (OUT / "places.json").write_text(json.dumps(tidy(places), separators=(",", ":")) + "\n")
     print(f"{len(trees)} trees, {len(rocks)} rocks, {len(walls)} walls, {len(houses)} houses, {len(slalom)} flags")
-    for lift in lifts:
-        print(lift["name"], [round(q["p"][1] - q["ground"]) for q in lift["supports"]])
     print("bridges", [(round(float(np.hypot(q["a"][0] - q["b"][0], q["a"][2] - q["b"][2]))), round(q["a"][1] - q["b"][1])) for q in bridges])
 
 

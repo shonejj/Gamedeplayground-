@@ -124,7 +124,7 @@ func _on_run(title: String, at: float) -> Array[Vector2]:
 
 func _ride(lift: Lift, stop: int, up: bool) -> void:
 	_let_go()
-	_rider.place(lift._stop_spots[stop], 0.0)
+	_rider.place(lift.stations[stop].on_deck(10.8, 0.0), 0.0)
 	await _wait(0.2)
 	_check(_game.lift_here() == lift, "%s offers a ride at stop %d" % [lift.plan.name, stop])
 	_game.hud.ride_wanted.emit(up)
@@ -136,10 +136,10 @@ func _ride(lift: Lift, stop: int, up: bool) -> void:
 
 func _until_off(longest: float) -> float:
 	var seconds := 0.0
-	while seconds < longest and _rider.state == Rider.State.RIDE:
+	while seconds < longest and _rider.state in [Rider.State.RIDE, Rider.State.WAIT]:
 		await _wait(0.25)
 		seconds += 0.25
-	await _wait(1.5)
+	await _wait(0.5)
 	return seconds
 
 

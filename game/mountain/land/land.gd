@@ -31,6 +31,7 @@ var ground: ShaderMaterial
 var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
 var trees: PackedFloat32Array
 var tree_table: PackedInt32Array
+var solids := Solids.new()  # walls: houses, stations, railings
 ## Round things to bump into: Vector4(x, z, radius, top) by 8 m square.
 var _solids := {}
 var _heights: PackedFloat32Array  # including the tops of rocks
@@ -365,7 +366,7 @@ func touching(at: Vector3, radius: float) -> Vector4:
 				var overlap := solid.z + radius - Vector2(at.x - solid.x, at.z - solid.y).length()
 				if overlap > best.z:
 					best = Vector4(solid.x, solid.y, overlap, 0.0)
-	return _touching_tree(at, radius, best)
+	return _touching_tree(at, radius, solids.touching(at, radius, best))
 
 
 func _touching_tree(at: Vector3, radius: float, best: Vector4) -> Vector4:

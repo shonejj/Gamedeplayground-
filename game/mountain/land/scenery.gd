@@ -114,11 +114,11 @@ func _add_stations() -> void:
 		var yaw := atan2(first.x - last.x, first.z - last.z)
 		for stop: String in lift.stops:
 			var pad: Array = Land.places.pads[stop]
-			var node := Kit.put(
-				self, "station_big" if stop in ["base", "highdeck"] else "station_small"
-			)
-			node.position = Vector3(pad[0], pad[1], pad[2])
-			node.rotation.y = yaw
+			var id := "station_big" if stop in Station.HALLS else "station_small"
+			for part: String in [id, id + "_glass"]:
+				var node := Kit.put(self, part, "things" if part == id else "glass")
+				node.position = Vector3(pad[0], pad[1], pad[2])
+				node.rotation.y = yaw
 
 
 func _add_bridges() -> void:
