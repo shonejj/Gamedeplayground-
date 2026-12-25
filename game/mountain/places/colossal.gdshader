@@ -14,7 +14,6 @@ varying vec3 facing;
 varying float sun;
 varying float shade;
 varying vec3 lit; // for the light: what shines through, on ice
-varying float shade; // for the light: how open the place is
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
