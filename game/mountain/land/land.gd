@@ -25,6 +25,7 @@ static var places: Dictionary
 
 ## Floors that are not ground: station decks and bridges.
 var decks: Array[Deck] = []
+var ovals: Array[Oval] = []  # swept ice on the lake
 var seats: Array[Transform3D] = []  # where people sit down
 var ground: ShaderMaterial
 var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
@@ -135,6 +136,11 @@ func _enter_tree() -> void:
 	trees = read_rows("trees.bin")
 	tree_table = read_bytes("trees_at.bin").to_int32_array()
 	_cover = read_bytes("cover.bin")
+	for field: String in ["rink", "hockey"]:
+		ovals.append(Oval.new(places.ice[field], places.lake[3]))
+	# Ways in: from the flag, from the far end, and between the two fields.
+	ovals[0].open_at([-13.0, ovals[0].length * 0.25, ovals[0].length * 0.5])
+	ovals[1].open_at([ovals[1].length * 0.25, ovals[1].length * 0.75])
 
 
 func _ready() -> void:
@@ -157,6 +163,9 @@ func _ready() -> void:
 	ground.set_shader_parameter("tracks_tex", load(WORLD + "tracks.png"))
 	ground.set_shader_parameter("lines_tex", load(WORLD + "lines.png"))
 	ground.set_shader_parameter("rock_tex", rock)
+	for id: String in places.ice:
+		var field: Array = places.ice[id]
+		ground.set_shader_parameter(id, Vector4(field[0], field[1], field[2], field[3]))
 	var side := int(2.0 * HALF / CHUNK)
 	var spans := read_rows("spans.bin")
 	for row in side:
@@ -277,7 +286,7 @@ func normal_at(x: float, z: float, reach := 1.5) -> Vector3:
 	return Vector3(dx, 2.0 * reach, dz).normalized()
 
 
-## The floor under a point: ground, deck or bridge.
+## The floor under a point: ground, deck or bridge, or snow swept off the ice.
 func floor_at(at: Vector3) -> float:
 	var height := height_at(at.x, at.z)
 	for deck in decks:
@@ -286,7 +295,7 @@ func floor_at(at: Vector3) -> float:
 		var top := deck.height(at)
 		if top > height and at.y > top - deck.step:
 			height = top
-	return height
+	return height + bank_at(at)
 
 
 func deck_at(at: Vector3) -> Deck:
@@ -305,6 +314,20 @@ func cover_at(x: float, z: float) -> Color:
 	var v := clampi(int((z + HALF) / (2.0 * HALF) * COVER), 0, COVER - 1)
 	var i := (v * COVER + u) * 3
 	return Color.from_rgba8(_cover[i], _cover[i + 1], _cover[i + 2])
+
+
+## Whether this is the bare ice of the lake.
+func is_ice(at: Vector3) -> bool:
+	return cover_at(at.x, at.z).b > 0.55 and at.y < height_at(at.x, at.z) + 0.9
+
+
+## Snow piled up around swept ice, in metres above the ground.
+func bank_at(at: Vector3) -> float:
+	for oval in ovals:
+		var high := oval.bank_at(at)
+		if high > 0.0:
+			return high
+	return 0.0
 
 
 ## Is the ground more level on the other side? Used to put things on the better side of a run.

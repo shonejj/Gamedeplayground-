@@ -31,7 +31,7 @@ func _ready() -> void:
 	_rider = _game.rider
 	_game.get_node("Quality").set_process(false)
 	_game.menu._on_go()
-	for hint: String in ["walk", "ski", "tuck", "trick", "wing", "fold", "ride"]:
+	for hint: String in ["walk", "ski", "tuck", "trick", "wing", "fold", "ride", "whirl"]:
 		Journey.learned[hint] = true
 	_game.camera.closeness = 1.0
 	await get_tree().process_frame
@@ -57,6 +57,9 @@ func _smooth(args: PackedStringArray) -> void:
 			continue
 		_put(_flat(line[2]), _flat(line[4]), 8.0)
 		await _watch("ski " + title, 30.0, _follow_run.bind(line))
+	if wanted == "skate" or wanted == "":
+		_to_the_ice()
+		await _watch("skate", 25.0, _figures)
 	if wanted != "" and wanted != "other":
 		return
 	_put(Vector2(20, -330), Vector2(20, 0), 14.0)
@@ -98,6 +101,21 @@ func _uneven(_args: PackedStringArray) -> void:
 		var b := (spots[i + 1] + spots[i + 2]) / 2.0
 		off.append(spots[i].distance_to(a.lerp(b, (times[i] - t0) / (t1 - t0))))
 	print("uneven pictures: %d, off by %s cm" % [spots.size(), _spread(off, 0.01)])
+
+
+func _to_the_ice() -> void:
+	var rink := (_game.land as Land).ovals[0].middle
+	_put(Vector2(rink.x + 20.0, rink.z), Vector2(rink.x, rink.z), 6.0)
+
+
+## Round and round on the rink, to the left and to the right.
+func _figures(t: float) -> void:
+	var land: Land = _game.land
+	var turn := 0.9 if fmod(t, 12.0) < 6.0 else -0.9
+	var way := _rider.forward().rotated(Vector3.UP, turn)
+	if land.ovals[0].outside(_rider.position) > -5.0:
+		way = _rider.position.direction_to(land.ovals[0].middle)
+	_steer(_rider.position + way * 30.0)
 
 
 func _weave(t: float) -> void:
@@ -204,14 +222,20 @@ func _spread(values: PackedFloat32Array, unit := 1.0) -> String:
 ## Prints for each part what a picture costs normally, in 1 of 100 pictures and at worst, in
 ## microseconds.
 func _spikes(args: PackedStringArray) -> void:
-	var line: Array = Land.places.runs[args[0] if args.size() > 0 else "Long Ribbon"]
+	var on_ice := args.size() > 0 and args[0] == "skate"
+	var line: Array = Land.places.runs[args[0] if args.size() > 0 and not on_ice else "Long Ribbon"]
 	_put(_flat(line[2]), _flat(line[4]), 8.0)
+	if on_ice:
+		_to_the_ice()
 	var parts: Array[Callable] = []
 	_collect(_game, parts)
 	var took := {}
 	var all := PackedFloat32Array()
 	for i in 1500:
-		_follow_run(0.0, line)
+		if on_ice:
+			_figures(i / 60.0)
+		else:
+			_follow_run(0.0, line)
 		var picture := 0.0
 		for part in parts:
 			var start := Time.get_ticks_usec()

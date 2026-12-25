@@ -163,6 +163,12 @@ func _choose_hint(delta: float) -> void:
 				text = "Flick up to jump, and again in the air to fly"
 				if _hint_time > 6.0:
 					Journey.learn("jump")
+		Rider.State.SKATE:
+			if "whirl" not in Journey.learned:
+				want = "whirl"
+				text = Keys.label("trick", "Hold to spin on one foot")
+				if absf(rider.skating.whirled) > TAU * 2.0 or _hint_time > 14.0:
+					Journey.learn("whirl")
 		Rider.State.AIR:
 			if "wing" not in Journey.learned and rider.can_open_wing():
 				want = "wing"

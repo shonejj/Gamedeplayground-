@@ -22,6 +22,10 @@ uniform float near_shadows = 380.0;
 uniform sampler2D trail_map : filter_linear, repeat_enable; // depth, thrown-up snow
 uniform vec4 trail_area = vec4(0.0, 0.0, 0.001, 1.0); // middle x and z, half size, metres per pixel
 
+uniform vec4 rink = vec4(0.0, 0.0, -9.0, -9.0); // swept ice: middle x and z, half its size
+uniform vec4 hockey = vec4(0.0, 0.0, -9.0, -9.0);
+uniform vec4 trail = vec4(0.0, 0.0, 1.0, 1.0); // an ellipse around the lake
+
 varying vec3 world;
 varying vec2 path; // metres across, metres along
 varying vec3 way; // direction x and z, strength
@@ -86,6 +90,46 @@ vec4 smooth_surface(vec2 uv) {
 	return (textureLod(surface_tex, a, 0.0) * g0.x + textureLod(surface_tex, vec2(b.x, a.y), 0.0) * g1.x) * g0.y
 			+ (textureLod(surface_tex, vec2(a.x, b.y), 0.0) * g0.x + textureLod(surface_tex, b, 0.0) * g1.x) * g1.y;
 #endif
+}
+
+// Metres outside a field with round corners.
+float outside(vec2 p, vec4 field, float corner) {
+	vec2 q = abs(p - field.xy) - field.zw + corner;
+	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+}
+
+// 1 on a line of this half width, softened to the size of a pixel.
+float stripe(float off, float wide, float soft) {
+	return 1.0 - smoothstep(wide - soft, wide + soft, abs(off));
+}
+
+// What is painted under the ice. rgb: colour, a: how much of it shows.
+vec4 painted_lines(vec2 p, float soft) {
+	const vec3 RED = vec3(0.66, 0.10, 0.08);
+	const vec3 BLUE = vec3(0.08, 0.22, 0.55);
+	vec2 a = abs(p - hockey.xy);
+	if (a.x < hockey.z && a.y < hockey.w) {
+		float goal = length(vec2(a.x - 17.5, a.y));
+		float red = max(stripe(a.x, 0.13, soft), stripe(a.x - 17.5, 0.06, soft));
+		float blue = max(stripe(a.x - 6.0, 0.13, soft), stripe(length(a) - 3.4, 0.06, soft));
+		float crease = (1.0 - smoothstep(2.2 - soft, 2.2 + soft, goal)) * step(a.x, 17.5);
+		blue = max(blue, max(crease * 0.45, stripe(goal - 2.2, 0.06, soft) * step(a.x, 17.5)));
+		red = max(red, 1.0 - smoothstep(0.25 - soft, 0.25 + soft, length(a)));
+		return vec4(mix(BLUE, RED, step(blue, red)), max(red, blue) * 0.85);
+	}
+	// A snowflake in the middle of the rink.
+	p -= rink.xy;
+	float r = length(p);
+	if (r > 7.0) {
+		return vec4(0.0);
+	}
+	float turn = mod(atan(p.y, p.x) + PI / 6.0, PI / 3.0) - PI / 6.0;
+	vec2 arm = r * vec2(cos(turn), abs(sin(turn)));
+	float flake = stripe(arm.y, 0.11, soft) * step(arm.x, 5.6);
+	flake = max(flake, stripe(arm.y - (arm.x - 2.2) * 1.2, 0.15, soft) * step(2.2, arm.x) * step(arm.x, 3.3));
+	flake = max(flake, stripe(arm.y - (arm.x - 3.9) * 1.2, 0.15, soft) * step(3.9, arm.x) * step(arm.x, 4.7));
+	flake = max(flake, stripe(r - 6.5, 0.08, soft));
+	return vec4(vec3(0.72, 0.86, 0.94), flake * 0.7);
 }
 
 void fragment() {
@@ -168,20 +212,32 @@ void fragment() {
 		// Frost and old skate marks lie on top and make it milky.
 		float milky = smoothstep(0.25, 0.75, texture(rock_tex, q / 83.0).a * 0.6 + fine.b * 0.4);
 		ice = mix(ice, vec3(0.60, 0.72, 0.76), milky * 0.42);
+		// People keep two fields and a trail clear.
+		float field = min(outside(world.xz, rink, 18.0), outside(world.xz, hockey, 6.0));
+		vec2 round_ = (world.xz - trail.xy) / trail.zw;
+		float ring = abs(length(round_) - 1.0) * length(round_) / max(length(round_ / trail.zw), 1e-5);
+		float swept = 1.0 - smoothstep(-0.5, 0.4, min(field, ring - 2.4 + (wide.b - 0.5) * 1.6));
+		float groomed = 1.0 - smoothstep(-0.3, 0.3, field);
 		vec3 broken = texture(ice_tex, world.xz / 240.0).rgb; // metres to cracks (1 is 1.6), and how broken a plate is
 		float width = clamp(away * 0.0006, 0.0, 0.4);
 		float lines = (1.0 - smoothstep(0.01, 0.06 + width, broken.r)) * 0.95;
 		lines += (1.0 - smoothstep(0.05, 0.6, broken.r)) * 0.22; // light caught along the break
 		lines += (1.0 - smoothstep(0.01, 0.06 + width, broken.b)) * step(0.45, broken.g) * 0.45 * close;
+		lines *= 1.0 - groomed * 0.72;
 		lines += pressed * 0.45; // edges scratch it white
 		ice = mix(ice, vec3(0.80, 0.88, 0.91), clamp(lines, 0.0, 0.92));
 		float bubbles = smoothstep(0.80, 0.90, texture(spark_tex, world.xz / 21.0).b) * smoothstep(0.45, 0.65, wide.b) * close;
 		ice = mix(ice, vec3(0.78, 0.87, 0.90), bubbles * 0.5);
+		if (field < 0.0) {
+			vec4 paint = painted_lines(world.xz, 0.02 + away * 0.0007);
+			ice = mix(ice, paint.rgb, paint.a);
+		}
 		// Snow lies in long drifts across it, thicker towards the shore.
 		vec2 wind = vec2(world.x * 0.92 + world.z * 0.39, world.z * 0.92 - world.x * 0.39);
 		float drifts = texture(snow_tex, wind / vec2(420.0, 150.0) + 0.6).b * 0.55 + texture(snow_tex, wind / vec2(130.0, 52.0)).b * 0.45;
 		float shore = 1.0 - smoothstep(0.45, 0.98, cover.b);
 		float dusted = smoothstep(0.455, 0.60, drifts + 0.16 * (fine.b - 0.5) + 0.30 * shore);
+		dusted *= 1.0 - swept * 0.94;
 		icy = smoothstep(0.35, 0.65, cover.b) * (1.0 - dusted * 0.97);
 		polish = icy * (1.0 - milky * 0.6) * (1.0 - clamp(lines, 0.0, 1.0));
 		color = mix(snow * vec3(0.97, 0.99, 1.0), ice, icy);

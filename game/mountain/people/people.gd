@@ -23,6 +23,11 @@ const MOVES := {
 	"wave": [24, 0.7],
 	"cheer": [24, 0.6],
 	"bench": [36, 0.0],
+	"twirl": [16, 0.0],
+	"slip": [48, 1.5],
+	"get_up": [36, 1.4],
+	"sway": [32, 1.1],
+	"hail": [24, 0.7],
 }
 
 static var _materials: Array[ShaderMaterial] = [null, null]

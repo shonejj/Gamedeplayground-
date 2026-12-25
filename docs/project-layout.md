@@ -32,7 +32,7 @@ docs/                   this website
 
 **The mountain is made by a script.** `tools/world/land.py` holds the shape as numbers. `make_world.py` turns it into heights, runs, trees and lift lines in `game/mountain/world/`. Nothing there is edited by hand.
 
-**Its own small physics.** Snow, air and wing are a page of arithmetic each in `rider/rider.gd`. Things that bend or swing (gates, ropes, cabins, arms, a falling body) are springs and joined points in `people/spring.gd`, `people/tumble.gd` and `places/`. The ground answers one question, "how high is it here?". All of this together takes about 1 ms per picture, which is quick even on a phone.
+**Its own small physics.** Snow, air, wing and ice are a page of arithmetic each in `rider/`. Things that bend or swing (gates, ropes, cabins, arms, a falling body) are springs and joined points in `people/spring.gd`, `people/tumble.gd` and `places/`. The ground answers one question, "how high is it here?". All of this together takes about 1 ms per picture, which is quick even on a phone.
 
 **Drawn in big groups.** Nearly 37,000 trees are drawn in a few big batches, the far ones as pictures, and far ground uses fewer triangles. A typical picture has 400,000 to 1.2 million triangles in 200 to 800 drawing steps.
 
@@ -47,10 +47,11 @@ docs/                   this website
 | Move or add a flag | Edit `FLAGS` in `tools/world/make_world.py`, then run it |
 | Change a ski run or a peak | Edit `tools/world/land.py`, then run `make_world.py` |
 | Change how skiing or flying feels | The constants at the top of `rider/rider.gd` |
+| Change how skating feels | The constants at the top of `rider/skating.gd` |
 | Change the view | The constants at the top of `rider/rider_camera.gd` |
 | Change light, mist, snowfall or clouds | `land/weather.gd` |
 | Change a building or lift | `tools/world/make_kit.py`, then run it |
 | Change clothes or bodies | `tools/world/make_people.py`, then run it |
 | Change how a person moves | `rider/body.gd` for the player, `people/people.gd` for everyone else |
 | Change how loud something is | `life/soundscape.gd`, then listen with `tools/listen.sh build/listen` |
-| Add a trick | One `combo.add("Name", points)` line in `rider/rider.gd` |
+| Add a trick | One `combo.add("Name", points)` line, for example in `rider/feats.gd` |

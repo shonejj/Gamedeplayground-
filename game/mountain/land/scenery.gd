@@ -34,6 +34,10 @@ func _ready() -> void:
 	var homes := Cosy.new()
 	homes.land = land
 	add_child(homes)
+	var ice := Rink.new()
+	ice.land = land
+	ice.rider = rider
+	add_child(ice)
 	set_level(0)
 
 

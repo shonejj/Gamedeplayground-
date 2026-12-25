@@ -704,6 +704,8 @@ func test_people_ski_smooth_turns() -> void:
 	var crowd: Crowd = _game.get_node("Crowd")
 	var tightest := INF
 	for skier in crowd._skiers:
+		if skier is Skater:
+			continue
 		var along := 5.0
 		var before := skier.line.at(along, 8.0, along * Skier.WIGGLE, Skier.WIGGLE)
 		while along < skier.line.length - 10.0:

@@ -5,7 +5,10 @@ class_name Moves
 
 const TUMBLE_SPEED := 5.0  # metres per second the body starts with, for the figure's own size
 const STEPS := 120.0
+## The same movements on skates.
+const ON_ICE := {"slip": "tumble", "get_up": "rise", "sway": "wobble", "hail": "wave"}
 
+static var _is_skating := false
 static var _lying: Array[Transform3D] = []  # how the body came to rest after the fall
 
 
@@ -23,6 +26,8 @@ static func all_rows() -> PackedFloat32Array:
 	var data := PackedFloat32Array()
 	for move: String in People.MOVES:
 		var count: int = People.MOVES[move][0]
+		_is_skating = move in ON_ICE or move in ["skate", "twirl"]
+		move = ON_ICE.get(move, move)
 		if move == "tumble":
 			_tumble(figure, count, data)
 			continue
@@ -40,6 +45,7 @@ static func _tumble(f: Figure, count: int, data: PackedFloat32Array) -> void:
 	var ground := Flat.new()
 	var fall := Tumble.new()
 	var time: float = People.MOVES.tumble[1]
+	var shoes := Figure.Skis.BLADES if _is_skating else Figure.Skis.WORN
 	fall.start(f, Transform3D.IDENTITY, Vector3(0.6, 2.6, -TUMBLE_SPEED), Vector3(-4.6, 1.4, 0.9))
 	var steps := int(time * STEPS)
 	var row := 0
@@ -48,8 +54,8 @@ static func _tumble(f: Figure, count: int, data: PackedFloat32Array) -> void:
 		var root := Vector3(0.0, 0.0, -TUMBLE_SPEED * (t - t * t / (2.0 * time)))
 		while row < count and row * steps <= i * (count - 1):
 			fall.pose(f, Transform3D(Basis.IDENTITY, root))
-			f.skis = Figure.Skis.WORN
-			f.has_poles = true
+			f.skis = shoes
+			f.has_poles = not _is_skating
 			f.solve()
 			f.write_row(data)
 			row += 1
@@ -72,6 +78,12 @@ static func _neutral(f: Figure) -> void:
 
 
 static func _hands(f: Figure, left: Vector3, right: Vector3, poles := Vector3.DOWN) -> void:
+	if _is_skating:
+		f.skis = Figure.Skis.BLADES
+		f.has_poles = false
+		f.hips.origin.y += Figure.BLADE_HIGH
+		for i in 2:
+			f.feet[i].origin.y += Figure.BLADE_HIGH
 	f.solve_trunk()
 	var from := f.shoulders()
 	f.hands = [from * left, from * right]
@@ -121,6 +133,13 @@ static func _do(move: String, f: Figure, t: float) -> void:
 			_walk(f, t)
 		"skate":
 			_skate(f, a)
+		"twirl":
+			f.feet[0].basis = Basis.IDENTITY
+			f.feet[0].origin.x = 0.0
+			f.feet[1] = Transform3D(Basis(Vector3.RIGHT, -0.75), Vector3(0.10, 0.36, -0.10))
+			f.knees[1] = Vector3(0.85, 0.0, -0.55)
+			f.look = Basis(Vector3.RIGHT, 0.2)
+			_hands(f, Vector3(-0.10, 0.56, -0.05), Vector3(0.10, 0.56, -0.05))
 		"sit":
 			f.hips.origin = Vector3(0.0, 0.56, 0.0)
 			f.bend = Vector3(0.05, 0.10 * sin(a), 0.0)

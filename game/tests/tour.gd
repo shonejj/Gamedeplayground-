@@ -19,11 +19,11 @@ func _ready() -> void:
 	_game = (load("res://mountain/mountain.tscn") as PackedScene).instantiate()
 	add_child(_game)
 	_rider = _game.rider
-	_game.get_node("Quality").set_process(false)
 	seed(5)
 	get_viewport().disable_3d = true
 	while not _game.is_ready:
 		await get_tree().process_frame
+	_game.get_node("Quality").set_process(false)
 	_game._veil.visible = false
 	var scenes := args.slice(1)
 	if scenes.is_empty():
@@ -38,6 +38,9 @@ func _ready() -> void:
 			"climb",
 			"village",
 			"lake",
+			"skate",
+			"pirouette",
+			"hockey",
 			"gorge",
 			"map",
 			"pause"
@@ -96,18 +99,17 @@ func _snap(shot: String) -> void:
 	var view := get_viewport()
 	view.disable_3d = false
 	# Particles only move while pictures are drawn. Pictures of nothing else are quick.
-	var sun: DirectionalLight3D = _game.find_children("*", "DirectionalLight3D", true, false)[0]
+	var weather: Weather = _game.get_node("Weather")
 	for snow: Node in _game.find_children("*", "GPUParticles3D", true, false):
 		snow.layers = 3
-	var shadows := sun.shadow_enabled
 	var sharpness := view.scaling_3d_scale
-	sun.shadow_enabled = false
+	weather.set_shadows(0.0)
 	_game.camera.cull_mask = 2
 	view.scaling_3d_scale = 0.25
 	for i in PARTICLE_FRAMES:
 		await RenderingServer.frame_post_draw
 	get_tree().paused = true
-	sun.shadow_enabled = shadows
+	_game.get_node("Quality").apply()
 	_game.camera.cull_mask = 0xFFFFF
 	view.scaling_3d_scale = sharpness
 	if _near > 0.0:
@@ -192,6 +194,69 @@ func _glide() -> void:
 	Input.action_press("move_right")
 	await _wait(0.8)
 	await _snap("glide")
+
+
+func _start_skating(x: float, z: float, way: Vector2, speed: float) -> void:
+	var rink := _game.land.ovals[0].middle
+	var at := Vector2(rink.x + x, rink.z + z)
+	_put(at, at + way)
+	_rider._start_skating()
+	_rider.velocity = _rider.forward() * speed
+
+
+func _rink() -> void:
+	_start_skating(38.0, 0.0, Vector2(-1, 0), 0.0)
+	await _wait(1.0)
+	await _snap("rink")
+
+
+func _skate() -> void:
+	_start_skating(24.0, 4.0, Vector2(-1, 0), 6.0)
+	Input.action_press("move_up")
+	await _wait(1.9)
+	Input.action_press("move_right")
+	await _wait(0.5)
+	await _snap("skate")
+
+
+func _stride() -> void:
+	_start_skating(24.0, 4.0, Vector2(-1, 0), 6.0)
+	Input.action_press("move_up")
+	await _wait(2.05)
+	await _snap("stride")
+
+
+func _pirouette() -> void:
+	_start_skating(8.0, 3.0, Vector2(-1, 0), 6.0)
+	Input.action_press("trick")
+	await _wait(1.7)
+	await _snap("pirouette")
+
+
+func _stop() -> void:
+	_start_skating(14.0, 3.0, Vector2(-1, 0), 11.0)
+	await _wait(0.5)
+	Input.action_press("move_down")
+	await _wait(0.4)
+	await _snap("stop")
+
+
+func _leap() -> void:
+	_start_skating(14.0, 3.0, Vector2(-1, 0), 9.0)
+	Input.action_press("move_up")
+	await _wait(0.4)
+	await _press("jump")
+	Input.action_press("trick")
+	Input.action_press("move_right")
+	await _wait(0.3)
+	await _snap("leap")
+
+
+func _hockey() -> void:
+	_start_skating(0.0, 47.0, Vector2(1, 0.6), 7.0)
+	Input.action_press("move_up")
+	await _wait(1.4)
+	await _snap("hockey")
 
 
 func _gondola() -> void:

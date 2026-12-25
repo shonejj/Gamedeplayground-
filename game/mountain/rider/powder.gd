@@ -64,14 +64,19 @@ func _process(_delta: float) -> void:
 	var on_skis := rider.state == Rider.State.SKI and rider.land.deck_at(rider.position) == null
 	var falling := rider.state == Rider.State.FALL and speed > 2.0
 	var way := rider.velocity / maxf(speed, 0.1)
-	var skid := rider.skid if on_skis else Vector3.ZERO
+	var skid := rider.skid if on_skis or rider.on_skates else Vector3.ZERO
 	var soft := 0.75 if rider.land.is_groomed(rider.position) else 1.0
 	var edge := clampf(skid.length() / 6.0, 0.0, 1.0) + (0.5 if rider.drifting else 0.0)
 	var much := smoothstep(3.0, 14.0, speed) * soft * (0.55 + edge * 1.3) if on_skis else 0.0
 	if falling:
 		much = 0.9
 		edge = 0.6
-	_feed(_clouds, much)
+	var on_ice := rider.state == Rider.State.SKATE
+	if on_ice:
+		# Shaved ice: hardly anything until the blades are set across.
+		edge = clampf(skid.length() / 7.0, 0.0, 1.0)
+		much = (0.9 * edge if rider.braking else 0.25 * edge) + 0.12 * rider.skating.effort
+	_feed(_clouds, 0.13 * edge * float(rider.braking) if on_ice else much)
 	_feed(_grains, much * (0.4 + edge))
 	if much > 0.0:
 		# The edges push snow outwards, the speed carries it along, the air stops it.

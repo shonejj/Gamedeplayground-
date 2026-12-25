@@ -29,7 +29,7 @@ One project builds for Windows, Linux, macOS, web, Android and iOS.
 | Turn the view | Q and R, or drag with the right mouse button | Shoulder buttons | Turns by itself |
 | Pause | Escape | Start | Pause button |
 
-You start walking. Put the stick downhill and the skis go on by themselves. Hold it uphill to climb.
+You start walking. Put the stick downhill and the skis go on by themselves. Hold it uphill to climb. Walk onto the frozen lake and you have skates on: hold the trick button to spin.
 
 ## Where to go next
 

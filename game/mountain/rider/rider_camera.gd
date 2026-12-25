@@ -13,6 +13,7 @@ const SMALL_SCREEN := 0.82  # closer on phones, where everything is smaller
 const VIEW := 52.0
 const LOOK := 0.0052  # radians for each point a finger or the mouse moves
 const PAD_LOOK := 2.2  # radians per second with a stick
+const CIRCLES := Vector2(0.7, 1.5)  # on skates, only bigger changes turn the view
 const TILT := Vector2(-0.30, 0.62)  # how far the player can tilt the view, in radians
 const ZOOM := Vector2(0.5, 1.9)
 ## The view behind the title, down the valley: x, metres above the ground, z.
@@ -161,6 +162,17 @@ func _follow_direction(delta: float) -> void:
 			Rider.State.SKI, Rider.State.AIR:
 				if _way.length() > 4.0:
 					goal = atan2(-_way.x, -_way.y)
+				if rider.on_skates:
+					quick = 0.7
+					most = 0.6
+					calm = CIRCLES
+			Rider.State.SKATE:
+				# Round and round it goes. The view follows late and slowly, or it would spin along.
+				if _way.length() > 3.0:
+					goal = atan2(-_way.x, -_way.y)
+				quick = 0.7
+				most = 0.6
+				calm = CIRCLES
 			Rider.State.GLIDE:
 				goal = atan2(-_way.x, -_way.y) if _way.length() > 3.0 else rider.heading
 				quick = 2.6
@@ -195,7 +207,7 @@ func _place(delta: float) -> void:
 	var speed := rider.speed()
 	var away := SKIING
 	match state:
-		Rider.State.WALK, Rider.State.WAIT:
+		Rider.State.WALK, Rider.State.WAIT, Rider.State.SKATE:
 			away = NEAR_BY
 		Rider.State.GLIDE:
 			away = GLIDING

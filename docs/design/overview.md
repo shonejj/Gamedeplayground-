@@ -36,7 +36,7 @@ You are one tiny person on one huge mountain. Twelve flags stand on peaks, ledge
 | Little Sister | The second peak, with its own long run |
 | Pine Shoulder | Top of the chairlift and of the Flag Run, a slalom |
 | Echo Gorge | A deep canyon with rope bridges, and rings to fly through |
-| Mirror Lake | Clear ice you can skate and ski across |
+| Mirror Lake | Skates, a rink with lights, a puck and two goals, a trail of ice lanterns |
 | Raven Ledge, Windy Saddle, Owl Wood | Quiet places away from the runs |
 
 ![Map of the mountain](../images/map.jpg)

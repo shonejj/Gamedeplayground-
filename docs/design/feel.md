@@ -16,6 +16,8 @@ What similar games do well, what Apple and the Godot makers advise, and what Pow
 ## Smooth movement
 
 - The game moves in 60 fixed steps a second. Every picture is drawn **between** two steps, so a 120 Hz phone and a slow one both see even movement ([Godot: physics interpolation](https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/index.html)).
+- Other people move in every picture up to 70 m away, and further off as often as you can see it. Trees change from near to far without a jump.
+- The browser version no longer waits for the graphics card in the middle of a picture. The game also draws a little less by itself when pictures come late.
 - Skis follow the *rounded* snow, not each small ripple. That removed most of the shaking.
 - The view follows on springs that never overshoot, one for each thing it does.
 - The wing has real energy: diving gives speed, and speed gives height again.
@@ -26,6 +28,19 @@ This prints how much the player shakes on the screen. On all four runs it is und
 ```bash
 .tools/godot --headless --fixed-fps 60 --path game res://tests/measure.tscn -- smooth
 ```
+
+## Skating
+
+Walk onto Mirror Lake and the skates go on by themselves, or come in slowly on skis. Skating has its own small set of rules in `rider/skating.gd`:
+
+| You do | It does |
+|---|---|
+| Push the stick | Stride by stride up to 34 km/h, or 52 km/h with *faster* |
+| Let go | Glide on for a long time |
+| Pull back | Turn the blades across and stop within a few metres |
+| Hold *trick* | Spin on one foot, as long as you like |
+| Jump, then *trick* | Turn in the air: Toe Loop, Axel, Double Axel |
+| Skate into the snow bank slowly | Slide along it. Faster, or keep pushing, and you hop over |
 
 ## Fingers
 
@@ -72,7 +87,7 @@ Real light in the air (volumetric fog) needs Godot's biggest renderer, which bro
 
 Phones close a page that takes too much memory, so this is where most of the work went. Measured on the same machine, without a graphics card:
 
-| | 0.3.0 | 0.3.1 |
+| | 0.3.0 | 0.4.0 |
 |---|---|---|
 | Engine to download and compile | 37 MB | 18 MB |
 | Memory of the page | 632 MB | 436 MB |

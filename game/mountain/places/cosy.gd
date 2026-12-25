@@ -12,6 +12,7 @@ const CHIMNEYS: Array[Vector3] = [
 	Vector3(-1.9, 7.4, -1.0), Vector3(2.3, 6.6, -1.0), Vector3(1.6, 8.6, -1.0)
 ]
 const LODGE := Vector3(15.6, 8.6, -8.8)
+const RINK_LAMPS := 12
 const DECK := 2.2  # height of the floor of a station
 
 var land: Land
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_add_village()
 	_add_terraces()
 	_add_doors()
+	_add_rink()
 	Kit.scatter(self, "light_string", _strings, 320.0)
 	Kit.scatter(self, "cafe", _tables, 400.0)
 	Kit.scatter(self, "parasol", _shades, 560.0, PARASOLS)
@@ -105,6 +107,33 @@ func _add_doors() -> void:
 			else:
 				_sleds.append(Transform3D(turn * Basis(Vector3.UP, i * 0.9), at))
 		i += 1
+
+
+## Lamps with strings of lights around the rink, skates to borrow, and a table to rest at.
+func _add_rink() -> void:
+	var rink := land.ovals[0]
+	var lamps: Array[Transform3D] = []
+	var tops: Array[Vector3] = []
+	for i in RINK_LAMPS:
+		var at := _on_ground(rink.along((i + 0.5) * rink.length / RINK_LAMPS, -1.7).origin)
+		lamps.append(Transform3D(Basis.IDENTITY, at))
+		tops.append(at + Vector3.UP * 4.1)
+		_shine(tops[i] + Vector3.DOWN * 0.5)
+	for i in RINK_LAMPS:
+		_hang(tops[i], tops[(i + 1) % RINK_LAMPS], 1.0)
+	Kit.scatter(self, "lamp", lamps, 600.0)
+	var rack := Kit.put(self, "skate_rack")
+	rack.position = _on_ground(rink.middle + Vector3(44.0, 0.0, -9.0))
+	rack.rotation.y = -PI / 2.0 - 0.5
+	rack.visibility_range_end = 420.0
+	land.add_solid(rack.position, 1.3, rack.position.y + 2.6)
+	_set_table(_on_ground(rink.middle + Vector3(50.5, 0.0, -12.5)), 0.7)
+	var benches: Array[Transform3D] = []
+	for x: float in [-14.0, 2.0, 15.0]:
+		var at := _on_ground(rink.middle + Vector3(x, 0.0, -rink.half.y - 2.6))
+		benches.append(Transform3D(Basis(Vector3.UP, PI), at))
+	Kit.scatter(self, "bench", benches, 260.0)
+	land.seats.append_array(benches)
 
 
 func _set_table(at: Vector3, turn: float) -> void:

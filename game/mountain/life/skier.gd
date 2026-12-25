@@ -10,6 +10,7 @@ const WIGGLE := 0.085  # radians of a turn for each metre downhill
 const HARD := 6.5  # hit faster than this, people fall
 const SOFT := 1.6
 const ROOM := 2.6  # metres they would like to keep from others
+const GRAVITY := 9.8
 const FADE := 0.22  # seconds from one movement into the next
 
 var line: SkiLine
@@ -22,6 +23,7 @@ var lane := -1  # where its tracks are drawn, or -1
 var greeted := 0.0
 
 var act := Act.SKI
+var moves := MOVE  # how each act looks
 var place := Transform3D.IDENTITY
 var size := 1.0
 ## How fast it really moves.
@@ -47,13 +49,18 @@ func pose() -> Color:
 
 
 func _pose_of(what: Act, time: float) -> Color:
-	var move := MOVE[what]
+	var move := moves[what]
 	if what == Act.SKI:
-		return People.moment(move, (along * WIGGLE + phase) / TAU, style)
+		return People.moment(move, _rhythm(), style)
 	var long: float = People.MOVES[move][1]
 	if what == Act.WAVE:
 		return People.moment(move, time / long, style)
 	return People.moment_once(move, time / long, style)
+
+
+## Where in its pair of turns it is, 0 to 1 for each pair.
+func _rhythm() -> float:
+	return (along * WIGGLE + phase) / TAU
 
 
 func start(what: Act) -> void:
@@ -69,7 +76,7 @@ func pass_by(delta: float, land: Land) -> void:
 	_time = 1.0
 	_drift = Vector3.ZERO
 	_aside = 0.0
-	var found := line.at(along, sway, along * WIGGLE + phase, WIGGLE)
+	var found := _path()
 	var at := found[0]
 	at.y = land.height_at(at.x, at.z)
 	velocity = found[1] * pace

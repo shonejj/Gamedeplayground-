@@ -35,10 +35,10 @@ Nobody plays a recorded animation. Each picture, the code asks: where are the sk
 
 ### Sound
 
-There are no recordings yet ([how to add some](#real-recordings)). `tools/world/make_sounds.py` builds 55 sounds from numbers.
+There are no recordings yet ([how to add some](#real-recordings)). `tools/world/make_sounds.py` builds 64 sounds from numbers.
 
 - Snow is thousands of ice bridges breaking one after another, so a ski or a boot is made from thousands of tiny knocks (Perry Cook, *Modeling Bill's Gait*, 2002).
-- Eleven sounds run all the time: gliding, deep snow, carving, scraping on ice, wind, rushing air, whistle, flutter of the wing, motor, forest, village. Only their loudness and pitch change, so nothing ever cuts in. Racing games use the same method, and so did the skiing game [SNOW](https://gameinformer.com/games/snow/b/playstation4/archive/2014/10/09/poppermost-wants-its-skiing-game-snow-to-sound-like-cutting-through-fresh-powder-.aspx).
+- Twelve sounds run all the time: gliding, deep snow, carving, scraping on ice, skate blades, wind, rushing air, whistle, flutter of the wing, motor, forest, village. Only their loudness and pitch change, so nothing ever cuts in. Racing games use the same method, and so did the skiing game [SNOW](https://gameinformer.com/games/snow/b/playstation4/archive/2014/10/09/poppermost-wants-its-skiing-game-snow-to-sound-like-cutting-through-fresh-powder-.aspx).
 - Inside a cabin the outside world gets dull.
 
 ## What to use to generate pictures like the references

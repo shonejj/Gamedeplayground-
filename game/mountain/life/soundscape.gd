@@ -22,12 +22,14 @@ const HITS := {
 	"wing_open": [1, 120.0],
 	"wing_fold": [1, 80.0],
 	"leap": [2, 60.0],
+	"stroke": [5, 40.0],
+	"puck": [3, 90.0],
 	"titmouse": [4, 160.0],
 	"chough": [4, 420.0],
 }
 ## Loops that stay around you, and those that have a place, with how far they carry.
 const AROUND: Array[String] = [
-	"glide", "powder", "carve", "scrape", "rush", "whistle", "flutter", "wind", "forest"
+	"glide", "powder", "carve", "scrape", "rush", "whistle", "flutter", "wind", "forest", "blade"
 ]
 const PLACED := {"motor": 9.0, "village": 34.0, "passing": 4.0}
 
@@ -103,6 +105,7 @@ func _ready() -> void:
 	rider.wing_opened.connect(_on_wing_opened)
 	body.stepped.connect(_on_stepped)
 	body.poled.connect(func() -> void: _at_feet("pole", 0.35))
+	body.stroked.connect(func() -> void: _at_feet("stroke", 0.30 + 0.25 * rider.skating.effort))
 
 
 ## The browser plays the sounds by itself. Without this it gets each one when it is first heard, and
@@ -190,6 +193,14 @@ func _mix() -> Dictionary:
 		_pitch("powder", 0.82 + 0.38 * fast)
 		_pitch("carve", 0.82 + 0.40 * fast + 0.18 * _ice)
 		_pitch("scrape", 0.85 + 0.30 * fast)
+	elif rider.state == Rider.State.SKATE:
+		var spin := clampf(absf(rider.skating.whirl) / Skating.WHIRL, 0.0, 1.0)
+		var quick := clampf(speed / Skating.SPRINT, 0.0, 1.0)
+		mix.blade = maxf(smoothstep(0.4, 9.0, speed) * 0.42, spin * 0.30) + absf(rider.bank) * 0.16
+		if rider.braking:
+			mix.scrape = 0.65 * smoothstep(1.0, 7.0, speed)
+			_pitch("scrape", 1.25)
+		_pitch("blade", 0.80 + 0.35 * quick + 0.30 * spin + 0.10 * absf(rider.bank))
 	elif rider.state == Rider.State.FALL:
 		mix.scrape = clampf(speed / 9.0, 0.0, 0.5)
 	var high := clampf((rider.position.y - 150.0) / 800.0, 0.0, 1.0)

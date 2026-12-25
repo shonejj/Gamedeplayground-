@@ -18,10 +18,9 @@ const JACKETS: Array[Color] = [
 const SKIERS_PER_KM := 24.0
 const GREETING := 4.2
 const BODY := 0.95  # how close the middles of two people can get
-const SKATERS := 16
+const SKATERS := Vector3i(9, 6, 3)  # round the rink, around the lake, in the middle
 const CLOSE := 70.0  # closer than this to the player, people meet them
 const GROUPS := 6  # those out of sight take turns; everyone in the picture moves in every picture
-const LAKE_SEEN := 700.0
 # Where people can stand on the terraces of the two kinds of station, seen from the middle of
 # the deck, and what is in the way there: the lodge and the tables (tools/world/make_kit.py).
 const TERRACE_BIG := Rect2(3.6, -11.0, 9.2, 22.0)
@@ -57,14 +56,15 @@ func _ready() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 11
 	_add_skiers(random)
+	_add_skaters(random)
 	_idlers.land = land
 	_idlers.rider = rider
 	_add_idlers(random)
 	_add_flyers(random)
 	_free_lanes.assign(range(LANES))
 	add_child(_throng)
-	# Skiers come first in the throng, then skaters and flyers.
-	_throng.setup(tints(_skiers.size() + SKATERS + _flyers.size(), random), random)
+	# Skiers and skaters come first in the throng, then flyers.
+	_throng.setup(tints(_skiers.size() + _flyers.size(), random), random)
 	for i in _skiers.size():
 		_skiers[i].style = _throng.style(i)
 	add_child(_idlers)
@@ -84,7 +84,7 @@ func set_near(near: float) -> void:
 
 
 func count() -> int:
-	return _skiers.size() + _idlers.people.size() + SKATERS + _flyers.size()
+	return _skiers.size() + _idlers.people.size() + _flyers.size()
 
 
 func _process(delta: float) -> void:
@@ -118,33 +118,10 @@ func _process(delta: float) -> void:
 		if skier.is_seen:
 			_throng.put(i, skier.place, skier.pose())
 	var n := _skiers.size()
-	var lake: Array = Land.places.lake
-	if _throng.is_near(Vector3(lake[0], me.y, lake[1]), LAKE_SEEN):
-		for i in SKATERS:
-			_skate(n + i, i)
-	n += SKATERS
 	for flyer in _flyers:
 		_fly(n, flyer)
 		n += 1
 	_throng.finish()
-
-
-func _skate(n: int, i: int) -> void:
-	var lake: Array = Land.places.lake
-	var way := 1.0 if i % 2 else -1.0
-	var a := way * _time * (0.10 + i * 0.012) + i * 1.9
-	var out := 0.42 + 0.09 * sin(_time * 0.3 + i * 2.0) + 0.03 * i
-	var at := Vector3(
-		lake[0] + 60.0 + cos(a) * 90.0 * out, 0.0, lake[1] - 28.0 + sin(a) * 70.0 * out
-	)
-	if at.distance_squared_to(rider.position * Vector3(1, 0, 1)) < 9.0:
-		# Everyone gives the player a little room on the ice.
-		var off := at - rider.position * Vector3(1, 0, 1)
-		at += off.normalized() * (3.0 - off.length())
-	at.y = land.height_at(at.x, at.z)
-	var turn := Basis(Vector3.UP, -a + (PI if way > 0.0 else 0.0)) * Basis(Vector3.BACK, 0.16 * way)
-	var t := _time * (0.42 + i * 0.03) + i * 0.3
-	_throng.put(n, Transform3D(turn, at), People.moment("skate", t, _throng.style(n)))
 
 
 func _fly(n: int, flyer: Flyer) -> void:
@@ -205,7 +182,8 @@ func _leave_tracks(skier: Skier) -> void:
 			continue
 		var side := place.basis.x.normalized()
 		var at := place.origin + side * (k * 0.44 - 0.22)
-		marks.line(lane + k, at - side * 0.17, at + side * 0.17, 0.30, 0.35)
+		var wide := 0.07 if skier is Skater else 0.17
+		marks.line(lane + k, at - side * wide, at + side * wide, 0.30, 0.35)
 
 
 static func tints(count: int, random: RandomNumberGenerator) -> Array[Color]:
@@ -231,6 +209,34 @@ func _add_skiers(random: RandomNumberGenerator) -> void:
 			skier.sway = random.randf_range(2.0, 8.0)
 			skier.phase = random.randf() * TAU
 			_skiers.append(skier)
+
+
+## Most go round the rink, all the same way. Others do the whole lake, and a few practise figures.
+func _add_skaters(random: RandomNumberGenerator) -> void:
+	var rink := land.ovals[0]
+	var trail: Array = Land.places.ice.trail
+	var around := Loop.ellipse(Vector2(trail[0], trail[1]), Vector2(trail[2], trail[3]))
+	for i in SKATERS.x + SKATERS.y + SKATERS.z:
+		var skater := Skater.new()
+		skater.pace = random.randf_range(3.2, 6.4)
+		skater.side = 0.5
+		if i < SKATERS.x:
+			skater.loop = Loop.inside(rink, 2.4 + i % 5 * 1.7)
+		elif i < SKATERS.x + SKATERS.y:
+			skater.loop = around
+			skater.pace += 1.5
+			skater.side = 1.2
+		else:
+			var k := i - SKATERS.x - SKATERS.y
+			var middle := Vector2(rink.middle.x + (k - 1) * 11.0, rink.middle.z)
+			skater.loop = Loop.ellipse(middle, Vector2(4.0, 3.0))
+			skater.pace = 2.6
+			skater.side = 0.0
+			skater.rests = 7.0 + k * 2.6
+		skater.along = random.randf() * skater.loop.length
+		skater.phase = random.randf()
+		skater.beat = 0.24 + skater.pace * 0.055
+		_skiers.append(skater)
 
 
 func _add_idlers(random: RandomNumberGenerator) -> void:

@@ -776,6 +776,119 @@ def sled(_):
     return p.path([(-0.24, 0.40, -0.84), (-0.1, 0.12, -1.3), (0.1, 0.05, -1.5), (0.24, 0.40, -0.84)], 0.010, "cloth#b8382c!", 4)
 
 
+# --- On the ice ------------------------------------------------------------------------------------
+
+
+@model("bank")
+def bank(_):
+    """Snow swept to the side. Many of these in a row make the edge of a rink."""
+    p = Part(50)
+    for i, (x, z, r, high) in enumerate(((-0.75, 0.08, 1.05, 0.44), (0.70, -0.06, 1.15, 0.50), (0.0, 0.18, 0.95, 0.40), (1.55, 0.10, 0.75, 0.33))):
+        p.ball((x, -0.04, z), (r, high, 0.70 + 0.05 * (i % 2)), "snow", 4, 11, True, 0.09)
+    return p
+
+
+def skate(p, at, tint, **angles):
+    """A boot with a blade, 30 cm long, heel at +z. Its origin is where the laces are tied."""
+    q = Part(51)
+    q.tube((0, 0.02, 0.06), (0, -0.20, 0.07), 0.062, f"cloth#{tint}!", 0.066, 8)
+    q.box((0, -0.235, -0.02), (0.105, 0.09, 0.27), f"cloth#{tint}!", 0.8)
+    q.box((0, -0.292, -0.01), (0.10, 0.03, 0.28), "paint#20242c!")
+    blade(q, (0, -0.306, 0))
+    p.join(q, at, **angles)
+
+
+def blade(p, at):
+    x, y, z = at
+    for dz in (-0.09, 0.10):
+        p.box((x, y - 0.022, z + dz), (0.030, 0.045, 0.06), "paint#eef2f5!")
+    p.box((x, y - 0.056, z), (0.016, 0.030, 0.31), "paint#c9d4dc!")
+    p.box((x, y - 0.046, z - 0.17), (0.016, 0.026, 0.05), "paint#c9d4dc!", pitch=38)
+
+
+@model("skate_blade")
+def skate_blade(_):
+    """Goes under a boot. The origin is the middle of its sole."""
+    p = Part(52)
+    blade(p, (0, 0, 0))
+    return p
+
+
+@model("skate_rack")
+def skate_rack(_):
+    """Pairs of skates to borrow, under a board that shows one."""
+    p = Part(53)
+    for x in (-1.7, 1.7):
+        p.box((x, 1.05, 0), (0.14, 2.7, 0.14), "beam", cuts=(1, 2, 1)).beam((x, 0.0, 0.5), (x, 1.0, 0), 0.08, 0.10, "beam", (1, 0, 0))
+        p.ball((x, -0.06, 0), (0.55, 0.28, 0.5), "snow", 3, 10, True, 0.05)
+    for y in (0.80, 1.45):
+        p.beam((-1.8, y, 0), (1.8, y, 0), 0.10, 0.10, "beam", cuts=2)
+    tints = ("f1ede4", "23262e", "f1ede4", "b8382c", "f1ede4", "2f5fae", "23262e")
+    for k, y in enumerate((0.80, 1.45)):
+        for i in range(6 + k):
+            x = -1.40 + i * 0.47 + (0.0 if k else 0.22)
+            for side in (-1, 1):
+                skate(p, (x + side * 0.075, y - 0.10, -0.10), tints[(i * 3 + k) % 7], yaw=side * 7 + 90, pitch=side * 4)
+                p.beam((x, y + 0.05, -0.04), (x + side * 0.075, y - 0.10, -0.10), 0.012, 0.012, "cloth#f4f4f0!")
+    p.box((0, 2.18, 0), (2.5, 0.95, 0.08), "planks", cuts=(2, 1, 1), along=0).drift((0, 2.65, 0), (3.7, 0.34), 0.20, round_=0.17, step=0.3)
+    boot = [(0.12, 0.34), (-0.16, 0.34), (-0.17, -0.02), (-0.12, -0.12), (0.36, -0.12), (0.40, -0.02), (0.32, 0.05), (0.14, 0.08)]
+    blade_ = [(-0.18, -0.20), (0.40, -0.20), (0.47, -0.14), (0.50, -0.17), (0.42, -0.255), (-0.18, -0.255)]
+    for s in (-1, 1):
+        for shape, tint in ((boot, "f4f1ea"), (blade_, "f4f1ea"), ([(-0.10, -0.12), (-0.04, -0.12), (-0.04, -0.21), (-0.10, -0.21)], "f4f1ea"),
+                            ([(0.22, -0.12), (0.28, -0.12), (0.28, -0.21), (0.22, -0.21)], "f4f1ea")):  # fmt: skip
+            q = [(-a * s * 1.05, 2.13 + b * 1.05, s * 0.046) for a, b in shape]
+            # Both ways round: only one of them faces outwards.
+            area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))
+            order = list(range(len(q)))
+            p.add(q, [tuple(order if (area > 0) == (s > 0) else order[::-1])], f"paint#{tint}!")
+    return p
+
+
+@model("goal")
+def goal(_):
+    """For ice hockey, a little larger than life. The goal line runs along x, the net hangs at +z."""
+    p = Part(54)
+    wide, high, deep = 1.55, 1.55, 1.05
+    red, thread = "paint#c8352b!", "cloth#eef1f4!"
+    for x in (-wide, wide):
+        p.tube((x, -0.05, 0), (x, high, 0), 0.055, red, sides=8).path([(x, high, 0), (x, high, 0.35), (x, 0.9, deep * 0.9), (x, 0.03, deep)], 0.035, red, 6)
+    p.tube((-wide - 0.04, high, 0), (wide + 0.04, high, 0), 0.055, red, sides=8).tube((-wide, 0.03, deep), (wide, 0.03, deep), 0.035, red, sides=6)
+    back = [np.array(q, float) for q in ((high, 0.0), (high, 0.35), (0.9, deep * 0.9), (0.03, deep))]
+    for x in np.linspace(-wide, wide, 15):
+        for a, b in zip(back, back[1:]):
+            p.beam((x, *a), (x, *b), 0.014, 0.014, thread)
+    for a, b in zip(back, back[1:]):
+        for t in np.linspace(0, 1, 3 if a[0] == b[0] else 5)[:-1]:
+            y, z = a + (b - a) * t
+            p.beam((-wide, y, z), (wide, y, z), 0.014, 0.014, thread)
+    for x in (-wide, wide):
+        for y in np.arange(0.2, high, 0.24):
+            p.beam((x, y, 0), (x, y, deep * (0.97 if y < 0.9 else 0.33 + 0.6 * (high - y) / 0.65)), 0.014, 0.014, thread)
+        for z in np.arange(0.2, deep, 0.2):
+            p.beam((x, 0.02, z), (x, high if z < 0.36 else high - (z - 0.35) * 1.1, z), 0.014, 0.014, thread)
+    return p
+
+
+@model("puck")
+def puck(_):
+    """Four times as big as a real one, or nobody would see it from up here."""
+    p = Part(55).tube((0, 0.0, 0), (0, 0.17, 0), 0.31, "paint#1d2027!", 0.31, 18)
+    return p.tube((0, 0.17, 0), (0, 0.185, 0), 0.20, "paint#e8e4da!", 0.20, 16)
+
+
+@model("ice_lantern")
+def ice_lantern(_):
+    """Blocks of clear ice around a candle."""
+    p = Part(56)
+    for row, (r, n) in enumerate(((0.34, 7), (0.30, 6), (0.24, 5))):
+        for i in range(n):
+            a = 360 / n * (i + row * 0.5) + p.rng.uniform(-4, 4)
+            c = np.radians(a)
+            p.box((np.sin(c) * r, 0.13 + row * 0.25, np.cos(c) * r), (0.25, 0.22, 0.13), "snow#b9dcee!", yaw=a)
+    p.tube((0, 0.02, 0), (0, 0.46, 0), 0.13, "window!", 0.10, 8)
+    return p.ball((0, -0.08, 0), (0.75, 0.20, 0.7), "snow", 3, 10, True, 0.05)
+
+
 # --- The wing ------------------------------------------------------------------------------------
 
 

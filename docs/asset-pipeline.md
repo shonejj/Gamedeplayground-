@@ -27,7 +27,7 @@ Run `tools/check.sh` afterwards. The play tests walk, ski, climb and ride throug
 | Script | Makes |
 |---|---|
 | `make_people.py` | One skier with 23 bones and clothes, and a light version for everyone else |
-| `make_kit.py` | Stations, cable cars, chairs, pylons, cabins, bridges, gates, lamps, benches, snowman, wing, skis |
+| `make_kit.py` | Stations, cable cars, chairs, pylons, cabins, bridges, gates, lamps, benches, snowman, wing, skis, skates, goals, ice lanterns |
 | `make_trees.py` | Firs: branches with modelled needles, whole trees, and pictures of them for far away |
 | `make_cliffs.py` | Broken rock: five cliffs, three great buttresses and four boulders |
 
@@ -46,7 +46,7 @@ All of them repeat without a seam. Rock, wood, stone, concrete, steel, paint and
 
 ## Sound
 
-`tools/world/make_sounds.py` makes all 55 sounds: skis, steps, wind, wing, motor, village, birds, bells. To check the result, record scripted moments of the real game:
+`tools/world/make_sounds.py` makes all 64 sounds: skis, skates, steps, wind, wing, motor, village, birds, bells. To check the result, record scripted moments of the real game:
 
 ```bash
 tools/listen.sh build/listen     # one minute; writes sound.wav, a picture and a table of loudness

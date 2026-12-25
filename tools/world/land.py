@@ -41,6 +41,8 @@ JUMPS = {"Long Ribbon": (0.16, 0.47, 0.8), "Flag Run": (0.5,), "Moonlight": (0.3
 GORGE = [(330, -760), (300, -640), (205, -480), (225, -330), (300, -190), (250, -40), (180, 90), (240, 230),
          (215, 370), (140, 480), (105, 600), (60, 760), (90, 900)]
 LAKE = (-600, 500, 150, 112.0)  # x, z, radius, water level
+# Swept ice. Fields: x, z, half their size, radius of the corners. Trail: middle x and z, half its width and depth.
+ICE = {"rink": (-496, 462, 34, 18, 18), "hockey": (-486, 514, 21, 11.5, 6), "trail": (-599, 486, 146, 120)}
 
 # Flat places to build on: (x, z, radius, height or None to use the ground there)
 PADS = {

@@ -6,7 +6,7 @@ extends RefCounted
 ## Everything is in metres in the figure's own space: y up, facing -z, standing at the origin.
 ## Bones point straight up at rest, so a bone's turn is simply how far it moved from rest.
 
-enum Skis { HIDDEN, WORN, CARRIED }
+enum Skis { HIDDEN, WORN, CARRIED, BLADES }
 enum { HIPS, SPINE, CHEST, NECK, HEAD, LEFT = 5, RIGHT = 14 }
 ## Counted from LEFT or RIGHT.
 enum { COLLAR, ARM, FOREARM, HAND, THIGH, SHIN, FOOT, SKI, POLE }
@@ -15,6 +15,9 @@ const COUNT := 23
 const PARTS: Array[String] = [
 	"collar", "arm", "forearm", "hand", "thigh", "shin", "foot", "ski", "pole"
 ]
+## A ski made so small that it passes for the blade of a skate.
+const BLADE := Basis(Vector3.RIGHT * 0.25, Vector3.UP * 0.6, Vector3.BACK * 0.2)
+const BLADE_HIGH := 0.071  # how high skates lift the boots
 const NOWHERE := Basis(Vector3.RIGHT * 0.0001, Vector3.UP * 0.0001, Vector3.BACK * 0.0001)
 
 static var rest: Array[Vector3] = []  # where each bone's joint is when standing still
@@ -152,6 +155,9 @@ func _solve_leg(i: int, s: int) -> void:
 			bones[s + SKI] = Transform3D(foot.basis, under)
 		Skis.HIDDEN:
 			bones[s + SKI] = Transform3D(NOWHERE, under)
+		Skis.BLADES:
+			var down := foot.basis.y * BLADE_HIGH
+			bones[s + SKI] = Transform3D(foot.basis * BLADE, under - down)
 		Skis.CARRIED:
 			# Upright on the backpack, crossed a little.
 			var side := -1.0 if i == 0 else 1.0
@@ -159,6 +165,13 @@ func _solve_leg(i: int, s: int) -> void:
 			bones[s + SKI] = (
 				bones[CHEST] * Transform3D(turn, Vector3(side * 0.075, 0.16, 0.315 + side * 0.012))
 			)
+
+
+## The middle of a boot's sole as it is drawn, for whatever is under it.
+func sole(i: int) -> Transform3D:
+	var s := LEFT if i == 0 else RIGHT
+	var foot := bones[s + FOOT]
+	return Transform3D(foot.basis, foot.origin - foot.basis * (rest[s + FOOT] - rest[s + SKI]))
 
 
 func _solve_arm(i: int, s: int) -> void:

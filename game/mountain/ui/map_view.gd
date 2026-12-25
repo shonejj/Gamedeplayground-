@@ -9,6 +9,7 @@ signal travel_wanted(id: String)
 const PAPER := Color("eef4fb")
 const INK := Color("24385c")
 const LIFT := Color("d9573f")
+const ICE := Color("2f86b8")
 
 @export var rider: Rider
 
@@ -124,6 +125,8 @@ func _draw() -> void:
 			var pad: Array = Land.places.pads[stop]
 			draw_circle(_at(Vector3(pad[0], 0, pad[2])), 6.0, Color.WHITE, true, -1.0, true)
 			draw_circle(_at(Vector3(pad[0], 0, pad[2])), 4.0, LIFT, true, -1.0, true)
+	var rink: Array = Land.places.ice.rink
+	_draw_skate(_at(Vector3(rink[0], 0.0, rink[1])) - Vector2(30.0, 0.0))
 	for flag: Dictionary in Land.places.flags:
 		var at := _at(Land.vec(flag.p))
 		var is_up: bool = flag.id in Journey.flags
@@ -154,6 +157,26 @@ func _draw() -> void:
 	)
 	draw_circle(here, 19.0, Color(1, 1, 1, 0.9), true, -1.0, true)
 	draw_colored_polygon(arrow, Color("2f7fd1"))
+
+
+## The sign for a place to skate.
+func _draw_skate(at: Vector2) -> void:
+	draw_circle(at, 13.0, Color.WHITE, true, -1.0, true)
+	draw_circle(at, 11.0, ICE, true, -1.0, true)
+	var boot := PackedVector2Array(
+		[
+			at + Vector2(-5.0, -7.0),
+			at + Vector2(-0.5, -7.0),
+			at + Vector2(0.5, -2.0),
+			at + Vector2(5.0, 0.0),
+			at + Vector2(6.0, 3.0),
+			at + Vector2(-5.0, 3.0)
+		]
+	)
+	draw_colored_polygon(boot, Color.WHITE)
+	for x: float in [-3.0, 3.5]:
+		draw_line(at + Vector2(x, 3.0), at + Vector2(x, 6.0), Color.WHITE, 1.5, true)
+	draw_line(at + Vector2(-6.0, 6.0), at + Vector2(7.0, 6.0), Color.WHITE, 1.5, true)
 
 
 func _card() -> StyleBoxFlat:

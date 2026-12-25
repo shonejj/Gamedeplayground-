@@ -57,7 +57,10 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_follow(Vector2(rider.position.x, rider.position.z))
 	_stepping_in = 0.3 if rider.state == Rider.State.WALK else maxf(0.0, _stepping_in - delta)
-	_mark_skis()
+	if rider.state == Rider.State.SKATE:
+		_mark_blades()
+	else:
+		_mark_skis()
 	_mark_boots()
 	if rider.state == Rider.State.FALL and rider.speed() > 1.0:
 		var side := rider.velocity.cross(Vector3.UP).normalized() * 0.55
@@ -129,6 +132,21 @@ func _mark_skis() -> void:
 		var depth := lerpf(0.85, 0.45, minf(across * 1.6, 1.0)) * soft
 		var pushed := (0.40 + 0.6 * minf(across * 2.0, 1.0)) * soft
 		line(i, ski.origin - side * half, ski.origin + side * half, depth, pushed)
+
+
+## Thin white lines on the ice, one for each skate that stands on it.
+func _mark_blades() -> void:
+	for i in 2:
+		var blade: Variant = body.blade_on_ice(i)
+		if blade == null:
+			lift(i)
+			continue
+		var at: Transform3D = blade
+		var way := rider.velocity if rider.speed() > 0.6 else -at.basis.z
+		var side := way.cross(Vector3.UP).normalized()
+		var across := absf(at.basis.z.normalized().dot(side)) if rider.braking else 0.0
+		var half := maxf(0.05, AREA / _pixels * 0.9) + 0.3 * across
+		line(i, at.origin - side * half, at.origin + side * half, 0.30 + 0.3 * across, 0.0)
 
 
 func _mark_boots() -> void:

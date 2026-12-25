@@ -147,6 +147,15 @@ def scrape(rng, s=6.0):
     return push * 0.5 + lumps / lumps.std() * 0.6
 
 
+def blade(rng, s=7.0):
+    """Skates gliding: a thin hiss of steel, fine scratches, and the lake humming underneath."""
+    hiss = shaped(rng, s, lambda f: band(1800, 9500, 1.5)(f) * (1 + 1.2 * peak(5200, 1100)(f) + 0.7 * peak(2900, 420)(f)))
+    hiss *= drifting(rng, s, 5, 0.35, 1.0) * drifting(rng, s, 30, 0.75, 1.0)
+    scratch = crunch(rng, drifting(rng, s, 7, 150, 1400), [(3400, 1.0), (5600, 0.8), (7800, 0.4)], 0.0016, 2.0)
+    hum = shaped(rng, s, lambda f: peak(118, 22)(f) + 0.6 * peak(236, 30)(f)) * drifting(rng, s, 4, 0.1, 1.0)
+    return hiss * 0.55 + scratch / scratch.std() * 0.26 + hum * 0.26
+
+
 def wind(rng, s=22.0):
     """Air moving over a wide slope, in slow gusts."""
     gust = drifting(rng, s, 0.45, 0.25, 1.0)
@@ -369,6 +378,24 @@ def pole(rng):
     return ice / np.abs(ice).max() + tone(0.16, 930 * rng.uniform(0.9, 1.1), 0.012) * 0.15
 
 
+def stroke(rng, s=0.62):
+    """One push with a skate: the edge bites, slides out and lets go."""
+    n = int(s * RATE)
+    f = rng.uniform(0.9, 1.12)
+    bite = crunch(rng, 5200 * bump(s, 0.035, 0.07) + 1500 * bump(s, 0.10, 0.12), [(2300 * f, 1.0), (3900 * f, 0.9), (6400 * f, 0.4)], 0.002, 1.6)
+    low = through(rng.normal(size=n), band(900 * f, 3600 * f, 1.6)) * bump(s, 0.05, 0.10)
+    high = through(rng.normal(size=n), band(3200 * f, 8200 * f, 1.6)) * bump(s, 0.13, 0.10)
+    return bite / np.abs(bite).max() * 0.55 + low * 0.6 + high * 0.5 + thud(s, 150, 90, 0.03) * 0.25
+
+
+def puck(rng, s=0.9):
+    """Hard rubber against wood, and the ice rings."""
+    f = rng.uniform(0.92, 1.08)
+    knock = thud(s, 640 * f, 330 * f, 0.022) + tone(s, 1180 * f, 0.014) * 0.45 + tone(s, 2350 * f, 0.008) * 0.25
+    ping = tone(s, 1900 * f, 0.09) * 0.05 + tone(s, 870 * f, 0.13) * 0.05
+    return outdoors(knock + ping, rng, 0.12, 0.7)
+
+
 def wing_open(rng, s=1.9):
     """Cloth streams out, fills cell by cell and snaps tight."""
     n = int(s * RATE)
@@ -417,11 +444,12 @@ def chord(notes, gap, seconds, decay):
     return out
 
 
-LOOPS = {"glide": (glide, 1), "powder": (powder, 1), "carve": (carve, 1), "scrape": (scrape, 1), "wind": (two(wind), 2),
+LOOPS = {"glide": (glide, 1), "powder": (powder, 1), "carve": (carve, 1), "scrape": (scrape, 1), "blade": (blade, 1), "wind": (two(wind), 2),
          "rush": (two(rush), 2), "whistle": (whistle, 1), "flutter": (flutter, 1), "motor": (motor, 1),
          "forest": (two(forest), 2), "village": (village, 1)}  # fmt: skip
 SHORTS = {"step": (step, 6), "plank": (plank, 5), "thump": (thump, 3), "tumble": (tumble, 2), "shed": (shed, 3),
           "gate": (gate, 3), "clack": (clack, 2), "door": (door, 1), "pole": (pole, 3), "wing_open": (wing_open, 1),
+          "stroke": (stroke, 5), "puck": (puck, 3),
           "wing_fold": (wing_fold, 1), "leap": (leap, 2), "titmouse": (titmouse, 4), "chough": (chough, 4)}  # fmt: skip
 BELLS = {"ring": ((86, 93), 0.06, 1.0, 0.30, 0.35), "chime": ((81, 88), 0.09, 1.0, 0.32, 0.34),
          "flag": ((74, 78, 81, 86, 90), 0.13, 2.0, 0.65, 0.45), "tap": ((84,), 0.0, 0.25, 0.05, 0.25)}  # fmt: skip

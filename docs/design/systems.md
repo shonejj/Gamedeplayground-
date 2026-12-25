@@ -16,6 +16,12 @@ More on movement, touch controls and mood: [How it feels](feel.md).
 
 **Measured:** the Long Ribbon is 1.8 km and takes about a minute and a half. Top speed on snow is 34 m/s (about 120 km/h).
 
+## On the ice
+
+**Works now:** Mirror Lake is a place of its own. Skates go on by themselves. There is a round rink with lamps, light strings and benches, a field with two goals and a puck you push with your feet, and a trail of ice lanterns around the lake. Eighteen others skate with you, and some of them spin. The map shows where it is.
+
+**Later:** a hockey match with others, more lakes, evening on the ice.
+
 ## The wing
 
 **Works now:** press jump in the air and it opens, press again and it folds. You hang under it on lines and swing out in turns, and it shivers when pulled hard. Dive for speed, brake to turn tightly. Warm air rising at seven sunny cliffs lifts you. Three lines of rings to follow.
@@ -36,6 +42,8 @@ Every different move in a row raises the multiplier. The same move twice counts 
 | Tree Whisker: pass a tree closely | Backflip | Low Pass: skim the ground |
 | Flag Run: a slalom gate | Grab | Ring |
 | High Five: pass another skier closely | Big Air | Smooth Landing |
+
+On the ice there are Pirouette, Circle, Figure Eight, Goal, Round the Lake, and jumps from Toe Loop to Double Axel.
 
 **Later:** a best chain for every run, shown on the map. New moves found in the world.
 
@@ -59,7 +67,7 @@ Every different move in a row raises the multiplier. The same move twice counts 
 
 ## Sound
 
-**Works now:** skis sound different on groomed runs, in deep snow, on ice and in a hard turn. Wind grows with speed. The wing opens with a clap and flutters. Lifts hum and clack over pylons, birds sing in the woods, the village murmurs, and a cabin shuts all of it out.
+**Works now:** skis sound different on groomed runs, in deep snow, on ice and in a hard turn. Skate blades hiss and bite with every stride. Wind grows with speed. The wing opens with a clap and flutters. Lifts hum and clack over pylons, birds sing in the woods, the village murmurs, and a cabin shuts all of it out.
 
 **Later:** recorded sounds in place of the made ones, where they are better.
 

@@ -486,6 +486,7 @@ def main():
         "looks": {k: [v[0], land.LEVELS[k]] for k, v in land.PISTES.items()},  # half width, how hard
         "square_fir": fir[:4], "lifts": lifts, "bridges": bridges, "flags": flags, "houses": houses, "slalom": slalom, "arches": arches,
         "rings": ring_lines, "updrafts": updrafts, "mist": mist, "lake": list(land.LAKE),
+        "ice": land.ICE,
     }
     (OUT / "places.json").write_text(json.dumps(tidy(places), separators=(",", ":")) + "\n")
     print(f"{len(trees)} trees, {len(rocks)} rocks, {len(walls)} walls, {len(houses)} houses, {len(slalom)} flags")
