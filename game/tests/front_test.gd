@@ -250,6 +250,30 @@ func test_front_mouse_and_finger() -> void:
 	_check(not _game.touch.visible, "a key takes the touch buttons away again")
 
 
+func test_front_first_finger_after_the_title() -> void:
+	_put(Vector2(-60, 770), Vector2(-60, 700))
+	Keys.device = Keys.Device.TOUCH
+	await _show_title()
+	var flight: TitleFlight = _game._flight
+	flight._to = null
+	flight.begin("highdeck", _game.camera)
+	await _finger(0, _game.menu._go.get_global_rect().get_center(), true)
+	await _finger(0, _game.menu._go.get_global_rect().get_center(), false)
+	_check(_rider.is_physics_processing(), "the big button starts the game")
+	var from := _flat()
+	await _finger(1, Vector2(256, 432), true)
+	await _slide(1, Vector2(256, 432), Vector2(358, 432), 0.3)
+	var made_up := InputEventMouseMotion.new()  # browsers do that when the page changes its size
+	made_up.relative = Vector2(200, 90)
+	Input.parse_input_event(made_up)
+	await _wait(1.4)
+	_check(_game.touch.visible, "a mouse that nobody moved does not take the stick away")
+	await _finger(1, Vector2(358, 432), false)
+	var far := _flat().distance_to(from)
+	_check(far > 1.0, "and the first thumb already moves the player (%.1f m)" % far)
+	Keys.device = Keys.Device.KEYBOARD
+
+
 func test_front_touch_buttons_only_when_useful() -> void:
 	Keys.device = Keys.Device.TOUCH
 	_put(Vector2(-60, 770), Vector2(-60, 700))

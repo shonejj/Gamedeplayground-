@@ -86,12 +86,10 @@ static func teach_menus() -> void:
 		InputMap.action_add_event(pair[0], press)
 
 
-## A real mouse, not a finger that is passed on as one.
+## A click with a real mouse, not a finger that is passed on as one. Moves do not count: browsers
+## make some up while a finger holds the stick, and the stick would be gone.
 static func _is_mouse(event: InputEvent) -> bool:
-	if event is not InputEventMouse or event.device == InputEvent.DEVICE_ID_EMULATION:
-		return false
-	var moved := event as InputEventMouseMotion
-	return moved == null or moved.relative.length() > 2.0
+	return event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION
 
 
 static func brand_of(pad_name: String) -> Brand:

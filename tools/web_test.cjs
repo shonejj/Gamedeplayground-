@@ -193,7 +193,7 @@ const spot = (page, x, y) => {
 };
 
 const tapStart = async (page) => {
-  const at = spot(page, 0.5, 525 / 720);
+  const at = spot(page, 0.5, 0.645); // the big button, see _arrange() in ui/menu.gd
   await page.touchscreen.tap(at.x, at.y);
 };
 
