@@ -3,6 +3,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path game res://tests/measure.tscn -- load
 ##   ... -- smooth        how much the rider shakes on the screen while skiing, gliding and riding
 ##   ... -- cost          what each part costs per picture
+##   ... -- spikes        which part of the game makes single pictures late
 ##   ... -- stuck 0 4     places nobody can leave; part 0 of 4, so four can run side by side
 ## With --fixed-fps 144 or 40 it shows what a fast screen or a slow phone sees.
 
@@ -197,6 +198,60 @@ func _spread(values: PackedFloat32Array, unit := 1.0) -> String:
 			sorted[-1] / unit
 		]
 	)
+
+
+## Skis down a run with every part of the game called by hand, one after the other, and timed.
+## Prints for each part what a picture costs normally, in 1 of 100 pictures and at worst, in
+## microseconds.
+func _spikes(args: PackedStringArray) -> void:
+	var line: Array = Land.places.runs[args[0] if args.size() > 0 else "Long Ribbon"]
+	_put(_flat(line[2]), _flat(line[4]), 8.0)
+	var parts: Array[Callable] = []
+	_collect(_game, parts)
+	var took := {}
+	var all := PackedFloat32Array()
+	for i in 1500:
+		_follow_run(0.0, line)
+		var picture := 0.0
+		for part in parts:
+			var start := Time.get_ticks_usec()
+			part.call(1.0 / 60.0)
+			var each := float(Time.get_ticks_usec() - start)
+			picture += each
+			if i > 60:
+				var id := "%s %s" % [part.get_object().name, part.get_method()]
+				var list: PackedFloat32Array = took.get(id, PackedFloat32Array())
+				list.append(each)
+				took[id] = list
+		if i > 60:
+			all.append(picture)
+		if i % 50 == 0:
+			await get_tree().process_frame
+	took["ALL TOGETHER"] = all
+	for id: String in took:
+		var sorted: PackedFloat32Array = took[id].duplicate()
+		sorted.sort()
+		if sorted[-1] > 400.0:
+			print(
+				(
+					"%-34s %6.0f  1%% %6.0f  worst %6.0f"
+					% [id, sorted[sorted.size() / 2], sorted[int(sorted.size() * 0.99)], sorted[-1]]
+				)
+			)
+
+
+## Takes over calling a node and everything below it.
+func _collect(node: Node, parts: Array[Callable]) -> void:
+	for method: String in ["_physics_process", "_process"]:
+		if node.has_method(method) and node.get_script():
+			parts.append(Callable(node, method))
+	if node != _game:
+		node.set_process(false)
+		node.set_physics_process(false)
+	else:
+		node.set_process(false)
+	for child in node.get_children():
+		_collect(child, parts)
 
 
 func _cost(_args: PackedStringArray) -> void:

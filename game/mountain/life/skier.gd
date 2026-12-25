@@ -62,7 +62,7 @@ func start(what: Act) -> void:
 	_time = 0.0
 
 
-## Somewhere far away: simply along the path. Returns how it moves until the next look.
+## Out of sight: simply along the path, standing the way move() goes on from.
 func pass_by(delta: float, land: Land) -> void:
 	_go(delta)
 	act = Act.SKI
@@ -72,14 +72,12 @@ func pass_by(delta: float, land: Land) -> void:
 	var found := line.at(along, sway, along * WIGGLE + phase, WIGGLE)
 	var at := found[0]
 	at.y = land.height_at(at.x, at.z)
-	var ahead := at + found[1] * 4.0
-	var way := Vector3(found[1].x, (land.height_at(ahead.x, ahead.z) - at.y) / 4.0, found[1].z)
-	velocity = way * pace
-	_turn = Basis.looking_at(way)
+	velocity = found[1] * pace
+	_turn = _upright(found[1], land.normal_at(at.x, at.z, 2.0))
 	place = Transform3D(_turn.scaled_local(Vector3.ONE * size), at)
 
 
-## Close to the player: every movement counts.
+## In the picture or close to the player: every movement counts.
 func move(delta: float, land: Land, rider: Rider) -> void:
 	_time += delta
 	greeted -= delta

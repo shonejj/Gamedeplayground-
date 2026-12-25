@@ -19,8 +19,8 @@ const SKIERS_PER_KM := 24.0
 const GREETING := 4.2
 const BODY := 0.95  # how close the middles of two people can get
 const SKATERS := 16
-const CLOSE := 70.0  # closer than this to the player, people move in every picture
-const GROUPS := 6  # the others take turns, and glide on in between
+const CLOSE := 70.0  # closer than this to the player, people meet them
+const GROUPS := 6  # those out of sight take turns; everyone in the picture moves in every picture
 const LAKE_SEEN := 700.0
 # Where people can stand on the terraces of the two kinds of station, seen from the middle of
 # the deck, and what is in the way there: the lodge and the tables (tools/world/make_kit.py).
@@ -41,7 +41,7 @@ var _idlers := Idlers.new()
 var _flyers: Array[Flyer] = []
 var _throng := Throng.new()
 var _time := 0.0
-var _turn := 0  # which group of people far away moves now
+var _turn := 0  # which group of people out of sight moves now
 var _free_lanes: Array[int] = []
 
 
@@ -97,11 +97,14 @@ func _process(delta: float) -> void:
 	for i in _skiers.size():
 		var skier := _skiers[i]
 		var away := skier.place.origin.distance_squared_to(me)
-		if away < CLOSE * CLOSE:
+		var is_close := away < CLOSE * CLOSE
+		if is_close or skier.is_seen:
 			skier.move(_time - skier.clock, land, rider)
 			skier.clock = _time
-			_meet(skier, delta)
-			_leave_tracks(skier)
+			if is_close:
+				_meet(skier, delta)
+			if is_close or skier.lane >= 0:
+				_leave_tracks(skier)
 			skier.is_seen = _throng.level_of(skier.place.origin) >= 0
 		elif i % GROUPS == _turn:
 			skier.pass_by(_time - skier.clock, land)
@@ -109,8 +112,6 @@ func _process(delta: float) -> void:
 			skier.is_seen = _throng.level_of(skier.place.origin) >= 0
 			if skier.lane >= 0:
 				_leave_tracks(skier)
-		elif skier.is_seen:
-			skier.place.origin += skier.velocity * delta
 		if away < closest:
 			closest = away
 			nearest = skier.place.origin

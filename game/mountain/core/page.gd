@@ -50,6 +50,13 @@ static func wanted_level() -> int:
 	return -1 if wish == null else int(wish)
 
 
+## In a browser: draw only every second picture of the screen, but evenly. True when that is new.
+static func take_every(nth: int) -> bool:
+	if not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("window.gameEvery(%d)" % nth, true))
+
+
 ## Can this device show the game on the whole screen, and does it not do so by itself?
 static func can_fill() -> bool:
 	if OS.has_feature("web"):

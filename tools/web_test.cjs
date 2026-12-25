@@ -87,7 +87,8 @@ async function run(browser, url, name, options, start, move) {
   if (seen < 12) log.push("ERROR there is hardly anything in the picture");
   if (name === "desktop" && !(await comesBack(page))) log.push("ERROR did not go on where it was");
   await context.close();
-  const errors = log.filter((l) => /ERROR/.test(l) && !/GL Driver Message/.test(l));
+  // Test machines have no loudspeakers, which Firefox complains about (MEDIASINK).
+  const errors = log.filter((l) => /ERROR/.test(l) && !/GL Driver Message|MEDIASINK/.test(l));
   const ok = !errors.length && moved > 1;
   console.log(`${ok ? "OK  " : "FAIL"} ${name}: ready after ${ready.toFixed(0)} s, moved ${moved.toFixed(1)} m, contrast ${seen.toFixed(0)}, took ${((Date.now() - opened) / 1000).toFixed(0)} s`);
   errors.slice(0, 5).forEach((e) => console.log("     " + e));

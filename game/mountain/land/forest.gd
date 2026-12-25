@@ -7,6 +7,8 @@ const WORLD := "res://mountain/world/"
 const TILE := 256.0  # far trees are drawn in squares this big
 const KINDS := 3
 const MOVED := 6.0  # metres the camera may move before the near trees are gathered again
+const SPARE := 8.0  # and so far it may go on until that is done
+const ROOM := 64  # places for trees are added in steps of this many
 
 @export var land: Land
 
@@ -18,6 +20,7 @@ var _near: Array[MultiMesh] = []
 var _looks: Array[ShaderMaterial] = []
 var _far_look: ShaderMaterial
 var _gathered := Vector3.INF
+var _to_do := 0  # groups of near trees that still have to be gathered, one in each picture
 var _shaken := Vector4.ZERO  # the tree (x, z) and which way its top was pushed (x, z)
 var _shake_time := INF
 
@@ -40,6 +43,7 @@ func _add_near() -> void:
 			group.transform_format = MultiMesh.TRANSFORM_3D
 			group.use_colors = true
 			group.mesh = node.mesh
+			group.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
 			_near.append(group)
 			var shown := MultiMeshInstance3D.new()
 			shown.multimesh = group
@@ -98,6 +102,12 @@ func set_ranges(near: float, full: float) -> void:
 	_gathered = Vector3.INF
 
 
+## Without shadows in the game, trees need a dark side of their own.
+func set_own_shade(is_on: bool) -> void:
+	for look in _looks:
+		look.set_shader_parameter("own_shade", float(is_on))
+
+
 func set_focus(at: Vector3) -> void:
 	for look in _looks:
 		look.set_shader_parameter("focus", at)
@@ -130,38 +140,47 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	if camera.global_position.distance_to(_gathered) > MOVED:
-		_gather(camera.global_position)
+	var at := camera.global_position
+	if at.distance_to(_gathered) > 60.0:
+		_gathered = at
+		for i in _near.size():
+			_gather(i)
+		_to_do = 0
+	elif _to_do > 0:
+		_to_do -= 1
+		_gather(_to_do)
+	elif at.distance_to(_gathered) > MOVED:
+		_gathered = at
+		_to_do = _near.size()
 
 
-func _gather(from: Vector3) -> void:
-	_gathered = from
-	for level in 2:
-		var reach := (full_range if level == 0 else near_range) + MOVED + 2.0
-		var pieces: Array[PackedFloat32Array] = [
-			PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()
-		]
-		var steps := ceili(reach / Land.TREE_CELL)
-		var middle := (Vector2(from.x, from.z) / Land.TREE_CELL).floor() + Vector2.ONE * 0.5
-		for z in range(-steps, steps + 1):
-			for x in range(-steps, steps + 1):
-				var at := (middle + Vector2(x, z)) * Land.TREE_CELL
-				if at.distance_to(Vector2(from.x, from.z)) - Land.TREE_CELL * 0.71 > reach:
-					continue
-				var square := Land.tree_square(at.x, at.y)
-				if square < 0:
-					continue
-				var table := land.tree_table
-				for kind in KINDS:
-					if table[square + kind + 1] > table[square + kind]:
-						pieces[kind].append_array(
-							land.trees.slice(
-								table[square + kind] * Land.TREE,
-								table[square + kind + 1] * Land.TREE
-							)
-						)
-		for kind in KINDS:
-			var group := _near[level * KINDS + kind]
-			group.instance_count = pieces[kind].size() / Land.TREE
-			if group.instance_count > 0:
-				group.buffer = pieces[kind]
+## Fills one group with the trees around. All groups at once would hold up the picture.
+func _gather(i: int) -> void:
+	var kind := i % KINDS
+	var reach := (full_range if i < KINDS else near_range) + MOVED + SPARE
+	var trees := PackedFloat32Array()
+	var steps := ceili(reach / Land.TREE_CELL)
+	var here := Vector2(_gathered.x, _gathered.z)
+	var middle := (here / Land.TREE_CELL).floor() + Vector2.ONE * 0.5
+	var table := land.tree_table
+	for z in range(-steps, steps + 1):
+		for x in range(-steps, steps + 1):
+			var at := (middle + Vector2(x, z)) * Land.TREE_CELL
+			if at.distance_to(here) - Land.TREE_CELL * 0.71 > reach:
+				continue
+			var square := Land.tree_square(at.x, at.y)
+			if square >= 0 and table[square + kind + 1] > table[square + kind]:
+				trees.append_array(
+					land.trees.slice(
+						table[square + kind] * Land.TREE, table[square + kind + 1] * Land.TREE
+					)
+				)
+	var group := _near[i]
+	var count := trees.size() / Land.TREE
+	# Asking for new places is slow, so there are always some to spare.
+	if count > group.instance_count:
+		group.instance_count = ceili(count * 1.25 / ROOM) * ROOM
+	if group.instance_count > 0:
+		trees.resize(group.instance_count * Land.TREE)
+		group.buffer = trees
+	group.visible_instance_count = count

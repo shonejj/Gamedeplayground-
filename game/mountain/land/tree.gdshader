@@ -9,15 +9,20 @@ uniform sampler2D facing_tex : filter_linear_mipmap, repeat_disable;
 uniform vec3 focus = vec3(0.0, -9999.0, 0.0);
 uniform vec4 shaken = vec4(0.0); // which tree (x and z), and how far its top is out just now
 uniform vec2 range = vec2(0.0, 105.0); // shown between these distances
+uniform float own_shade = 0.0; // 1 when nothing casts shadows: the side away from the sun is dark all the same
 
 varying float sun;
 varying float height;
+varying flat vec2 fades; // how much of the tree has come and gone, 0 to 1
 varying vec3 up_vs;
+varying vec3 out_vs; // away from the trunk
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	float away = distance(base, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-	if (away < range.x || away >= range.y) {
+	bool is_shadow = PROJECTION_MATRIX[3][3] > 0.5;
+	fades = vec2(range.x > 0.0 ? beyond(range.x, away, is_shadow) : 1.0, beyond(range.y, away, is_shadow));
+	if (fades.x <= 0.0 || fades.y >= 1.0) {
 		VERTEX = vec3(0.0);
 	}
 	height = VERTEX.y;
@@ -33,6 +38,7 @@ void vertex() {
 	}
 	sun = textureLod(surface_tex, (base.xz + 1024.0) / 2048.0, 1.0).b * through_clouds(base.xz);
 	up_vs = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	out_vs = normalize((MODELVIEW_MATRIX * vec4(VERTEX.x, 0.25 * length(VERTEX.xz) + 0.01, VERTEX.z, 0.0)).xyz);
 }
 
 void fragment() {
@@ -42,12 +48,12 @@ void fragment() {
 	float along = dot(VERTEX, dir);
 	float beside = length(VERTEX - dir * along);
 	float open = (1.0 - smoothstep(2.4, 4.6, beside)) * (1.0 - smoothstep(far - 5.5 - beside * 1.5, far - 2.5 - beside * 1.5, along));
-	float grid = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-	if (grid < open * 0.88 && !IN_SHADOW_PASS) {
+	float grid = pattern(FRAGCOORD.xy);
+	if ((grid < open * 0.88 || grid >= fades.x || grid < fades.y) && !IN_SHADOW_PASS) {
 		discard;
 	}
 	vec4 c = texture(branch_tex, UV);
-	c.rgb = dress(to_light(c.rgb));
+	c.rgb = to_light(c.rgb);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
@@ -66,5 +72,6 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += sunlight(ALBEDO, tree_light(NORMAL, LIGHT, VIEW, BACKLIGHT.r) * ATTENUATION * LIGHT_COLOR * sun / PI, 1.0);
+	float shade = mix(1.0, smoothstep(-0.25, 0.65, dot(normalize(out_vs), LIGHT)), own_shade);
+	DIFFUSE_LIGHT += sunlight(ALBEDO, tree_light(NORMAL, LIGHT, VIEW, BACKLIGHT.r) * ATTENUATION * LIGHT_COLOR * sun * shade / PI, 1.0);
 }

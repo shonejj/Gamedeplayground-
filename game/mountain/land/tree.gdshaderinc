@@ -4,7 +4,7 @@
 uniform sampler2D surface_tex : filter_linear, repeat_disable;
 uniform float near_range = 105.0; // trees closer than this are built from branches, others are pictures
 
-const float SNOWY = 0.42; // how bright a spot must be to count as snow
+const float FADE = 9.0; // metres over which one way to show a tree turns into the next
 
 // Snow lets light through, needles hardly: soft shade on the far side.
 vec3 tree_light(vec3 normal, vec3 light, vec3 view, float white) {
@@ -15,13 +15,17 @@ vec3 tree_light(vec3 normal, vec3 light, vec3 view, float white) {
 	return vec3(lit + through);
 }
 
-float whiteness(vec3 c) {
-	return smoothstep(0.10, 0.45, dot(c, vec3(0.333)));
+// 0 just inside this distance, 1 beyond it. The shadow of a tree does not fade, it changes at once.
+float beyond(float border, float away, bool is_shadow) {
+	float t = smoothstep(border - FADE, border, away);
+	return is_shadow ? step(0.5, t) : t;
 }
 
-// Fresh snow on the tops of the branches only: dark needles below make a wood stand out.
-vec3 dress(vec3 c) {
-	float light = dot(c, vec3(0.333));
-	vec3 needles = mix(vec3(0.012, 0.028, 0.024), vec3(0.085, 0.135, 0.115), smoothstep(0.02, 0.36, light));
-	return mix(needles, c, smoothstep(SNOWY - 0.10, SNOWY + 0.16, light));
+// A fine pattern of 0 to 1. Two things that share a place each take the points the other leaves out.
+float pattern(vec2 at) {
+	return fract(52.9829189 * fract(dot(floor(at), vec2(0.06711056, 0.00583715))));
+}
+
+float whiteness(vec3 c) {
+	return smoothstep(0.10, 0.45, dot(c, vec3(0.333)));
 }

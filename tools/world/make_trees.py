@@ -1,6 +1,7 @@
 """Grow snow-laden firs: photograph real needle branches, then build trees from the pictures.
 
-    python tools/world/make_trees.py
+    python tools/world/make_trees.py              all of it
+    python tools/world/make_trees.py --branches   the branch pictures only
 
 Writes game/mountain/world/: branches.png and branches_n.png (branch pictures), trees.glb (near trees),
 and firs.png and firs_n.png (whole trees seen from 32 directions, for everything further away).
@@ -30,6 +31,7 @@ TREES = {
 VIEWS, PITCHES = 8, (6.0, 27.0, 48.0, 72.0)
 FRAME = (128, 192)
 NEEDLE_DARK, NEEDLE_LIGHT = np.array([0.012, 0.030, 0.020]), np.array([0.055, 0.095, 0.060])
+SNOWY = 0.42  # how bright a spot must be to count as snow
 FROST, SNOW, BARK = np.array([0.50, 0.58, 0.64]), np.array([0.86, 0.90, 0.95]), np.array([0.055, 0.038, 0.028])
 
 
@@ -168,8 +170,27 @@ def photograph_branches(scene, needles):
             page[r * CELL[1] : (r + 1) * CELL[1], c * CELL[0] : (c + 1) * CELL[0]] = studio.spread(small)
         for o in parts:
             scene.collection.objects.unlink(o)
-    save("branches.png", pages[0])
+    save("branches.png", dress(pages[0]))
     save("branches_n.png", pages[1][..., :3])
+
+
+def dress(picture):
+    """Fresh snow on the tops of the branches only: dark needles below make a wood stand out.
+
+    This has to be in the picture. Done while drawing, the snow of small, distant trees is lost: their
+    points are a mixture of snow and needles, too dark to count as snow."""
+    def smooth(a, b, x):
+        t = np.clip((x - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    c = picture[..., :3]
+    c = np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0) + 0.055) / 1.055) ** 2.4)
+    light = c.mean(-1, keepdims=True)
+    dark, green = np.array([0.012, 0.028, 0.024]), np.array([0.085, 0.135, 0.115])
+    needles = dark + (green - dark) * smooth(0.02, 0.36, light)
+    c = needles + (c - needles) * smooth(SNOWY - 0.10, SNOWY + 0.16, light)
+    c = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
+    return np.concatenate([c, picture[..., 3:]], -1)
 
 
 def save(name, picture):
@@ -255,7 +276,7 @@ def photograph_trees(scene, needles, material):
         pages.append(shots)
         for o in made:
             bpy.data.objects.remove(o)
-    save("firs.png", np.concatenate([p[0] for p in pages], 0))
+    save("firs.png", dress(np.concatenate([p[0] for p in pages], 0)))
     save("firs_n.png", np.concatenate([p[1] for p in pages], 0)[..., :3])
 
 

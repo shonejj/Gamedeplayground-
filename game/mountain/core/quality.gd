@@ -1,7 +1,7 @@
 class_name Quality
 extends Node
-## Keeps the game smooth: when frames take too long, it gives up a little beauty, step by step. When
-## there is time to spare it tries to be more beautiful, once.
+## Keeps the game smooth: when pictures take too long or come unevenly, it gives up a little beauty,
+## step by step. When there is time to spare it tries to be more beautiful, once.
 
 ## How long a frame may take on average, in seconds.
 const SLOW := 1.0 / 42.0
@@ -9,6 +9,9 @@ const SLOW := 1.0 / 42.0
 const TOO_SLOW := 1.0 / 26.0
 const VERY_SLOW := 1.0 / 14.0
 const FAST := 1.0 / 57.0
+const LATE := 0.1  # more than this part of the pictures late looks like stutter
+const SMOOTH := 0.0185  # seconds: so many pictures a second are enough for smooth movement
+const SLOWEST := 0.045  # never make it slower than this to keep it even
 const LAST := 3
 const OWN_CARD := 2  # RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, a name browsers do not know
 const CALM := 5  # so many good spells of two seconds before trying more
@@ -37,7 +40,10 @@ const EDGES: Array[Viewport.MSAA] = [
 var level := 0
 
 var _since := 0
-var _frames := -3  # the first frames after loading do not count
+var _last := 0
+var _spans := PackedFloat32Array()  # seconds from one picture to the next
+var _skip := 3  # the first pictures after loading do not count
+var _uneven := 0  # so many spells of two seconds in a row with too many late pictures
 var _calm := 0
 var _best := 0  # never go above this level again
 
@@ -73,28 +79,61 @@ func _device() -> String:
 
 func _process(_delta: float) -> void:
 	# The real clock: Godot reports at most 0.13 s per frame, however long it took.
-	if not get_window().has_focus():
-		_frames = -3
+	var now := Time.get_ticks_usec()
+	if _skip > 0 or not get_window().has_focus():
+		_skip = maxi(_skip - 1, 0) if get_window().has_focus() else 3
+		_spans.clear()
+		_since = now
+	else:
+		_spans.append((now - _last) / 1e6)
+	_last = now
+	if now - _since < 2000000 or _spans.size() < 3:
 		return
-	_frames += 1
-	if _frames <= 0:
-		_since = Time.get_ticks_msec()
-		return
-	var seconds := (Time.get_ticks_msec() - _since) / 1000.0
-	if seconds < 2.0 or _frames < 3:
-		return
-	var frame := seconds / _frames
-	_since = Time.get_ticks_msec()
-	_frames = 0
-	if level < LAST and frame > (TOO_SLOW if level == LAST - 1 else SLOW):
+	_judge(pace_of(_spans))
+	_spans.clear()
+	_since = now
+
+
+## How the pictures came: the average time between two of them, the usual one, and how many of them
+## (0 to 1) came late. Late ones are what looks like stutter, even when the average is fine.
+static func pace_of(spans: PackedFloat32Array) -> Vector3:
+	var sorted := spans.duplicate()
+	sorted.sort()
+	var usual := sorted[sorted.size() / 8]
+	var total := 0.0
+	var late := 0
+	for span in sorted:
+		total += span
+		late += int(span > usual * 1.5)
+	return Vector3(total / sorted.size(), usual, float(late) / sorted.size())
+
+
+func _judge(pace: Vector3) -> void:
+	_uneven = _uneven + 1 if pace.z > LATE else 0
+	if _uneven >= 2 and pace.y * 2.0 < SMOOTH and Page.take_every(2):
+		# A screen with 120 pictures a second: an even 60 looks smoother than a mixture of both.
+		_uneven = 0
+	elif level == LAST:
+		if _uneven >= 3:
+			_even_out(pace)
+	elif pace.x > (TOO_SLOW if level == LAST - 1 else SLOW) or _uneven >= 2:
 		_best = maxi(_best, level + 1)
-		_go_to(LAST if frame > VERY_SLOW else level + 1)
-	elif frame < FAST and level > _best:
+		_go_to(LAST if pace.x > VERY_SLOW else level + 1)
+	elif pace.x < FAST and pace.z < 0.02 and level > _best:
 		_calm += 1
 		if _calm >= CALM:
 			_go_to(level - 1)
 	else:
 		_calm = 0
+
+
+## Even the simplest picture does not keep up with the screen: half as many pictures, but evenly.
+func _even_out(pace: Vector3) -> void:
+	_uneven = 0
+	if pace.y * 2.0 > SLOWEST:
+		return
+	if not Page.take_every(2):
+		Engine.max_fps = roundi(0.5 / pace.y)
 
 
 func has_shadows() -> bool:
@@ -107,7 +146,8 @@ func _go_to(next: int) -> void:
 	set_process(true)
 	level = next
 	_calm = 0
-	_frames = -3
+	_uneven = 0
+	_skip = 3
 	apply()
 	Journey.look = {"device": _device(), "level": level}
 	Journey.save()
@@ -125,6 +165,7 @@ func apply() -> void:
 	scenery.set_level(level)
 	land.reach = GROUND[level]
 	forest.set_ranges(BRANCHES[level].y, BRANCHES[level].x)
+	forest.set_own_shade(not has_shadows())
 	crowd.set_near(PEOPLE[level])
 
 

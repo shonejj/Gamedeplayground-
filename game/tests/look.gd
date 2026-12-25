@@ -2,7 +2,8 @@ extends Node
 ## Takes still pictures from fixed places, without playing, to judge how the mountain looks:
 ##   tests/look.tscn -- <folder> [view...]
 ## PARTS=1 also says how many triangles and draws each part of the game takes. LEVEL=0..3 sets the
-## quality.
+## quality. NEAR=300 builds all trees up to there from branches, NEAR=0 shows only pictures of them.
+## MOVIE=40 takes so many pictures while the camera moves slowly.
 
 ## name: x, z and height above the ground of the camera, then of the point it looks at.
 const VIEWS := {
@@ -38,7 +39,11 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	while not _game.is_ready:
 		await get_tree().process_frame
+	quality.set_process(false)
 	_game._veil.visible = false
+	if OS.has_environment("NEAR"):
+		var near := float(OS.get_environment("NEAR"))
+		_game.forest.set_ranges(near, near * 0.5)
 	var names := args.slice(1)
 	if names.is_empty():
 		names = PackedStringArray(VIEWS.keys())
@@ -50,6 +55,9 @@ func _ready() -> void:
 		_game.camera.fov = 58.0
 		_game.land.refresh(_game.camera.position)
 		get_viewport().disable_3d = false
+		if OS.has_environment("MOVIE"):
+			await _film(args[0].path_join(id), _spot(view[3], view[4], view[5]))
+			continue
 		var since := Time.get_ticks_msec()
 		for i in 4:
 			await RenderingServer.frame_post_draw
@@ -70,6 +78,17 @@ func _ready() -> void:
 			)
 		)
 	get_tree().quit()
+
+
+## Slowly around what it looks at, and a little closer with every picture.
+func _film(to: String, middle: Vector3) -> void:
+	for i in int(OS.get_environment("MOVIE")) + 4:
+		await RenderingServer.frame_post_draw
+		if i >= 4:
+			get_viewport().get_texture().get_image().save_png("%s_%03d.png" % [to, i - 4])
+		var out := (_game.camera.position - middle) * 0.997
+		_game.camera.position = middle + out.rotated(Vector3.UP, deg_to_rad(1.5))
+		_game.camera.look_at(middle)
 
 
 func _count_parts() -> void:

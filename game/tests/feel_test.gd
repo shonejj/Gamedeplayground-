@@ -250,7 +250,8 @@ func _meet_skier(faster: float) -> Skier:
 	skier.pass_by(0.0, _land)
 	var at := skier.place.origin
 	var way := -skier.place.basis.z.normalized()
-	var from := at - way * faster * 0.45
+	# Close behind: with more time they step aside, and it is only a touch.
+	var from := at - way * maxf(faster * 0.25, 2.0)
 	_put(Vector2(from.x, from.z), Vector2(at.x, at.z), skier.pace + faster)
 	return skier
 
@@ -292,7 +293,10 @@ func test_people_soft_touch_only_wobbles() -> void:
 		wobbled = wobbled or skier.act == Skier.Act.WOBBLE
 		has_fallen = has_fallen or _rider.state == Rider.State.FALL
 		var at := skier.place.origin
-		_steer_to(Vector2(at.x, at.z))
+		if wobbled:
+			_let_go()  # turning back into them would be a crash
+		else:
+			_steer_to(Vector2(at.x, at.z))
 	_let_go()
 	_check(not has_fallen, "nobody falls")
 	_check(wobbled, "a push makes them wobble")
@@ -350,3 +354,52 @@ func test_people_standing_about_can_be_pushed_and_knocked_over() -> void:
 		_put(Vector2(at.x, at.z) + Vector2(12, 0), Vector2(at.x, at.z), 0.0)
 		await _wait(6.0)
 		_check(not person.is_loose, "then stand there again")
+
+
+# --- Smooth movement ------------------------------------------------------------------------------
+
+
+## Skis down among the others and looks at everybody in view: from one picture to the next they go
+## on as before, wherever they are and whoever comes closer or falls behind.
+func test_people_in_view_move_evenly() -> void:
+	var skiers: Array[Skier] = _game.get_node("Crowd")._skiers
+	var line: Array = Land.places.runs["Long Ribbon"]
+	_put(Vector2(line[2][0], line[2][2]), Vector2(line[4][0], line[4][2]), 8.0)
+	Input.action_press("move_up")
+	await _wait(0.5)
+	var seen := {}  # skier: [place, step] of the last picture
+	var looked := 0
+	var jumps := 0
+	var worst := 0.0
+	for i in 500:
+		await get_tree().process_frame
+		for skier in skiers:
+			if not skier.is_seen:
+				seen.erase(skier)
+				continue
+			var at := skier.place.origin
+			var before: Array = seen.get(skier, [])
+			var step: Vector3 = at - before[0] if before else Vector3.INF
+			if before and before[1] != Vector3.INF:
+				var off := (step as Vector3).distance_to(before[1])
+				looked += 1
+				jumps += int(off > 0.05)
+				worst = maxf(worst, off)
+			seen[skier] = [at, step]
+	_let_go()
+	print("  %d looks, %d jumps, worst %.2f m" % [looked, jumps, worst])
+	_check(looked > 2000, "there are people in view (%d looks)" % looked)
+	_check(jumps * 1000 < looked, "they move evenly (%d jumps of %d)" % [jumps, looked])
+
+
+## An average that looks fine can hide that every third picture comes late.
+func test_late_pictures_count() -> void:
+	var even := PackedFloat32Array()
+	var mixed := PackedFloat32Array()
+	for i in 90:
+		even.append(1.0 / 60.0)
+		mixed.append(1.0 / 30.0 if i % 3 == 0 else 1.0 / 60.0)
+	_check(Quality.pace_of(even).z == 0.0, "nothing is late in an even row")
+	var pace := Quality.pace_of(mixed)
+	_check(absf(pace.z - 1.0 / 3.0) < 0.02, "every third picture is late (%.2f)" % pace.z)
+	_check(pace.x < Quality.SLOW and pace.z > Quality.LATE, "though the average is fine")
