@@ -10,10 +10,12 @@ var _random := RandomNumberGenerator.new()
 
 
 func test_soft_things_move_evenly() -> void:
+	# A bridge moves with the steps of the rider and is drawn in between. Those steps keep their pace
+	# here whatever the time scale: start this test with --fixed-fps 144 to see it on a fast screen.
+	await _watch("a bridge", "60", _step_on_bridge, _bridge)
 	for pace: String in PACES:
 		await _watch("the wing", pace, _fly, func() -> Vector3: return _game.body._swing.at)
 		await _watch("a pole", pace, _knock_pole, _pole)
-		await _watch("a bridge", pace, _step_on_bridge, _bridge)
 		var flyer: Crowd.Flyer = (_game.get_node("Crowd") as Crowd)._flyers[0]
 		await _watch(
 			"another wing",
