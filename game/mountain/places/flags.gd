@@ -23,6 +23,10 @@ func _ready() -> void:
 	var i := 0
 	for flag: Dictionary in Land.places.flags:
 		var at := spot(flag)
+		for out: Vector2 in [
+			Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0.4, -0.4), -Vector2(0.4, 0.4)
+		]:
+			at.y = minf(at.y, land.height_at(at.x + out.x, at.z + out.y))  # no foot in the air
 		poles.append(Transform3D(Basis.IDENTITY, at))
 		land.add_solid(at, 0.35, at.y + 9.0)
 		var cloth := MeshInstance3D.new()

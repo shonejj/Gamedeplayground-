@@ -14,6 +14,7 @@ var rider: Rider
 
 
 func _ready() -> void:
+	_add_signs()  # first, so that no pole stands in front of one
 	for title: String in Land.places.runs:
 		var look: Array = Land.places.looks[title]
 		var colour := COLOURS[int(look[1])]
@@ -28,7 +29,6 @@ func _ready() -> void:
 			poles.spots = spots.slice(from, from + PIECE)
 			poles.colours = [colour]
 			add_child(poles)
-	_add_signs()
 
 
 ## Where poles stand: not in the middle of another run, on a cliff, or on a building site.
@@ -82,5 +82,5 @@ func _add_signs() -> void:
 			# Turned a little towards those who come down.
 			spots.append(Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + PI), p))
 			colours.append(COLOURS[int(look[1])])
-			land.add_solid(p, 0.5, p.y + 2.5)
+			land.add_solid(p, 1.0, p.y + 2.5)
 	Kit.scatter(self, "run_sign", spots, FAR, colours)

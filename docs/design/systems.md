@@ -30,7 +30,9 @@ More on movement, touch controls and mood: [How it feels](feel.md).
 
 ## Cable cars
 
-**Works now:** a gondola with three stations and a chairlift with two. Cars really travel along the cable, so press one button near a station: you go to the platform, step into the next one, and see the mountain pass by. Cabins swing when they start, stop and roll over a pylon. You can hop off anywhere and open the wing. Hold *faster* to shorten the ride (the full gondola takes about a minute).
+**Works now:** a gondola with three stations and a chairlift with two. Cars really travel along the cable, so press one button near a station: you walk to the platform, the next car stops with its door open, you step in or sit down, and see the mountain pass by. Cars slow down in every station and go around the big wheel at the ends. They swing when they start, stop and roll over a pylon, but never into it. You can hop off anywhere and open the wing. Hold *faster* to shorten the ride (the full gondola takes less than a minute and a half).
+
+**How it works:** one clock moves a whole lift. `track.gd` knows for each second of a round where a car is, how fast, and how it is turned, so no car can jump. The rider is drawn from the same clock as the car, which keeps both still on fast screens. The line itself is planned by `tools/world/ropeway.py`: it keeps the room of a swinging car free of ground, runs, houses and trees, and picks the pylons.
 
 ## Tricks and combos
 

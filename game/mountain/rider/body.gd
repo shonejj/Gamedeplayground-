@@ -225,6 +225,8 @@ func _change(state: Rider.State) -> void:
 	var on_foot := state == Rider.State.WALK or state == Rider.State.WAIT
 	_is_planted = [false, false]
 	var is_chair: bool = state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
+	if is_chair:
+		_fade_time = Passenger.SIT_TIME  # the knees bend while the body goes down
 	if rider.on_skates:
 		figure.skis = Figure.Skis.HIDDEN
 	elif on_foot:
