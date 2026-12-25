@@ -1,7 +1,7 @@
 // Opens a web build in a real browser and checks that nothing brings it down:
 //   desktop   starts, the title can be left, the keyboard moves the player; then the graphics are taken away, as
 //             a browser does when memory runs out, and the game goes on in the same place by itself
-//   phone     the same with a thumb; the graphics go twice, and each time it comes back with a lighter picture
+//   phone     the same with a thumb; the graphics go three times, and it comes back with a lighter picture
 //   upright   a phone held upright, which gets the picture lying on its side
 //   rough     a net that breaks off, reloads in the middle of it, and a browser that keeps nothing; pictures of the
 //             opening after 0.1, 0.5, 1 and 3 seconds
@@ -82,7 +82,7 @@ const shot = (page, name) => shots && page.screenshot({ path: `${shots}/web_${na
 async function play(browser, url, name, options, start, move, log) {
   const { context, page } = await open(browser, options, log);
   const opened = Date.now();
-  await page.goto(url + "?look=3");
+  await page.goto(url + (name === "phone" ? "" : "?look=3")); // the phone finds out by itself what it can do
   await isReady(page);
   const ready = (Date.now() - opened) / 1000;
   await shot(page, name + "_title");
@@ -98,12 +98,12 @@ async function play(browser, url, name, options, start, move, log) {
   if (seen < 12) log.push("ERROR there is hardly anything in the picture");
   if (name === "desktop" && !(await comesBack(page))) log.push("ERROR did not go on where it was");
   if (name === "phone") {
-    for (const look of [3]) {
-      if (!(await comesBack(page))) log.push("ERROR did not go on where it was");
+    for (const time of ["first", "second"]) {
+      if (!(await comesBack(page))) log.push(`ERROR did not go on where it was, the ${time} time`);
       const now = await page.evaluate(() => window.gameLook);
-      if (now !== look) log.push(`ERROR a picture as rich as before (${now})`);
+      if (now !== 3) log.push(`ERROR a picture as rich as before (${now})`);
     }
-    // A second time within a minute: it stops trying and waits for a tap, so that a phone never goes round in circles.
+    // The third time it waits for a tap, so that a phone never goes round in circles.
     await page.evaluate(() => document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
     await page.waitForSelector("#cover.trouble");
     await shot(page, name + "_trouble");

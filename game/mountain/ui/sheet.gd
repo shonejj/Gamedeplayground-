@@ -13,6 +13,7 @@ var _title := Label.new()
 var _room := ScrollContainer.new()
 var _frame := MarginContainer.new()  # so that the ring around the chosen button is not cut off
 var _tween: Tween
+var _paper: StyleBox
 
 
 func _init() -> void:
@@ -87,7 +88,13 @@ func arrange() -> void:
 	if page() == null:
 		return
 	var safe := Page.safe_area(get_viewport())
-	var most := safe.size * LONGEST - Vector2(68.0, 54.0 + 60.0 + 16.0)
+	var side := 16.0 if safe.size.x < Menu.NARROW else 34.0
+	if _paper == null:
+		_paper = get_theme_stylebox("panel").duplicate()
+		add_theme_stylebox_override("panel", _paper)
+	_paper.content_margin_left = side
+	_paper.content_margin_right = side
+	var most := safe.size * LONGEST - Vector2(side * 2.0, 54.0 + 60.0 + 16.0)
 	var needs := _frame.get_combined_minimum_size()
 	_room.custom_minimum_size = Vector2(minf(needs.x, most.x), minf(needs.y, most.y))
 	reset_size()

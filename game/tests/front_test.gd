@@ -55,7 +55,8 @@ func _check_page(what: String, by_finger: bool) -> void:
 				var cut := box.grow(-1.0).intersects(other.get_global_rect())
 				_check(not cut, "%s: %s and %s" % [what, button.name, other.name])
 	if menu._sheet.visible:
-		_check(screen.encloses(menu._sheet.get_global_rect()), "%s: the sheet fits" % what)
+		var box := menu._sheet.get_global_rect()
+		_check(screen.encloses(box), "%s: the sheet fits (%s in %s)" % [what, box, screen])
 
 
 func _press_key(code: Key) -> void:
@@ -316,6 +317,36 @@ func test_front_quality_can_be_chosen() -> void:
 	Journey.settings.quality = -1
 	quality.level = before
 	_game.apply_settings()
+
+
+func test_front_quality_adapts_gently() -> void:
+	var quality := Quality.new()
+	var real: Quality = _game.get_node("Quality")
+	for part: String in ["blur", "weather", "scenery", "land", "forest", "crowd"]:
+		quality.set(part, real.get(part))
+	add_child(quality)
+	quality.level = 1
+	quality._best = 0
+	quality._judge(Vector3(0.026, 0.026, 0.0))
+	_check(quality.level == 1 and quality._sharp < 1.0, "first only a little less sharp")
+	for i in 3:
+		quality._judge(Vector3(0.026, 0.026, 0.0))
+	_check(quality.level == 2, "then a simpler picture (%d)" % quality.level)
+	quality._judge(Vector3(0.0334, 0.0334, 0.0))
+	_check(quality.level == 2 and quality._aim > 0.03, "an even 30 is good enough")
+	quality._judge(Vector3(0.09, 0.09, 0.0))
+	_check(quality.level == Quality.LAST, "much too slow: the simplest one")
+	quality._aim = Quality.FULL_PACE
+	quality._sharp = Quality.SOFTEST
+	for i in 4:
+		quality._judge(Vector3(0.0225, 0.0167, 0.3))
+	_check(quality._aim > 0.03, "a mixture of 60 and 30 becomes an even 30")
+	Engine.max_fps = 0
+	for i in 40:
+		quality._judge(Vector3(0.0333, 0.0333, 0.0))
+	_check(quality.level == 2, "which leaves room for shadows again (%d)" % quality.level)
+	quality.queue_free()
+	real.apply()
 
 
 func test_front_title_leads_down_to_the_player() -> void:

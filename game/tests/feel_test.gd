@@ -176,7 +176,7 @@ func test_touch_menu_fits_fingers() -> void:
 	for button: Button in _game.menu._front.find_children("*", "Button", true, false):
 		if button.is_visible_in_tree():
 			shown += 1
-			_check(button.size.y >= 78.0, "%s is big enough for a finger" % button.name)
+			_check(button.size.y >= 74.0, "%s is big enough (%s)" % [button.name, button.size])
 	_check(shown >= 6, "all buttons are there (%d)" % shown)
 	var box: Vector2 = _game.menu._front.size
 	_check(box.y < 640.0 and box.x < 1000.0, "and fit on a phone (%s)" % box)

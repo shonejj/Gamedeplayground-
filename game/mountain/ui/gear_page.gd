@@ -25,7 +25,7 @@ func _ready() -> void:
 		var button := Button.new()
 		button.theme_type_variation = &"Row"
 		var is_narrow := get_viewport_rect().size.x < Menu.NARROW
-		button.custom_minimum_size = Vector2(136.0 if is_narrow else 176.0, 66.0)
+		button.custom_minimum_size = Vector2(128.0 if is_narrow else 176.0, 66.0)
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 40)
 		button.pressed.connect(_take.bind(i))

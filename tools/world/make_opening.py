@@ -333,7 +333,7 @@ def scene_up():
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 24 if QUICK else 44
+    scene.cycles.samples = 24 if QUICK else 26
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 3
     scene.cycles.seed = 1

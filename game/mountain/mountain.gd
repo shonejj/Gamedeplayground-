@@ -53,6 +53,8 @@ func _ready() -> void:
 	gear_screen.picked.connect(apply_settings)
 	menu.settings_changed.connect(apply_settings)
 	map.closed.connect(func() -> void: get_tree().paused = false)
+	for layer: Node in [menu, map, gear_screen]:
+		layer.connect("visibility_changed", _show_touch)
 	Input.joy_connection_changed.connect(_on_pad_changed)
 	Page.on_left(_take_a_break)
 	flags.raised.connect(func(_id: String, _place: String) -> void: menu.settings_changed.emit())
