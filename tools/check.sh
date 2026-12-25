@@ -2,6 +2,7 @@
 # Everything that must pass before a commit: code style, clean import, play tests. A few minutes.
 #   tools/check.sh [name...]   only the play tests whose name contains one of these
 #   JOBS=2 tools/check.sh      fewer tests side by side, for a busy computer
+#   PART=1/4 tools/check.sh    only the first quarter of the play tests, to share them between computers
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GODOT="${GODOT:-.tools/godot}"
@@ -67,4 +68,4 @@ cosy
 soft
 play
 GROUPS
-fi | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'play {}'
+fi | awk -v part="${PART:-1/1}" 'BEGIN { split(part, p, "/") } NR % p[2] == p[1] % p[2]' | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'play {}'

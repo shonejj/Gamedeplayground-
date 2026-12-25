@@ -12,13 +12,18 @@ concurrency:
 
 jobs:
   play-tests:
+    name: play-tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/5, 2/5, 3/5, 4/5, 5/5]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-godot
       - run: pipx install "$(grep gdtoolkit tools/requirements.txt)"
-      - run: tools/check.sh
+      - run: PART=${{ matrix.part }} tools/check.sh
 
   browser-test:
     name: browser-test (${{ matrix.browser }})
