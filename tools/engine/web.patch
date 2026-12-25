@@ -1,0 +1,414 @@
+diff --git a/drivers/gles3/rasterizer_scene_gles3.cpp b/drivers/gles3/rasterizer_scene_gles3.cpp
+index 1f6c574..e1b3e3f 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -944,7 +944,13 @@ void RasterizerSceneGLES3::_draw_sky(RID p_env, const Projection &p_projection,
+ 	sky_transform = sky_transform * p_transform.basis;
+ 
+ 	GLES3::MaterialStorage *material_storage = GLES3::MaterialStorage::get_singleton();
++#ifdef WEB_ENABLED
++	ShaderGLES3::may_be_late = true;
++#endif
+ 	bool success = material_storage->shaders.sky_shader.version_bind_shader(shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
++#ifdef WEB_ENABLED
++	ShaderGLES3::may_be_late = false;
++#endif
+ 	if (!success) {
+ 		return;
+ 	}
+@@ -3412,6 +3418,9 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+ 		 * Disable depth draw
+ 		 */
+ 
++#ifdef WEB_ENABLED
++		bool is_late = false;
++#endif
+ 		for (int32_t pass = 0; pass < MAX(1, int32_t(inst->light_passes.size() + p_render_data->directional_shadow_count)); pass++) {
+ 			if constexpr (p_pass_mode == PASS_MODE_DEPTH || p_pass_mode == PASS_MODE_SHADOW || p_pass_mode == PASS_MODE_MOTION_VECTORS) {
+ 				if (pass > 0) {
+@@ -3790,7 +3799,18 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+ 			}
+ 
+ 			if (prev_shader != shader || prev_variant != instance_variant || spec_constants != prev_spec_constants) {
++#ifdef WEB_ENABLED
++				ShaderGLES3::may_be_late = true;
++#endif
+ 				bool success = material_storage->shaders.scene_shader.version_bind_shader(shader->version, instance_variant, spec_constants);
++#ifdef WEB_ENABLED
++				ShaderGLES3::may_be_late = false;
++				is_late = is_late || !success;
++				if (is_late) {
++					prev_shader = nullptr;
++					continue; // Ask for all the programs this needs at once, but draw it only when it is complete.
++				}
++#endif
+ 				if (!success) {
+ 					break;
+ 				}
+diff --git a/drivers/gles3/rasterizer_scene_gles3.h b/drivers/gles3/rasterizer_scene_gles3.h
+index f0fa8d1..d24a9fc 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.h
++++ b/drivers/gles3/rasterizer_scene_gles3.h
+@@ -901,7 +901,12 @@ public:
+ 	/* PIPELINES */
+ 
+ 	virtual void mesh_generate_pipelines(RID p_mesh, bool p_background_compilation) override {}
++#ifdef WEB_ENABLED
++	// How many programs the browser is still preparing.
++	virtual uint32_t get_pipeline_compilations(RSE::PipelineSource p_source) override { return p_source == RSE::PIPELINE_SOURCE_DRAW ? ShaderGLES3::pending_count : 0; }
++#else
+ 	virtual uint32_t get_pipeline_compilations(RSE::PipelineSource p_source) override { return 0; }
++#endif
+ 
+ 	/* SDFGI UPDATE */
+ 
+diff --git a/drivers/gles3/shader_gles3.cpp b/drivers/gles3/shader_gles3.cpp
+index 968cd15..83989d7 100644
+--- a/drivers/gles3/shader_gles3.cpp
++++ b/drivers/gles3/shader_gles3.cpp
+@@ -32,12 +32,18 @@
+ 
+ #ifdef GLES3_ENABLED
+ 
++#include "core/os/os.h"
+ #include "core/io/compression.h"
+ #include "core/io/dir_access.h"
+ #include "core/string/string_builder.h"
+ #include "drivers/gles3/rasterizer_util_gles3.h"
+ #include "drivers/gles3/storage/config.h"
+ 
++#ifdef WEB_ENABLED
++#include "servers/rendering/renderer_compositor.h"
++#include "servers/rendering/rendering_server_globals.h"
++#endif
++
+ #ifndef WEB_ENABLED
+ #include "core/io/file_access.h"
+ #endif
+@@ -317,6 +323,113 @@ void ShaderGLES3::_get_uniform_locations(Version::Specialization &spec, Version
+ 	glUseProgram(0);
+ }
+ 
++#ifdef WEB_ENABLED
++
++bool ShaderGLES3::may_be_late = false;
++uint32_t ShaderGLES3::pending_count = 0;
++static uint64_t waited_usec = 0; // In this frame.
++
++// Only starts the work. Asking how it went would stop everything until it is done.
++void ShaderGLES3::_compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization) {
++	spec.id = glCreateProgram();
++	spec.ok = false;
++
++	for (int stage = 0; stage < STAGE_TYPE_MAX; stage++) {
++		StringBuilder builder;
++		_build_variant_code(builder, p_variant, p_version, StageType(stage), p_specialization);
++		CharString cs = builder.as_string().utf8();
++		const char *cstr = cs.ptr();
++		GLint cstr_len = cs.length();
++		GLuint id = glCreateShader(stage == STAGE_TYPE_VERTEX ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
++		glShaderSource(id, 1, &cstr, &cstr_len);
++		glCompileShader(id);
++		glAttachShader(spec.id, id);
++		(stage == STAGE_TYPE_VERTEX ? spec.vert_id : spec.frag_id) = id;
++	}
++
++	Vector<const char *> feedback;
++	for (int i = 0; i < feedback_count; i++) {
++		if (feedbacks[i].specialization == 0 || (feedbacks[i].specialization & p_specialization)) {
++			feedback.push_back(feedbacks[i].name);
++		}
++	}
++	if (feedback.size()) {
++		glTransformFeedbackVaryings(spec.id, feedback.size(), feedback.ptr(), GL_INTERLEAVED_ATTRIBS);
++	}
++
++	glLinkProgram(spec.id);
++	spec.linking = true;
++	spec.asked_in_frame = RSG::rasterizer ? RSG::rasterizer->get_frame_number() : 0; // None yet for the first ones.
++	pending_count++;
++}
++
++// Returns false while the program is not ready and the caller can do without it.
++bool ShaderGLES3::_finish_specialization(Version::Specialization &spec, Version *p_version) {
++	if (may_be_late) {
++		const uint64_t frame = RSG::rasterizer->get_frame_number();
++		if (spec.asked_in_frame == frame) {
++			return false;
++		}
++		spec.asked_in_frame = frame;
++		if (GLES3::Config::get_singleton()->extensions.has("KHR_parallel_shader_compile")) {
++			const GLenum COMPLETION_STATUS = 0x91B1;
++			GLint is_done = GL_FALSE;
++			glGetProgramiv(spec.id, COMPLETION_STATUS, &is_done);
++			if (is_done == GL_FALSE) {
++				return false;
++			}
++		} else {
++			// This browser does not tell, so it may take long. No more than a few in each frame.
++			static uint64_t last_frame = 0;
++			if (last_frame != frame) {
++				last_frame = frame;
++				waited_usec = 0;
++			}
++			if (waited_usec > 12000) {
++				return false;
++			}
++		}
++	}
++	const uint64_t asked_at = OS::get_singleton()->get_ticks_usec();
++
++	spec.linking = false;
++	pending_count--;
++
++	GLint status = GL_FALSE;
++	glGetProgramiv(spec.id, GL_LINK_STATUS, &status);
++	waited_usec += OS::get_singleton()->get_ticks_usec() - asked_at;
++	if (status == GL_FALSE) {
++		char message[4096] = {};
++		String text = name + ": could not prepare a shader:\n";
++		glGetShaderInfoLog(spec.vert_id, sizeof(message) - 1, nullptr, message);
++		text += String::utf8(message);
++		message[0] = 0;
++		glGetShaderInfoLog(spec.frag_id, sizeof(message) - 1, nullptr, message);
++		text += String::utf8(message);
++		message[0] = 0;
++		glGetProgramInfoLog(spec.id, sizeof(message) - 1, nullptr, message);
++		text += String::utf8(message);
++		ERR_PRINT(text);
++	}
++
++	// The finished program does not need its parts any more, which are large.
++	glDeleteShader(spec.vert_id);
++	glDeleteShader(spec.frag_id);
++	spec.vert_id = 0;
++	spec.frag_id = 0;
++
++	if (status == GL_FALSE) {
++		glDeleteProgram(spec.id);
++		spec.id = 0;
++		return true;
++	}
++	_get_uniform_locations(spec, p_version);
++	spec.ok = true;
++	return true;
++}
++
++#else
++
+ void ShaderGLES3::_compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization) {
+ 	spec.id = glCreateProgram();
+ 	spec.ok = false;
+@@ -482,6 +595,8 @@ void ShaderGLES3::_compile_specialization(Version::Specialization &spec, uint32_
+ 	spec.ok = true;
+ }
+ 
++#endif // WEB_ENABLED
++
+ RenderingServerTypes::ShaderNativeSourceCode ShaderGLES3::version_get_native_source_code(RID p_version) {
+ 	Version *version = version_owner.get_or_null(p_version);
+ 	RenderingServerTypes::ShaderNativeSourceCode source_code;
+@@ -702,6 +817,11 @@ void ShaderGLES3::_clear_version(Version *p_version) {
+ 
+ 	for (int i = 0; i < variant_count; i++) {
+ 		for (KeyValue<uint64_t, Version::Specialization> &kv : p_version->variants[i]) {
++#ifdef WEB_ENABLED
++			if (kv.value.linking) {
++				pending_count--;
++			}
++#endif
+ 			if (kv.value.id != 0) {
+ 				glDeleteShader(kv.value.vert_id);
+ 				glDeleteShader(kv.value.frag_id);
+@@ -722,9 +842,11 @@ void ShaderGLES3::_initialize_version(Version *p_version) {
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
++#ifndef WEB_ENABLED // Many of these are never used, and preparing them is slow in a browser.
+ 		Version::Specialization spec;
+ 		_compile_specialization(spec, i, p_version, specialization_default_mask);
+ 		p_version->variants[i].insert(specialization_default_mask, spec);
++#endif
+ 	}
+ 	if (use_cache) {
+ 		_save_to_cache(p_version);
+diff --git a/drivers/gles3/shader_gles3.h b/drivers/gles3/shader_gles3.h
+index d7155a7..a6374af 100644
+--- a/drivers/gles3/shader_gles3.h
++++ b/drivers/gles3/shader_gles3.h
+@@ -95,6 +95,10 @@ private:
+ 			LocalVector<GLint> texture_uniform_locations;
+ 			bool build_queued = false;
+ 			bool ok = false;
++#ifdef WEB_ENABLED
++			bool linking = false; // The browser is still working on it.
++			uint64_t asked_in_frame = 0;
++#endif
+ 			Specialization() {
+ 				id = 0;
+ 				vert_id = 0;
+@@ -108,6 +112,10 @@ private:
+ 	void _get_uniform_locations(Version::Specialization &spec, Version *p_version);
+ 	void _compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization);
+ 
++#ifdef WEB_ENABLED
++	bool _finish_specialization(Version::Specialization &spec, Version *p_version);
++#endif
++
+ 	void _clear_version(Version *p_version);
+ 	void _initialize_version(Version *p_version);
+ 
+@@ -213,6 +221,12 @@ protected:
+ 			spec = version->variants[p_variant].getptr(specialization_default_mask);
+ 		}
+ 
++#ifdef WEB_ENABLED
++		if (spec && spec->linking && !_finish_specialization(*spec, version)) {
++			return false; // Not ready yet, it will be drawn a few frames later.
++		}
++#endif
++
+ 		if (!spec || !spec->ok) {
+ 			WARN_PRINT_ONCE("shader failed to compile, unable to bind shader.");
+ 			return false;
+@@ -237,6 +251,14 @@ protected:
+ 	virtual void _init() = 0;
+ 
+ public:
++#ifdef WEB_ENABLED
++	// Browsers prepare programs in the background, many at once. Where nothing breaks when a thing is
++	// missing for a few frames, set may_be_late around binding: it then returns false instead of
++	// stopping everything until the program is ready.
++	static bool may_be_late;
++	static uint32_t pending_count;
++#endif
++
+ 	RID version_create();
+ 
+ 	void version_set_code(RID p_version, const HashMap<String, String> &p_code, const String &p_uniforms, const String &p_vertex_globals, const String &p_fragment_globals, const Vector<String> &p_custom_defines, const LocalVector<ShaderGLES3::TextureUniformData> &p_texture_uniforms, bool p_initialize = false);
+diff --git a/drivers/gles3/storage/particles_storage.cpp b/drivers/gles3/storage/particles_storage.cpp
+index f43d878..b4d9d2e 100644
+--- a/drivers/gles3/storage/particles_storage.cpp
++++ b/drivers/gles3/storage/particles_storage.cpp
+@@ -774,7 +774,13 @@ void ParticlesStorage::_particles_process(Particles *p_particles, double p_delta
+ 		version = m->shader_data->version;
+ 	}
+ 
++#ifdef WEB_ENABLED
++	ShaderGLES3::may_be_late = true;
++#endif
+ 	bool success = material_storage->shaders.particles_process_shader.version_bind_shader(version, variant, specialization);
++#ifdef WEB_ENABLED
++	ShaderGLES3::may_be_late = false;
++#endif
+ 	if (!success) {
+ 		return;
+ 	}
+diff --git a/platform/web/audio_driver_web.cpp b/platform/web/audio_driver_web.cpp
+index 8652fd0..3f03515 100644
+--- a/platform/web/audio_driver_web.cpp
++++ b/platform/web/audio_driver_web.cpp
+@@ -235,22 +235,21 @@ void AudioDriverWeb::register_sample(const Ref<AudioSample> &p_sample) {
+ 
+ 	double length = p_sample->stream->get_length();
+ 
+-	Vector<AudioFrame> frames;
+-	int frames_total = mix_rate * length;
+-	{
+-		Ref<AudioStreamPlayback> stream_playback = p_sample->stream->instantiate_playback();
+-		frames.resize(frames_total);
+-		AudioFrame *frames_ptr = frames.ptrw();
+-		stream_playback->start();
+-		stream_playback->mix(frames_ptr, 1.0f, frames_total);
+-	}
+-
++	// Unpacked piece by piece: all at once would need twice the memory.
++	const int frames_total = mix_rate * length;
+ 	PackedFloat32Array data;
+ 	data.resize(frames_total * 2);
+ 	float *data_ptrw = data.ptrw();
+-	for (int i = 0; i < frames_total; i++) {
+-		data_ptrw[i] = frames[i].left;
+-		data_ptrw[i + frames_total] = frames[i].right;
++	Ref<AudioStreamPlayback> stream_playback = p_sample->stream->instantiate_playback();
++	stream_playback->start();
++	AudioFrame frames[512];
++	for (int from = 0; from < frames_total; from += 512) {
++		const int count = MIN(512, frames_total - from);
++		stream_playback->mix(frames, 1.0f, count);
++		for (int i = 0; i < count; i++) {
++			data_ptrw[from + i] = frames[i].left;
++			data_ptrw[from + i + frames_total] = frames[i].right;
++		}
+ 	}
+ 
+ 	// Adjust loop start/end to match mix rate.
+diff --git a/platform/web/js/libs/library_godot_audio.js b/platform/web/js/libs/library_godot_audio.js
+index fb3dce4..9843dbb 100644
+--- a/platform/web/js/libs/library_godot_audio.js
++++ b/platform/web/js/libs/library_godot_audio.js
+@@ -204,6 +204,11 @@ function GodotSampleDriver(audioContext, positionWorkletPath) {
+ 	 */
+ 	function createVolumeMixer(bus) {
+ 		/** @type {!ChannelSplitterNode} */ const splitter = ctx.createChannelSplitter(NUMBER_OF_WEB_CHANNELS);
++		// Sounds with one channel are heard on both sides.
++		/** @type {!GainNode} */ const input = ctx.createGain();
++		input.channelCount = 2;
++		input.channelCountMode = 'explicit';
++		input.connect(splitter);
+ 		/** @type {!Array<!GainNode>} */ const channels = [];
+ 		/** @type {!ChannelMergerNode} */ const merger = ctx.createChannelMerger(NUMBER_OF_WEB_CHANNELS);
+ 		Object.values(WebChannel).forEach((idx) => {
+@@ -214,7 +219,7 @@ function GodotSampleDriver(audioContext, positionWorkletPath) {
+ 		merger.connect(getBus(bus).getInputNode());
+ 
+ 		const node = {};
+-		/** @return {!AudioNode} */ node.getInputNode = () => splitter;
++		/** @return {!AudioNode} */ node.getInputNode = () => input;
+ 		/** @return {!AudioNode} */ node.getOutputNode = () => merger;
+ 		/** @param {!Float32Array} volume */
+ 		node.setVolume = function (volume) {
+@@ -230,6 +235,7 @@ function GodotSampleDriver(audioContext, positionWorkletPath) {
+ 			channels[WebChannel.CHANNEL_LFE].gain.value = volume[GodotChannel.CHANNEL_LFE] ?? 0;
+ 		};
+ 		node.clear = function () {
++			input.disconnect();
+ 			splitter.disconnect();
+ 			channels.forEach((ch) => {
+ 				ch.disconnect();
+@@ -870,16 +876,19 @@ const _GodotAudioSampleDriver = {
+ 		const BYTES_PER_FLOAT32 = 4;
+ 		const sid = GodotRuntime.parseString(p_id);
+ 		const loopMode = GodotRuntime.parseString(p_loop_mode);
+-		const numberOfChannels = 2;
+ 		const sampleRate = GodotAudio.ctx.sampleRate;
+ 
+ 		// AudioBuffer Cant's copy from a SharedArrayBuffer-backed view.
+ 		const sliceOrSub = HEAPF32.buffer instanceof ArrayBuffer ? GodotRuntime.heapSub : GodotRuntime.heapSlice;
+ 		const subLeft = sliceOrSub(HEAPF32, p_frames, p_frames_count);
+ 		const subRight = sliceOrSub(HEAPF32, p_frames + p_frames_count * BYTES_PER_FLOAT32, p_frames_count);
+-		const audioBuffer = GodotAudio.ctx.createBuffer(numberOfChannels, p_frames_count, sampleRate);
++		// Half the memory for sounds which are the same on both sides.
++		const isMono = subLeft.every((value, i) => value === subRight[i]);
++		const audioBuffer = GodotAudio.ctx.createBuffer(isMono ? 1 : 2, p_frames_count, sampleRate);
+ 		audioBuffer.copyToChannel(subLeft, 0, 0);
+-		audioBuffer.copyToChannel(subRight, 1, 0);
++		if (!isMono) {
++			audioBuffer.copyToChannel(subRight, 1, 0);
++		}
+ 
+ 		const opts = {
+ 			/** @export */ loopBegin: p_loop_begin,
+diff --git a/platform/web/js/libs/library_godot_os.js b/platform/web/js/libs/library_godot_os.js
+index 3e7d0ab..b1d5cde 100644
+--- a/platform/web/js/libs/library_godot_os.js
++++ b/platform/web/js/libs/library_godot_os.js
+@@ -232,7 +232,7 @@ const GodotFS = {
+ 				}
+ 				FS.mkdirTree(dir);
+ 			}
+-			FS.writeFile(path, new Uint8Array(buffer));
++			FS.writeFile(path, new Uint8Array(buffer), { canOwn: true }); // No second copy in memory.
+ 		},
+ 	},
+ };

@@ -6,3 +6,5 @@
 *.blend binary
 *.ttf binary
 *.woff2 binary
+*.zip binary
+*.m4a binary
