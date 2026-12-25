@@ -31,7 +31,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_age += delta * 3.0
 	_picture.position.y = 0.5 + sin(_age) * 0.1
-	var player := Game.player
+	var player := Player.now
 	if player and player.is_alive():
 		var gap := player.global_position + Vector3.UP * 0.5 - global_position
 		if gap.length() > 2.0:

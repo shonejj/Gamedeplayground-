@@ -28,28 +28,28 @@ func _ready() -> void:
 
 
 func test_walks_relative_to_camera() -> void:
-	var start := Game.player.global_position
+	var start := Player.now.global_position
 	await _hold(["move_right"], 0.5)
-	var moved := Game.player.global_position - start
-	var right := Game.camera_rig.camera.global_basis.x
+	var moved := Player.now.global_position - start
+	var right := CameraRig.now.camera.global_basis.x
 	_check(moved.length() > 1.5, "walks at least 1.5 m in half a second")
 	_check(moved.normalized().dot(right) > 0.98, "pressing right moves right on screen")
 
 
 func test_turning_the_camera() -> void:
-	_check(absf(Game.camera_rig.yaw - 45.0) < 1.0, "camp uses the iso angle")
+	_check(absf(CameraRig.now.yaw - 45.0) < 1.0, "camp uses the iso angle")
 	await _tap("camera_right")
 	await _wait(1.5)
-	_check(absf(Game.camera_rig.yaw - 90.0) < 1.0, "camera turns 45 degrees")
-	var start := Game.player.global_position
+	_check(absf(CameraRig.now.yaw - 90.0) < 1.0, "camera turns 45 degrees")
+	var start := Player.now.global_position
 	await _hold(["move_right"], 0.4)
-	var moved := (Game.player.global_position - start).normalized()
+	var moved := (Player.now.global_position - start).normalized()
 	_check(moved.dot(Vector3.FORWARD) > 0.95, "controls follow the turned camera")
 
 
 func test_camp_is_safe() -> void:
 	await _wait(6.0)
-	_check(Game.player.health == Game.player.max_health, "nothing attacks at the camp")
+	_check(Player.now.health == Player.now.max_health, "nothing attacks at the camp")
 
 
 func test_sprite_rows() -> void:
@@ -70,7 +70,7 @@ func test_every_area_has_its_view() -> void:
 	for title: String in expected:
 		await _place(expected[title][0])
 		await _wait(1.2)
-		var rig := Game.camera_rig
+		var rig := CameraRig.now
 		_check(rig.zone.title == title, "entered %s" % title)
 		_check(absf(rig.yaw - expected[title][1]) < 1.0, "%s yaw" % title)
 		_check(absf(rig.pitch - expected[title][2]) < 1.0, "%s pitch" % title)
@@ -79,7 +79,7 @@ func test_every_area_has_its_view() -> void:
 func test_side_on_keeps_player_on_the_plane() -> void:
 	await _place(Vector3(10, 0.1, 2.0))
 	await _hold(["move_up"], 1.0)
-	_check(absf(Game.player.global_position.z) < 0.1, "slides onto the platforming plane")
+	_check(absf(Player.now.global_position.z) < 0.1, "slides onto the platforming plane")
 
 
 func test_jump_and_ability_gate() -> void:
@@ -87,11 +87,11 @@ func test_jump_and_ability_gate() -> void:
 	var single := await _jump_height()
 	_check(single > 1.5 and single < 1.9, "single jump is about 1.7 m (%.2f)" % single)
 	await _double_jump_right()
-	_check(Game.player.global_position.y < 5.0, "high wall blocks a single jump")
+	_check(Player.now.global_position.y < 5.0, "high wall blocks a single jump")
 	Game.unlock("double_jump")
 	await _place(Vector3(26, 3.05, 0))
 	await _double_jump_right()
-	_check(Game.player.global_position.y > 5.5, "double jump clears the high wall")
+	_check(Player.now.global_position.y > 5.5, "double jump clears the high wall")
 
 
 func test_ramparts_can_be_climbed() -> void:
@@ -112,7 +112,7 @@ func test_ramparts_can_be_climbed() -> void:
 
 
 func test_dodge() -> void:
-	var player := Game.player
+	var player := Player.now
 	await _hold(["move_down"], 0.1)
 	await _tap("dodge")
 	_check(player.state == Player.State.DODGE, "dodge starts")
@@ -133,15 +133,15 @@ func test_fighting_a_slime() -> void:
 	_check(slime != null, "a slime lives in the field")
 	await _place(slime.global_position + Vector3(-1.4, 0, 0))
 	await _wait(0.2)
-	var health := Game.player.health
+	var health := Player.now.health
 	await _wait(2.5)
-	_check(Game.player.health < health, "slimes hurt a player who stands still")
+	_check(Player.now.health < health, "slimes hurt a player who stands still")
 	var scrap := Game.count("scrap")
 	for i in 12:
 		if not is_instance_valid(slime):
 			break
-		var gap := slime.global_position - Game.player.global_position
-		Game.player.facing = Vector3(gap.x, 0, gap.z).normalized()
+		var gap := slime.global_position - Player.now.global_position
+		Player.now.facing = Vector3(gap.x, 0, gap.z).normalized()
 		await _tap("attack")
 		await _wait(0.45)
 	_check(not is_instance_valid(slime), "attacks defeat the slime")
@@ -153,7 +153,7 @@ func test_boss_can_be_beaten_and_stays_beaten() -> void:
 	await _wait(0.5)
 	var king := _enemy_near(Vector3(42.5, 5.7, 0))
 	_check(king != null and king.max_health > 10.0, "the king waits in the throne room")
-	var player := Game.player
+	var player := Player.now
 	for i in 90 * FPS / 4:
 		if not is_instance_valid(king) or not player.is_alive():
 			break
@@ -179,15 +179,15 @@ func test_boss_can_be_beaten_and_stays_beaten() -> void:
 func test_resting() -> void:
 	var slime := _enemy_near(SLIME_HOME)
 	slime.take_hit(99, Vector3.ZERO)
-	Game.player.health = 1.0
-	Game.player.hunger = 10.0
+	Player.now.health = 1.0
+	Player.now.hunger = 10.0
 	Game.give("berry", 2)
 	await _place(Vector3(1.0, 0.1, 1.0))
 	await _wait(0.2)
 	await _tap("interact")
 	await _wait(0.3)
-	_check(Game.player.health == Game.player.max_health, "resting heals")
-	_check(Game.player.hunger > 50.0, "resting eats berries when hungry")
+	_check(Player.now.health == Player.now.max_health, "resting heals")
+	_check(Player.now.hunger > 50.0, "resting eats berries when hungry")
 	_check(_enemy_near(SLIME_HOME) != null, "enemies return after resting")
 	_check(FileAccess.file_exists(Game.save_path), "resting saves")
 
@@ -196,9 +196,9 @@ func test_dying_drops_scrap() -> void:
 	Game.give("scrap", 7)
 	await _place(Vector3(-4, 0.1, 5))
 	await _wait(0.2)
-	Game.player.take_hit(99, Vector3.ZERO)
+	Player.now.take_hit(99, Vector3.ZERO)
 	await _wait(2.2)
-	_check(Game.player.is_alive(), "player returns")
+	_check(Player.now.is_alive(), "player returns")
 	_check(Game.count("scrap") == 0, "carried scrap is lost")
 	await _place(Vector3(-4, 0.1, 5))
 	await _wait(0.2)
@@ -207,11 +207,11 @@ func test_dying_drops_scrap() -> void:
 
 func test_falling() -> void:
 	await _place(Vector3(10, 0.1, 0))
-	var health := Game.player.health
-	Game.player.global_position = Vector3(14.6, -3, 0)
+	var health := Player.now.health
+	Player.now.global_position = Vector3(14.6, -3, 0)
 	await _wait(1.5)
-	_check(Game.player.global_position.y > -0.5, "falling returns you to solid ground")
-	_check(Game.player.health == health - 1.0, "falling costs one health")
+	_check(Player.now.global_position.y > -0.5, "falling returns you to solid ground")
+	_check(Player.now.health == health - 1.0, "falling costs one health")
 
 
 func test_saving() -> void:
@@ -237,9 +237,9 @@ func test_talking() -> void:
 	await _wait(0.2)
 	await _tap("interact")
 	_check(Game.talking, "the elder talks")
-	var start := Game.player.global_position
+	var start := Player.now.global_position
 	await _hold(["move_right"], 0.3)
-	_check(Game.player.global_position.distance_to(start) < 0.3, "no walking while talking")
+	_check(Player.now.global_position.distance_to(start) < 0.3, "no walking while talking")
 	for i in 4:
 		await _tap("interact")
 	await _wait(0.2)
@@ -254,7 +254,7 @@ func test_defence_can_be_won() -> void:
 	for pad: Node in arena.get_children():
 		if pad.name.begins_with("Pad"):
 			for level in 3:
-				pad.call("interact", Game.player)
+				pad.call("interact", Player.now)
 	_check(Game.count("scrap") == 100 - 4 * 12, "towers cost scrap")
 	arena.start()
 	_check(await _defence_result(arena), "upgraded towers hold every wave")
@@ -312,19 +312,19 @@ func _hold(actions: Array, seconds: float) -> void:
 
 
 func _place(at: Vector3) -> void:
-	Game.player.global_position = at
-	Game.player.velocity = Vector3.ZERO
-	Game.player._run = Vector3.ZERO
+	Player.now.global_position = at
+	Player.now.velocity = Vector3.ZERO
+	Player.now._run = Vector3.ZERO
 	await _wait(0.15)
 
 
 func _jump_height() -> float:
-	var base := Game.player.global_position.y
+	var base := Player.now.global_position.y
 	var top := base
 	Input.action_press("jump")
 	for i in FPS:
 		await get_tree().physics_frame
-		top = maxf(top, Game.player.global_position.y)
+		top = maxf(top, Player.now.global_position.y)
 	Input.action_release("jump")
 	return top - base
 
@@ -348,7 +348,7 @@ func _leap(direction: String, seconds: float) -> void:
 
 
 func _standing_at(height: float) -> bool:
-	var player := Game.player
+	var player := Player.now
 	return player.is_on_floor() and absf(player.global_position.y - height) < 0.1
 
 

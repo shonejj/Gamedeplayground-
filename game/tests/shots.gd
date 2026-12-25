@@ -17,8 +17,8 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().create_timer(0.5).timeout
 	for spot: String in SPOTS:
-		Game.player.global_position = SPOTS[spot]
-		Game.player.velocity = Vector3.ZERO
+		Player.now.global_position = SPOTS[spot]
+		Player.now.velocity = Vector3.ZERO
 		if spot == "field":
 			_build_defence()
 		await get_tree().create_timer(6.6 if spot == "field" else 0.75).timeout
@@ -34,7 +34,7 @@ func _build_defence() -> void:
 	Game.give("scrap", 30)
 	for pad: Node in get_tree().get_nodes_in_group("interactables"):
 		if pad.name in ["Pad1", "Pad3"]:
-			pad.call("interact", Game.player)
+			pad.call("interact", Player.now)
 	get_tree().root.find_child("Defence", true, false).call("start")
 
 

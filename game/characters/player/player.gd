@@ -8,6 +8,8 @@ signal prompt_changed(text: String)
 
 enum State { MOVE, DODGE, ATTACK, DEAD }
 
+static var now: Player  # the one in the running level
+
 @export_group("Movement")
 @export var speed := 5.2
 @export var acceleration := 45.0
@@ -55,7 +57,7 @@ var _nearby: Interactable
 
 func _ready() -> void:
 	super()
-	Game.player = self
+	now = self
 	add_to_group("player")
 	spawn_point = global_position
 	safe_spot = global_position
@@ -139,10 +141,10 @@ func _input_direction() -> Vector3:
 	if Game.talking:
 		return Vector3.ZERO
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var zone := Game.camera_rig.zone if Game.camera_rig else null
+	var zone := CameraRig.now.zone if CameraRig.now else null
 	if zone and zone.side_on:
 		input = Vector2(input.x, 0)
-	return Game.camera_rig.to_ground(input) if Game.camera_rig else Vector3(input.x, 0, input.y)
+	return CameraRig.now.to_ground(input) if CameraRig.now else Vector3(input.x, 0, input.y)
 
 
 func _move_state(delta: float) -> void:
@@ -258,7 +260,7 @@ func _after_move() -> void:
 
 ## In side-on areas, glide onto the plane through the middle of the zone.
 func _side_on_pull() -> Vector3:
-	var zone := Game.camera_rig.zone if Game.camera_rig else null
+	var zone := CameraRig.now.zone if CameraRig.now else null
 	if zone == null or not zone.side_on or state == State.DEAD:
 		return Vector3.ZERO
 	var depth_axis := Basis(Vector3.UP, deg_to_rad(zone.yaw)).z

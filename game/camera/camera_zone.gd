@@ -31,8 +31,8 @@ func _ready() -> void:
 		return
 	collision_layer = 0
 	collision_mask = Layers.PLAYER
-	body_entered.connect(func(_body: Node3D) -> void: Game.camera_rig.enter_zone(self))
-	body_exited.connect(func(_body: Node3D) -> void: Game.camera_rig.exit_zone(self))
+	body_entered.connect(func(_body: Node3D) -> void: CameraRig.now.enter_zone(self))
+	body_exited.connect(func(_body: Node3D) -> void: CameraRig.now.exit_zone(self))
 
 
 func _update_shape() -> void:

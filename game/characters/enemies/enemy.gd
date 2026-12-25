@@ -81,7 +81,7 @@ func _chase() -> Vector3:
 
 
 func _lunge() -> Vector3:
-	var player := Game.player
+	var player := Player.now
 	var touching := _to_player().length() < body_radius + 0.55
 	if not _has_hit and touching and absf(player.global_position.y - global_position.y) < 1.0:
 		_has_hit = player.take_hit(damage, global_position, 9.0)
@@ -107,13 +107,13 @@ func _march() -> Vector3:
 
 
 func _to_player() -> Vector3:
-	var gap := Game.player.global_position - global_position
+	var gap := Player.now.global_position - global_position
 	gap.y = 0.0
 	return gap
 
 
 func _can_see_player() -> bool:
-	var player := Game.player
+	var player := Player.now
 	if player == null or not player.is_alive():
 		return false
 	return (

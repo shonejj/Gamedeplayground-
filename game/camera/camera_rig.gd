@@ -11,6 +11,8 @@ signal zone_changed(zone: CameraZone)
 const PIXELS_PER_UNIT := 32.0
 const DISTANCE := 60.0
 
+static var now: CameraRig  # the one in the running level
+
 @export var target: Node3D
 @export var follow_speed := 7.0
 @export var turn_speed := 6.0
@@ -33,7 +35,8 @@ var _shake := 0.0
 func _ready() -> void:
 	# Move after the player, and before sprites line themselves up with the camera.
 	process_priority = 10
-	Game.camera_rig = self
+	now = self
+	Game.shaken.connect(add_shake)
 	snap_to_target()
 
 

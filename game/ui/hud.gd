@@ -21,7 +21,10 @@ var _title_tween: Tween
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	var player := Game.player
+	for child in get_children():
+		if child is Control:
+			(child as Control).theme = preload("res://ui/theme.tres")
+	var player := Player.now
 	player.health_changed.connect(_set_bar.bind(_health))
 	player.stamina_changed.connect(_set_bar.bind(_stamina))
 	player.hunger_changed.connect(_set_bar.bind(_hunger))
@@ -29,7 +32,7 @@ func _ready() -> void:
 	Game.changed.connect(_show_items)
 	Game.toast.connect(_show_toast)
 	Game.talk.connect(_start_talk)
-	Game.camera_rig.zone_changed.connect(_show_area)
+	CameraRig.now.zone_changed.connect(_show_area)
 	%Resume.pressed.connect(_set_paused.bind(false))
 	%StartOver.pressed.connect(_start_over)
 	# "godot --path game -- --touch" shows the touch controls on a computer.
@@ -37,8 +40,8 @@ func _ready() -> void:
 	_touch.visible = forced or DisplayServer.is_touchscreen_available()
 	_set_bar(player.health, player.max_health, _health)
 	_show_items()
-	if Game.camera_rig.zone:
-		_show_area(Game.camera_rig.zone)
+	if CameraRig.now.zone:
+		_show_area(CameraRig.now.zone)
 
 
 func _process(_delta: float) -> void:

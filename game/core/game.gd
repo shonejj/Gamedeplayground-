@@ -5,12 +5,9 @@ signal changed
 signal toast(text: String)
 signal talk(speaker: String, lines: PackedStringArray)
 signal rested
+signal shaken(amount: float)
 
 const SAVE_VERSION := 1
-
-## Set by the running level so other systems can find them.
-var player: Player
-var camera_rig: CameraRig
 
 var talking := false
 var save_path := "user://save.json"
@@ -118,5 +115,4 @@ func hit_stop(seconds := 0.06) -> void:
 
 
 func shake(amount: float) -> void:
-	if camera_rig:
-		camera_rig.add_shake(amount)
+	shaken.emit(amount)
