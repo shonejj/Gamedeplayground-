@@ -16,7 +16,8 @@ A full rebuild takes about three minutes and gives the same result every time. W
 
 | Step | File | What it holds |
 |---|---|---|
-| Shape | `tools/world/land.py` | Peaks, ridges, gorge, lake and ski runs, as numbers and curves |
+| Shape | `tools/world/peaks.py`, `rivers.py`, `land.py` | Peaks and ridges as lines with heights; water that cuts gullies into them; then gorge, lake, building places and ski runs |
+| Landmarks | `tools/world/landmarks.py`, `kit_landmarks.py` | Where the ice arch, the ring of rock and the frozen waterfall stand, and their models |
 | Contents | `tools/world/make_world.py` | Flags, lifts, bridges, houses, slalom gates, rings, forests, rocks |
 | Building sites | `tools/world/placing.py` | Even ground for stations and houses, and arches beside the runs |
 | Lift lines | `tools/world/ropeway.py` | Pylons, cables, and the room that cars need |

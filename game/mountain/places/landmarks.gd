@@ -101,9 +101,8 @@ func _fall(place: Array) -> void:
 	for r in rows.size() - 1:
 		for c in COLUMNS:
 			var i := r * (COLUMNS + 1) + c
-			corners.append_array(
-				[i, i + 1, i + COLUMNS + 1, i + 1, i + COLUMNS + 2, i + COLUMNS + 1]
-			)
+			var down := i + COLUMNS + 1
+			corners.append_array([i, down, i + 1, i + 1, down, down + 1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points

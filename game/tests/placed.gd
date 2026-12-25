@@ -44,6 +44,9 @@ const IN_THE_AIR: Array[String] = [
 	"bridge_post",
 	"rock",
 	"bank",
+	"bell",
+	"clapper",
+	"bell_rope",
 ]
 ## These belong on a run, or give way when somebody skis into them.
 const ON_RUNS: Array[String] = ["slalom", "piste_pole", "net", "rock"]
@@ -102,6 +105,9 @@ func _collect() -> void:
 func _add(id: String, place: Transform3D) -> void:
 	# Tiny ones are samples that core/warm_up.gd shows the graphics card once.
 	if id in LOOSE or id.begins_with("cliff") or place.basis.get_scale().y < 0.2:
+		return
+	# Not put anywhere yet: the sledges of the crowd.
+	if place == Transform3D.IDENTITY:
 		return
 	_ids.append(id)
 	_places.append(place)
@@ -221,7 +227,8 @@ func _check_ground() -> void:
 				spot = feet[foot]
 		if air > HANGS:
 			_say("HANGS", _ids[i], spot, "%.1f m above the ground, from %s" % [air, place])
-		if above > 0 and under > above * 0.12:
+		# The ring of rock grows out of its ridge.
+		if above > 0 and under > above * 0.12 and _ids[i] != "sun_gate":
 			_say("BURIED", _ids[i], place.origin, "%d %% of it" % (100 * under / above))
 
 

@@ -229,7 +229,9 @@ func _add_chairs(near: Vector3, pad: Vector3) -> void:
 			chair * Vector3(0.88, 0.0, 1.0)
 		)
 	Kit.scatter(self, "deck_chair", chairs, 260.0, CLOTHS)
-	_land.add_solid(middle, 0.1, middle.y + 1.0)  # so that nobody else is put here
+	# Small enough to get up between two of them; walkers go around.
+	for chair in chairs:
+		_land.add_solid(chair * Vector3(0.0, 0.0, 0.1), 0.42, middle.y + 1.0)
 
 
 # --- The bell on the summit ----------------------------------------------------------------------

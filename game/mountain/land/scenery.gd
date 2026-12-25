@@ -215,12 +215,12 @@ func _add_gear(racks: Array[Transform3D]) -> void:
 	for rack in racks:
 		var stuck := Basis(Vector3.RIGHT, PI / 2.0 - 0.16)
 		for list: Array in [boards, surfers, sledges]:
-			var x := 1.75 if list == boards else (2.2 if list == surfers else -2.1)
+			var x := 2.35 if list == boards else (3.1 if list == surfers else -3.0)
 			var at := rack * Vector3(x, 0.0, 0.1)
 			var spot := _spot(_on_ground(at.x, at.z), rack.basis.get_euler().y)
 			spot = spot.scaled_local(Vector3.ONE * People.SIZE)
 			if list != sledges:
-				spot = spot * Transform3D(stuck, Vector3(0.0, 0.56, 0.0))
+				spot = spot * Transform3D(stuck, Vector3(0.0, 0.44, 0.0))
 			list.append(spot)
 	Kit.scatter(self, "snowboard_b", boards, 160.0)
 	Kit.scatter(self, "surfer_b", surfers, 160.0)

@@ -274,7 +274,7 @@ def main():
         px, pz = run[i, [0, 2]] + side * (5.0 if k % 2 else -5.0)
         slalom.append([px, float(at(h, px, pz)), pz, np.degrees(np.arctan2(way[0], way[2])), k % 2])
     arches = placing.set_arches(w, h, land.PISTES, {
-        "Long Ribbon": (0.05, 0.42, 0.95), "Flag Run": (0.05, 0.95), "Moonlight": (0.06, 0.55), "Sister's Way": (0.08,)})
+        "Long Ribbon": (0.05, 0.42, 0.95), "Flag Run": (0.05, 0.95), "Moonlight": (0.06,), "Sister's Way": (0.08,)})
 
     lifts = ropeway.plan(w, h, LIFTS, houses, bridges, flags, arches, slalom)
     n = normals(h, CELL)

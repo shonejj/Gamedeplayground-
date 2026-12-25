@@ -164,7 +164,7 @@ def set_arches(w, h, pistes, wanted):
                 feet = [inside_run(w, pistes, q[0] + side[0] * o, q[2] + side[1] * o) for o in (-half, half)]
                 # People swing up to 8 m to each side of their way.
                 near = min(np.hypot(*(people - [q[0] + side[0] * o, q[2] + side[1] * o]).T).min() for o in (-half, half))
-                cost = 30 * (near < 9.6) + np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.7)
+                cost = 30 * (near < 10.6) + np.ptp(ground) + 0.06 * abs(i - middle) + 30 * (max(feet) > -1.7)
                 if best is None or cost < best[0]:
                     best = (cost, [float(q[0]), min(ground), float(q[2])], way, np.ptp(ground))
             if best[3] > 3.5 or best[0] > 25:

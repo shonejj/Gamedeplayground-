@@ -79,7 +79,7 @@ func test_view_shows_the_rider_everywhere() -> void:
 
 ## Whoever stands and looks for a while sees more of the land.
 func test_view_opens_when_you_rest() -> void:
-	_put(_spot("lakeside", 6.0, 30.0), _spot("lakeside", 100.0, 0.0))
+	_put(_spot("lakeside", 2.0, 2.0), _spot("lakeside", 100.0, 0.0))
 	await _wait(1.5)
 	var camera := _game.camera
 	var near := camera.position.distance_to(_rider.position)
