@@ -38,12 +38,6 @@ const LINES := 6.2  # metres from the shoulders up to the wing
 const STAND: Array[float] = [
 	0.915, 0.04, 0.11, 0.0, 0.27, -0.47, -0.13, 0.10, -1.0, 0.16, 0.0, 0.0, 0.02
 ]
-const RUNNING: Array[float] = [
-	0.880, 0.22, 0.09, 0.0, 0.25, -0.38, -0.20, 0.05, -0.75, 0.65, 0.0, 0.0, 0.02
-]
-const CLIMBING: Array[float] = [
-	0.800, 0.45, 0.15, 0.0, 0.22, 0.05, -0.38, 0.0, -0.8, -0.5, 0.0, 0.0, 0.35
-]
 const SKIING: Array[float] = [
 	0.740, 0.52, 0.15, 0.05, 0.36, -0.30, -0.36, 0.14, -0.42, 0.90, 0.0, 0.0, 0.03
 ]
@@ -90,6 +84,7 @@ const SITTING: Array[float] = [
 @export var rider: Rider
 
 var figure := Figure.new()
+var gait: Gait
 var wing: MeshInstance3D
 var wing_open := 0.0
 ## 0 to 1: how much snow sticks to the clothes.
@@ -112,13 +107,9 @@ var _skid := 0.0
 var _turned := 0.0
 var _air := 0.0  # 0 standing on the feet, 1 hanging from the hips
 var _hang := 0.90  # height of the hips when they are not carried by the feet
-var _stride := 0.0
 var _push_before := 0.0
 var _strokes := 0
 var _weight := 0.0  # which skate carries the body: -1 the left one, 1 the right one
-var _planted: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-var _is_planted: Array[bool] = [false, false]
-var _is_down := [false, false]
 var _old: Array[Transform3D] = []  # the pose before the last change, fading out
 var _fade := 0.0
 var _fade_time := 0.3
@@ -126,6 +117,7 @@ var _tumble := Tumble.new()
 
 
 func _ready() -> void:
+	gait = Gait.new(self)
 	_frame.scale = Vector3.ONE * SIZE
 	add_child(_frame)
 	var scene := (load("res://mountain/world/people.glb") as PackedScene).instantiate()
@@ -182,9 +174,8 @@ func blade_on_ice(i: int) -> Variant:
 
 ## Where a boot stands right now, or null while it is lifted.
 func boot_on_ground(i: int) -> Variant:
-	if _state != Rider.State.WALK or not _is_down[i]:
-		return null
-	return Transform3D(_frame.global_basis.orthonormalized(), _planted[i])
+	var at: Variant = gait.boot(i) if _state == Rider.State.WALK else null
+	return null if at == null else Transform3D(_frame.global_basis.orthonormalized(), at)
 
 
 func _process(delta: float) -> void:
@@ -222,12 +213,11 @@ func _change(state: Rider.State) -> void:
 	_fade_time = 0.55 if _state == Rider.State.FALL else 0.26
 	_old = figure.bones.duplicate()
 	_state = state
-	var on_foot := state == Rider.State.WALK or state == Rider.State.WAIT
-	_is_planted = [false, false]
+	gait.begin()
 	var is_chair: bool = state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
 	if rider.on_skates:
 		figure.skis = Figure.Skis.HIDDEN
-	elif on_foot:
+	elif _is_on_foot():
 		figure.skis = Figure.Skis.CARRIED
 	else:
 		var stands: bool = state == Rider.State.RIDE and not is_chair
@@ -301,6 +291,10 @@ func _feel(delta: float) -> void:
 	_swing.at = _swing.at.clamp(Vector3(-0.7, 0.0, -0.5), Vector3(1.0, 0.0, 0.5))
 
 
+func _is_on_foot() -> bool:
+	return _state == Rider.State.WALK or _state == Rider.State.WAIT
+
+
 func _goal_pose() -> Array[float]:
 	match _state:
 		Rider.State.SKI:
@@ -311,9 +305,7 @@ func _goal_pose() -> Array[float]:
 			return DIVING if rider.tucked else GLIDING
 		Rider.State.RIDE:
 			return SITTING if figure.skis == Figure.Skis.WORN else STAND
-	if rider.climbing:
-		return CLIMBING
-	return RUNNING if rider.speed() > 2.0 else STAND
+	return gait.goal()
 
 
 func _skating_pose() -> Array[float]:
@@ -333,16 +325,14 @@ func _take_pose(delta: float) -> void:
 	var floats := _state == Rider.State.AIR or _state == Rider.State.GLIDE or sits
 	_air = move_toward(_air, 1.0 if floats else 0.0, delta * 7.0)
 	_hang = 0.56 if sits else 0.90
-	figure.has_poles = not (
-		_state == Rider.State.GLIDE or sits or rider.climbing or rider.on_skates
-	)
+	if _is_on_foot():
+		gait.take_pose(delta)
+		return
+	figure.has_poles = not (_state == Rider.State.GLIDE or sits or rider.on_skates)
 	figure.knees = [Vector3.ZERO, Vector3.ZERO]
 	figure.elbows = [Vector3.ZERO, Vector3.ZERO]
-	var walks := _state == Rider.State.WALK or _state == Rider.State.WAIT
 	var lift := 0.0
-	if walks:
-		lift = _walk(delta)
-	elif _state == Rider.State.SKATE:
+	if _state == Rider.State.SKATE:
 		lift = _skate()
 	elif _air < 1.0:
 		for i in 2:
@@ -351,11 +341,7 @@ func _take_pose(delta: float) -> void:
 	# Hips above the feet, or feet below the hips.
 	var height := clampf(_pose[HEIGHT] + _hips.at.y + lift, 0.42, 0.93)
 	var middle := (figure.feet[0].origin + figure.feet[1].origin) * 0.5
-	if walks:
-		middle = Vector3(
-			middle.x * 0.3, minf(figure.feet[0].origin.y, figure.feet[1].origin.y), 0.0
-		)
-	elif _state == Rider.State.SKATE:
+	if _state == Rider.State.SKATE:
 		# Stopping on the edges, the weight stays behind.
 		middle = Vector3(_weight * 0.10, BLADE, 0.26 * minf(absf(_skid), 1.0))
 	var from_feet := middle + Vector3(sin(_roll) * height, cos(_roll) * height, 0.0)
@@ -374,10 +360,9 @@ func _take_pose(delta: float) -> void:
 		),
 		hips
 	)
-	var sway := sin(_stride * PI) * 0.16 * clampf(rider.speed() / 4.0, 0.0, 1.0) if walks else 0.0
 	figure.bend = Vector3(
 		_pose[LEAN] * 0.66 - _hips.at.y * 0.9 + sin(_time * 1.7) * 0.012,
-		twist * 0.65 + sway,
+		twist * 0.65,
 		lies * 0.40 - _arms.at.x * 0.8
 	)
 	_look_around(twist)
@@ -423,65 +408,6 @@ func _standing_foot(i: int) -> Transform3D:
 
 func _on_floor(at: Vector3) -> Vector3:
 	return Vector3(at.x, rider.land.floor_at(at + Vector3.UP * 0.8), at.z)
-
-
-## Feet that stay where they stepped until it is time for the next step. Returns how much the hips
-## go up and down.
-func _walk(delta: float) -> float:
-	var place := _frame.global_transform
-	var back := place.affine_inverse()
-	var flat := Vector3(rider.velocity.x, 0.0, rider.velocity.z)
-	var speed := flat.length()
-	var climbing := rider.climbing
-	var step := lerpf(0.75, 1.75, clampf(speed / Rider.RUN_SPEED, 0.0, 1.0))
-	if climbing:
-		step = 0.62
-		speed = rider.velocity.length()
-	_stride += maxf(speed, 0.0) * delta / step
-	# The share of time a foot stays on the ground: long when walking, short when running.
-	var stays := lerpf(0.64, 0.36, clampf(speed / 7.0, 0.0, 1.0))
-	var way := flat.normalized()
-	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		var home := place * Vector3(side * _pose[STANCE], 0.0, 0.0)
-		var pitch := 0.0
-		var at: Vector3
-		if not _is_planted[i]:
-			_is_planted[i] = true
-			_planted[i] = _on_floor(home)
-		if speed < 0.25:
-			# Standing: shuffle back under the body.
-			var goal := _on_floor(home)
-			_planted[i] = _planted[i].lerp(goal, 1.0 - exp(-8.0 * delta))
-			at = _planted[i]
-			_is_down[i] = true
-		else:
-			var phase := fposmod(_stride * 0.5 + 0.5 * i, 1.0)
-			if phase < stays and not _is_down[i]:
-				stepped.emit(_planted[i])
-			_is_down[i] = phase < stays
-			if phase < stays:
-				at = _planted[i]
-				pitch = -smoothstep(stays * 0.55, stays, phase) * 0.55
-			else:
-				var t := (phase - stays) / (1.0 - stays)
-				var rest_of := ((1.0 - t) * (1.0 - stays) + stays * 0.5) * 2.0 * step
-				var goal := _on_floor(home + way * rest_of)
-				at = _planted[i].lerp(goal, smoothstep(0.0, 1.0, t))
-				at.y = lerpf(_planted[i].y, goal.y, t)
-				at.y += sin(t * PI) * (0.34 if climbing else lerpf(0.10, 0.26, speed / 9.0))
-				pitch = lerpf(-0.75, 0.32, smoothstep(0.0, 0.8, t))
-				if t > 0.93:
-					_planted[i] = goal
-		var foot := back * at
-		# Never leave a foot behind that the leg cannot reach.
-		foot.z = clampf(foot.z, -0.75, 0.75)
-		foot.x = clampf(foot.x, -0.35, 0.35)
-		figure.feet[i] = Transform3D(
-			Basis(Vector3.UP, -side * 0.12) * Basis(Vector3.RIGHT, pitch), foot
-		)
-	var fast := clampf(speed / 7.0, 0.0, 1.0)
-	return cos(_stride * TAU + 0.6) * lerpf(0.012, 0.045, fast) * minf(speed, 1.0)
 
 
 ## Pushes off with one leg while the other one glides, and back again. Returns how much the hips go
@@ -540,20 +466,11 @@ func _dangle_feet(hips: Vector3) -> void:
 func _hold_hands() -> void:
 	var from := figure.shoulders()
 	var speed := rider.speed()
-	var walks := _state == Rider.State.WALK
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var hand := Vector3(side * _pose[HAND_X], _pose[HAND_Y], _pose[HAND_Z])
 		var pole := Vector3(side * _pose[POLE_X], _pose[POLE_Y], _pose[POLE_Z])
-		if walks and speed > 0.25:
-			var swing := cos((_stride + i) * PI + 0.5)
-			if rider.climbing:
-				hand += Vector3(0.0, swing * 0.20, -absf(swing) * 0.05)
-			else:
-				var wide := clampf(speed / 6.0, 0.3, 1.0)
-				hand += Vector3(0.0, absf(swing) * 0.07 * wide, swing * 0.26 * wide)
-				pole.z += swing * 0.2
-		elif _state == Rider.State.SKI and rider.is_pushing:
+		if _state == Rider.State.SKI and rider.is_pushing:
 			# Push off with both poles.
 			var t := fposmod(_time * 1.05, 1.0)
 			if i == 0 and t < _push_before:
@@ -584,7 +501,7 @@ func _hold_hands() -> void:
 			hand += Vector3(side * pull * 0.15, -pull, -pull * 0.12)
 		elif _state != Rider.State.SKI and speed < 0.3 and not rider.on_skates:
 			hand += Vector3(0.0, sin(_time * 1.7) * 0.008, 0.0)
-		hand += _arms.at * (1.0 if not walks else 0.4)
+		hand += _arms.at
 		figure.hands[i] = from * hand
 		figure.poles[i] = from.basis * pole
 

@@ -278,7 +278,7 @@ func _on_wing_opened() -> void:
 
 
 func _on_stepped(at: Vector3) -> void:
-	var loud := 0.16 + 0.16 * clampf(rider.speed() / Rider.RUN_SPEED, 0.0, 1.0)
+	var loud := 0.16 + 0.16 * clampf(rider.speed() / Afoot.RUN_SPEED, 0.0, 1.0)
 	_hit("plank" if rider.land.deck_at(at + Vector3.UP * 0.3) else "step", at, loud)
 
 
