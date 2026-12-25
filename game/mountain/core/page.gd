@@ -10,6 +10,7 @@ extends Node
 static var is_turned := false
 ## tools/web_test.cjs wants to know where the player is.
 static var is_watched := false
+static var _next_tell := 0
 static var _insets := Vector4.ZERO  # left, top, right and bottom, as parts of the screen
 
 var _is_busy := false
@@ -67,8 +68,29 @@ static func fill() -> void:
 	)
 
 
+## The page remembers where the player is, in case the browser stops the game. Every now and then.
 static func tell_place(at: Vector3) -> void:
+	if not OS.has_feature("web") or Time.get_ticks_msec() < _next_tell:
+		return
+	_next_tell = Time.get_ticks_msec() + (0 if is_watched else 1500)
 	JavaScriptBridge.eval("window.gamePlace = [%f, %f, %f]" % [at.x, at.y, at.z], true)
+
+
+## Where the player was when the browser stopped the game a moment ago, or INF.
+static func place_before_trouble() -> Vector3:
+	if not OS.has_feature("web"):
+		return Vector3.INF
+	var at: Variant = JavaScriptBridge.eval("window.gameBack ? window.gameBack.join() : null", true)
+	var parts := str(at).split_floats(",")
+	if at == null or parts.size() != 3:
+		return Vector3.INF
+	return Vector3(parts[0], parts[1], parts[2])
+
+
+## How rich the picture is, see Quality.level.
+static func tell_level(level: int) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.gameLevel = %d" % level, true)
 
 
 ## How far getting ready is after the download, from 0 to 1.

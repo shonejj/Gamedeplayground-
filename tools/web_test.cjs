@@ -1,6 +1,7 @@
 // Opens a web build in a real browser as a computer, as a phone and as a phone held upright (which gets
 // the picture lying on its side), and checks that it starts, that the title screen can be left, and
-// that the keyboard and the thumb both move the player.
+// that the keyboard and the thumb both move the player. On the computer it then takes the graphics away,
+// as a browser does when memory runs out, and checks that the game goes on in the same place by itself.
 //   node tools/web_test.cjs build/web [folder for screenshots] [desktop|phone|upright...]
 // Without a graphics card everything is drawn by the processor, so give it a few minutes.
 const { chromium, devices } = require("playwright");
@@ -24,6 +25,18 @@ const frames = (page, count) => page.evaluate((n) => new Promise((done) => {
   step();
 }), count);
 
+const distance = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+
+async function comesBack(page) {
+  await page.evaluate(() => {
+    window.gameWas = true;
+    document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext();
+  });
+  const before = await page.evaluate(() => window.gamePlace);
+  await page.waitForFunction(() => !window.gameWas && window.gamePlace, null, { polling: 500 });
+  return distance(before, await page.evaluate(() => window.gamePlace)) < 30;
+}
+
 async function run(browser, url, name, options, start, move) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
@@ -44,8 +57,9 @@ async function run(browser, url, name, options, start, move) {
   const from = await page.evaluate(() => window.gamePlace);
   await move(context, page);
   const to = await page.evaluate(() => window.gamePlace);
-  const moved = Math.hypot(...from.map((x, i) => x - to[i]));
+  const moved = distance(from, to);
   await shot("game");
+  if (name === "desktop" && !(await comesBack(page))) log.push("ERROR did not go on where it was");
   await context.close();
   const errors = log.filter((l) => /ERROR/.test(l) && !/GL Driver Message/.test(l));
   const ok = !errors.length && moved > 1;

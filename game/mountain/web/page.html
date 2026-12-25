@@ -71,7 +71,7 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		<div id="words"><h1>Powderwing</h1><div id="bar"><div id="done"></div></div><div id="note"></div></div>
 	</div>
 </div>
-<script src="$GODOT_URL"></script>
+<script src="$GODOT_URL?v=BUILD_NUMBER"></script>
 <script>
 "use strict";
 (function () {
@@ -93,8 +93,8 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		stage.style.width = w + "px";
 		stage.style.height = h + "px";
 		stage.style.transform = isTurned ? `translateX(${wide}px) rotate(90deg)` : "none";
-		// More than two dots for each point cannot be seen on a phone, but it can crash one.
-		const dots = Math.min(window.devicePixelRatio || 1, isHandheld ? 2 : 3);
+		// More than two dots for each point can hardly be seen, but they can crash a phone.
+		const dots = Math.min(window.devicePixelRatio || 1, 2);
 		const cw = Math.round(w * dots), ch = Math.round(h * dots);
 		if (canvas.width !== cw || canvas.height !== ch) {
 			canvas.width = cw;
@@ -140,41 +140,129 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	}
 
 	// --- When something goes wrong ------------------------------------------------------------------
-	// Phones take the graphics away when they run out of memory. The game is saved all the time, so
-	// starting again costs nothing. After trouble it starts with a lighter picture.
+	// Phones take the graphics away, or the whole page, when they run out of memory. The game then
+	// starts again by itself with a lighter picture, in the same place.
 
-	const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* private window */ } };
-	const recall = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
-	const hadTrouble = Date.now() - Number(recall("powderwing-trouble") || 0) < 24 * 3600 * 1000;
+	const TROUBLE_LASTS = 24 * 3600 * 1000, SOON = 5 * 60 * 1000, STILL_WARM = 60 * 1000;
+	const remember = (key, value) => { try { localStorage.setItem("powderwing-" + key, JSON.stringify(value)); } catch (e) { /* private window */ } };
+	const recall = (key) => { try { return JSON.parse(localStorage.getItem("powderwing-" + key)); } catch (e) { return null; } };
+	const forget = (key) => { try { localStorage.removeItem("powderwing-" + key); } catch (e) { /* private window */ } };
+
+	// How often it went wrong lately, and the simplest picture that did.
+	let past = recall("trouble");
+	if (!past || !past.when || Date.now() - past.when > TROUBLE_LASTS) past = null;
+	function noteTrouble(level, place) {
+		const isSoon = past && Date.now() - past.when < SOON;
+		past = { when: Date.now(), count: isSoon ? past.count + 1 : 1, look: Math.min(Math.max(level, past ? past.look : 0) + 1, 3), place };
+		remember("trouble", past);
+	}
+	// While the game runs it leaves a sign of life. When one is found here, the last run was cut off.
+	const last = recall("alive");
+	forget("alive");
+	if (last && Date.now() - last.when < STILL_WARM) noteTrouble(last.level, last.place);
+	const comesBack = past && Date.now() - past.when < STILL_WARM;
+	// Where to go on after trouble, or null. The game asks for it.
+	window.gameBack = comesBack && past.place ? past.place : null;
 	// ?look=0 to 3 at the end of the address: from the richest to the simplest picture.
-	window.gameLook = Number((location.search.match(/look=([0-3])/) || [0, hadTrouble ? 2 : -1])[1]);
+	const asked = location.search.match(/look=([0-3])/);
+	window.gameLook = asked ? Number(asked[1]) : past ? past.look : -1;
+	window.gameLevel = Math.max(window.gameLook, 1); // the game keeps this up to date
+	const stillAlive = () => {
+		if (!isOver && document.visibilityState === "visible") remember("alive", { when: Date.now(), level: window.gameLevel, place: window.gamePlace || null });
+	};
+	setInterval(stillAlive, 3000);
+	addEventListener("pagehide", () => forget("alive"));
+	document.addEventListener("visibilitychange", () => (document.hidden ? forget("alive") : stillAlive()));
 
 	function trouble(text, canRestart) {
 		if (isOver) return;
 		isOver = true;
+		if (window.gameMusic) window.gameMusic(false);
+		if (canRestart) noteTrouble(window.gameLevel, window.gamePlace || null);
+		forget("alive");
 		cover.classList.remove("gone");
 		cover.classList.add("trouble");
 		note.textContent = text;
 		if (!canRestart) return;
-		if (isReady) remember("powderwing-trouble", Date.now());
-		cover.addEventListener("click", () => location.reload());
+		if (past.count < 3) setTimeout(() => location.reload(), 600);
+		else cover.addEventListener("click", () => location.reload());
 	}
-	canvas.addEventListener("webglcontextlost", (e) => {
-		e.preventDefault();
-		trouble("Tap to go on where you were", true);
-	});
-	addEventListener("unhandledrejection", (e) => {
-		if (e.reason instanceof WebAssembly.RuntimeError) trouble("Tap to go on where you were", true);
-	});
-	addEventListener("error", (e) => {
-		if (e.error instanceof WebAssembly.RuntimeError) trouble("Tap to go on where you were", true);
-	});
+	const AGAIN = "Tap to go on where you were", BY_ITSELF = "One moment, a quick breather";
+	const restart = () => trouble(past && Date.now() - past.when < SOON && past.count >= 2 ? AGAIN : BY_ITSELF, true);
+	canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); restart(); });
+	addEventListener("unhandledrejection", (e) => { if (e.reason instanceof WebAssembly.RuntimeError) restart(); });
+	addEventListener("error", (e) => { if (e.error instanceof WebAssembly.RuntimeError) restart(); });
+
+	// --- Music --------------------------------------------------------------------------------------
+	// The browser plays it straight from the file. The engine would unpack it first, into 45 MB.
+
+	let music = null, wantsMusic = false;
+	const playMusic = () => { if (music && wantsMusic && !document.hidden && music.paused) music.play().catch(() => {}); };
+	window.gameMusic = function (on) {
+		wantsMusic = on;
+		if (on && !music) {
+			music = new Audio();
+			music.loop = true;
+			const hasOgg = music.canPlayType('audio/ogg; codecs="vorbis"') !== "";
+			music.src = hasOgg ? "music.ogg" : "music.m4a"; // the second one is already softer
+			music.volume = hasOgg ? 0.56 : 1; // iPhones do not let a page choose
+		}
+		if (on) playMusic();
+		else if (music) music.pause();
+	};
+	// Browsers only allow sound after a tap or a key.
+	for (const kind of ["pointerup", "touchend", "keydown"]) addEventListener(kind, playMusic, true);
+	document.addEventListener("visibilitychange", () => (document.hidden ? music && music.pause() : playMusic()));
+
+	// --- Always the newest game ---------------------------------------------------------------------
+	// Versions up to 0.3.0 left a helper in the browser which kept handing out the old game.
+
+	if ("serviceWorker" in navigator) {
+		navigator.serviceWorker.getRegistrations().then((all) => { for (const old of all) old.unregister(); }).catch(() => {});
+	}
+	// tools/export.sh puts a new number here for each build. All files that belong together carry it.
+	const BUILD = "BUILD_NUMBER", KEEP = "powderwing-" + BUILD;
+	if (window.caches) {
+		caches.keys().then((names) => { for (const name of names) if (/^powderwing-/i.test(name) && name !== KEEP) caches.delete(name); }).catch(() => {});
+	}
+	// The big package goes to the browser's storage first and is read from there, so it does not have to
+	// fit into memory twice, and the next start does not download it again.
+	const load = window.fetch.bind(window);
+	let fetched = 0; // bytes of the package so far
+	window.fetch = async function (what, ...rest) {
+		if (typeof what !== "string" || !/^index\.(pck|wasm)$/.test(what)) return load(what, ...rest);
+		const url = `${what}?v=${BUILD}`;
+		const kept = what === "index.pck" && window.caches ? await caches.open(KEEP).catch(() => null) : null;
+		if (!kept) return load(url, ...rest);
+		return await kept.match(url).catch(() => null) || await fetchToKeep(kept, url).catch(() => null) || load(url, ...rest);
+	};
+	async function fetchToKeep(kept, url) {
+		const space = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : {};
+		if (space.quota && space.quota - space.usage < 150e6) return null;
+		const answer = await load(url);
+		if (!answer.ok || !answer.body) return null;
+		const counted = answer.body.pipeThrough(new TransformStream({
+			transform(bytes, out) { fetched += bytes.length; showLoading(); out.enqueue(bytes); },
+		}));
+		await kept.put(url, new Response(counted, { headers: { "content-type": "application/octet-stream" } }));
+		return kept.match(url);
+	}
 
 	// --- Loading ------------------------------------------------------------------------------------
 
-	const engine = new Engine(Object.assign(config, { canvas, canvasResizePolicy: 0 }));
+	const engine = new Engine(Object.assign(config, { canvas, canvasResizePolicy: 0, serviceWorker: "" }));
 	// The first part of the bar is the download, the rest is the game getting ready.
 	const fill = (part) => { el("done").style.transform = `scaleX(${Math.max(part, 0.02)})`; };
+	let arrived = 0, expected = 0; // bytes the engine has and wants
+	function showLoading() {
+		const part = expected > 0 ? Math.min((arrived + fetched) / expected, 1) : 0;
+		if (isReady || part <= 0) return;
+		fill(part * 0.6);
+		if (part >= 1 && !el("bar").classList.contains("busy")) {
+			el("bar").classList.add("busy");
+			note.textContent = "Waxing the skis";
+		}
+	}
 	window.gameProgress = (part) => fill(0.7 + part * 0.3);
 	window.gameReady = function () {
 		isReady = true;
@@ -183,6 +271,7 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 		setTimeout(() => { if (!isOver) for (const f of cover.querySelectorAll(".flakes, svg")) f.remove(); }, 1500);
 		canvas.focus();
 	};
+	stillAlive();
 	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 	if (missing.length) {
 		trouble("This browser is too old for the game. " + missing.join(", "), false);
@@ -190,16 +279,15 @@ h1 { margin: 0; font: 500 clamp(44px, 13vmin, 104px) Soft, ui-rounded, system-ui
 	}
 	engine.startGame({
 		onProgress(now, all) {
-			const part = all > 0 ? now / all : 0;
-			fill(part * 0.6);
-			if (part >= 1) {
-				el("bar").classList.add("busy");
-				note.textContent = "Waxing the skis";
-			}
+			arrived = now;
+			expected = all;
+			showLoading();
 		},
 	}).catch((err) => {
 		console.error(err);
-		trouble("The mountain did not load. Tap to try again.", true);
+		if (err instanceof WebAssembly.RuntimeError || err instanceof RangeError) { restart(); return; }
+		trouble("The mountain did not load. Tap to try again.", false);
+		cover.addEventListener("click", () => location.reload());
 	});
 }());
 </script>
