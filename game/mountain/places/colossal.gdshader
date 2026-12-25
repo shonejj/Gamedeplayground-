@@ -12,6 +12,7 @@ uniform float flow = 0.0; // how strongly it has run down and frozen in long col
 varying vec3 world;
 varying vec3 facing;
 varying float sun;
+varying float shade;
 varying vec3 lit; // for the light: what shines through, on ice
 
 void vertex() {
@@ -61,7 +62,8 @@ void fragment() {
 	lit = vec3(0.10, 0.42, 0.62) * ice * (1.0 - white);
 	ALBEDO = as_color(mix(color, SNOW * mix(0.85, 1.0, open), white));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	AO = mix(0.35, 1.0, open);
+	shade = mix(0.35, 1.0, open);
+	AO = shade;
 	AO_LIGHT_AFFECT = 0.25;
 }
 
@@ -71,5 +73,5 @@ void light() {
 	float wrap = clamp(dot(NORMAL, LIGHT) * 0.4 + 0.6, 0.0, 1.0);
 	float behind = pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 4.0);
 	vec3 through = lit * (wrap * 0.45 + behind * 1.6);
-	DIFFUSE_LIGHT += sunlight(ALBEDO, (vec3(facing_sun) + through) * LIGHT_COLOR * sun / PI, AO);
+	DIFFUSE_LIGHT += sunlight(ALBEDO, (vec3(facing_sun) + through) * LIGHT_COLOR * sun / PI, shade);
 }
