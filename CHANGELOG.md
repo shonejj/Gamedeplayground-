@@ -3,6 +3,107 @@
 All notable changes to this game. Versions follow [Semantic Versioning](https://semver.org).
 This file is written by `tools/release.sh` from the commit messages.
 
+## [0.4.0](https://github.com/shonejj/Gamedeplayground-/releases/tag/v0.4.0) - 2026-12-25
+
+
+### New
+
+- Loading picture with a bar from the first moment, in all apps ([5a1722f](https://github.com/shonejj/Gamedeplayground-/commit/5a1722f402c44ac70c5b27686804e2bab3d9612f))
+- Ice skating on Mirror Lake, with a rink, hockey goals and a trail of lanterns ([d9e35c0](https://github.com/shonejj/Gamedeplayground-/commit/d9e35c047eabfdb0d942e46a2965db8608d529cc))
+- Snowboards, powder surfers and wooden sledges to ride down on ([0efda8e](https://github.com/shonejj/Gamedeplayground-/commit/0efda8e86338ce8e87e74bd8a84bc88c5e4ae152))
+- Boards and sledges leave their own marks, throw their own snow and sound like themselves ([6a6455b](https://github.com/shonejj/Gamedeplayground-/commit/6a6455bd35e7400d7c18f8332fe713c2d179eda0))
+- A choice of things to ride on, at ski racks and in the menu, and snowboarders and sledges among the others ([499d7bc](https://github.com/shonejj/Gamedeplayground-/commit/499d7bcdbcda333a3d4f1ffeccd919154585a729))
+- Pictures to choose from, poles that touch the snow before each turn, and tests for boards ([5fe759e](https://github.com/shonejj/Gamedeplayground-/commit/5fe759e0ca8595eb616f5b5f7043e7db0936c495))
+- People walk, run, scramble and climb like people, with axes in the ice ([cfa8a9e](https://github.com/shonejj/Gamedeplayground-/commit/cfa8a9ef4ea69660451a9d1b32b090271691cd45))
+- First work on a mountain twice as wide and high (tests still open) ([b424036](https://github.com/shonejj/Gamedeplayground-/commit/b424036ffc158a847f403bd9463d05aea3e630e9))
+- A mountain twice as wide and high, with walls of rock above the valley ([afba984](https://github.com/shonejj/Gamedeplayground-/commit/afba984ffc56664fccb9db83e1b97a8c0b038c39))
+- The great mountain together with the new lifts, and three landmarks ([ce32755](https://github.com/shonejj/Gamedeplayground-/commit/ce32755121647699a87e3929981cd6806ad97b96))
+- Anything to do in the world can offer itself as a button; hints show keys, pads and moving fingers ([b3800ac](https://github.com/shonejj/Gamedeplayground-/commit/b3800ac3446fc15d61b76b0747188b1185e55b72))
+- New title and pause menu, opening picture, streamed pictures in browsers ([30f7517](https://github.com/shonejj/Gamedeplayground-/commit/30f7517f102218513a2d0ef70a1c29f00cacd819))
+- Menus for every hand and window, steadier picture, tests for the browser ([ffb51d8](https://github.com/shonejj/Gamedeplayground-/commit/ffb51d8cff49e77872347154699ba602876e63dc))
+- Steadier picture quality, tests for windows, keys, pads and fingers ([cd8bc02](https://github.com/shonejj/Gamedeplayground-/commit/cd8bc027837cd369dd3712c4b961994583c13034))
+- The opening picture with the new peak, woods in layers and mist ([17d0934](https://github.com/shonejj/Gamedeplayground-/commit/17d093423213702f6627efe1b122517a0bd8f322))
+- Rest in the snow, on benches and deck chairs, hot chocolate, snowballs and a summit bell ([b60d3bd](https://github.com/shonejj/Gamedeplayground-/commit/b60d3bd8c9930e9c83daecbec69fc04bc100a97c))
+- Nothing in the world stands inside something else any more ([fee086c](https://github.com/shonejj/Gamedeplayground-/commit/fee086ce9aafb42b32ec2e30a3a9cfdf6b1c870b))
+- Roofs are slippery, and nobody walks into a house ([9119f15](https://github.com/shonejj/Gamedeplayground-/commit/9119f15e5bb880a8fc1119d307fa13af00a64636))
+- Tests for resting, hot chocolate, snowballs and the bell; the rope fits the hands ([7d40d81](https://github.com/shonejj/Gamedeplayground-/commit/7d40d81b747215d1cbab111841744a61c9f0b469))
+
+### Fixed
+
+- Browser version comes back by itself after a crash, and is always the newest ([bd6df2a](https://github.com/shonejj/Gamedeplayground-/commit/bd6df2a3aaf74a7e9cf215990c86dfb29e7ceac6))
+- Loading does not hang when the browser cannot store the game ([dfcefc9](https://github.com/shonejj/Gamedeplayground-/commit/dfcefc9c33226896a68bb511f103c48ec200c754))
+- No alert box in the way when the browser loses its graphics ([1913468](https://github.com/shonejj/Gamedeplayground-/commit/1913468353dfe8b9946efd1999778508cb1d146c))
+- Other people, trees and the pace of the pictures no longer stutter ([c84ba6b](https://github.com/shonejj/Gamedeplayground-/commit/c84ba6b3ecd0f468bb5fa493210d6c2c0bed7969))
+- A snowboard slides back on its edge, and every board is tested on the lift ([996c4f5](https://github.com/shonejj/Gamedeplayground-/commit/996c4f5a8918d4acf60ffac6c9c65389e8987927))
+- The ring of rock stands on its ridge, the valley road keeps out of the village ([4698b22](https://github.com/shonejj/Gamedeplayground-/commit/4698b22c4e59c9197f9a1c2470613be544133010))
+- Nobody gets stuck between a house and its firewood ([bfe8232](https://github.com/shonejj/Gamedeplayground-/commit/bfe82326cfc1b0776c84d974d5b6ca2b180d6ea8))
+- Slalom poles and hanging bridges swing evenly on every screen, the ice landmarks get their real look ([263104c](https://github.com/shonejj/Gamedeplayground-/commit/263104c073a944f9e5835fc574b42a3b82aa76c8))
+- Hanging bridges are drawn between two movement steps, with a test for all softly moving things ([c9dfeec](https://github.com/shonejj/Gamedeplayground-/commit/c9dfeec156ccf749d45438f1ffb54a891a905fa1))
+- Join the last lift changes, rebuild the world, and let the ice shine in every renderer ([d9ebbfa](https://github.com/shonejj/Gamedeplayground-/commit/d9ebbfaceb2677bd7a5462849724d8c4e11d6dca))
+- The frozen waterfall shows, skaters close their round smoothly, a sunny title view ([68cca59](https://github.com/shonejj/Gamedeplayground-/commit/68cca590f9fb4d17e4b92fbbb0e9d21c830b9aad))
+- The view starts close after every jump to a place, the world test runs with the others ([31e9404](https://github.com/shonejj/Gamedeplayground-/commit/31e940470346d5219f33f5b865eff3b4d2f8b52d))
+- Boards stand clear of the ski racks, walkers go around the deck chairs, skiers clear of the arches ([e3812cb](https://github.com/shonejj/Gamedeplayground-/commit/e3812cb5494367f6860d3f981b2b71a29be14868))
+- The thumb stick stays when a browser makes up mouse moves ([91a9dfd](https://github.com/shonejj/Gamedeplayground-/commit/91a9dfd11cb70b66970d130f0fc7f905a3cb3c9d))
+- The ice landmarks' shader after joining ([95a3874](https://github.com/shonejj/Gamedeplayground-/commit/95a387495a50131f80abe12efa86bd749f76d6e7))
+- Longer reach on rock, softer changes between poses, walls found where they are drawn ([97a90b9](https://github.com/shonejj/Gamedeplayground-/commit/97a90b94c920f3b2bd722152bd67c4f0ffd775e2))
+- An axe at the shoulder stays in the ice ([52269ee](https://github.com/shonejj/Gamedeplayground-/commit/52269ee94c8b9f38ae315e19b0ea3c0496896d7c))
+- Nobody stands or walks through the boards beside the racks ([0379877](https://github.com/shonejj/Gamedeplayground-/commit/0379877cc6fe967bdeafb7343f5aaf25189f3dc8))
+- Tests know the higher mountain and the new stations ([5646a7a](https://github.com/shonejj/Gamedeplayground-/commit/5646a7ac3ca86163f2e1e18dbc2552d3ea86173f))
+- The game also starts in browsers that may not keep anything ([333379c](https://github.com/shonejj/Gamedeplayground-/commit/333379cba42cb4eea2f1a284931140c0a98e43df))
+- No ski poles in a hand that holds a mug or a snowball, and the blanket covers the legs ([ee69c1d](https://github.com/shonejj/Gamedeplayground-/commit/ee69c1d4093868363a030068ce154b841e281cd0))
+- A snow angel does not touch the skis beside it ([e8d949e](https://github.com/shonejj/Gamedeplayground-/commit/e8d949e3c31b38d33ff8d26cf612524f738303cf))
+- Nobody runs up walls, hands take holds within reach, the way to a lift goes around things ([b4382db](https://github.com/shonejj/Gamedeplayground-/commit/b4382db77d785afdb3a8846d2e1fcd803c374db6))
+
+### Faster
+
+- Browser version gets a smaller engine which never freezes the page ([42e8f9e](https://github.com/shonejj/Gamedeplayground-/commit/42e8f9e5e9b1933981d0f427d2c3647265f47cc1))
+- Apps come with shaders ready to use and without the old prototype ([b3477f0](https://github.com/shonejj/Gamedeplayground-/commit/b3477f08254f90b551cc9518feb26398982a7803))
+- The browser no longer waits for the graphics card in every picture ([69590db](https://github.com/shonejj/Gamedeplayground-/commit/69590dbc3169246bf4eb91d887ff5b9495f4cf12))
+
+### Documentation
+
+- Explain the small browser engine and how loading works ([857d485](https://github.com/shonejj/Gamedeplayground-/commit/857d485a4372ccb24155f561995816f3a36c942b))
+- Lifts run on a clock, new cars, pylons and stations ([cded329](https://github.com/shonejj/Gamedeplayground-/commit/cded3298f689b84386b578b4b2ff040f41270a20))
+- Level ground for stations and houses, wide arches, walls for houses, an overlap checker ([b167345](https://github.com/shonejj/Gamedeplayground-/commit/b1673451aab23422f7d8ae884c5c04d40b34a887))
+- Everything stands on even ground and out of the way ([e52cec7](https://github.com/shonejj/Gamedeplayground-/commit/e52cec7614675e21f844b158ebc0425ebc1f0a87))
+- What to ride on, from swarm/boards ([0114836](https://github.com/shonejj/Gamedeplayground-/commit/0114836b0dca7b817ae9fb6e68585d2a9f125c3f))
+- Slim tower tops, walks around houses, the checker can be run by hand ([4d56f30](https://github.com/shonejj/Gamedeplayground-/commit/4d56f302a46538a85eabb2172796100c1ef00844))
+- A work list with exact steps, commands and started work for whoever continues ([d1fee01](https://github.com/shonejj/Gamedeplayground-/commit/d1fee0150044769879626c6fdaec971eaf6c3baa))
+
+### Behind the scenes
+
+- Make the old prototype independent of the game ([c80f392](https://github.com/shonejj/Gamedeplayground-/commit/c80f392096be6972be57e5f556b731037d063050))
+- Test the browser version in Firefox and Safari's engine too ([94be5f3](https://github.com/shonejj/Gamedeplayground-/commit/94be5f30ac90d47041e3abe117b50ec172163d61))
+- Browser test sees pop-ups, empty pictures and what the page says ([fc34634](https://github.com/shonejj/Gamedeplayground-/commit/fc346343224025d597d16156bef4eff534c746d3))
+- A tool that shows eight moments of a movement in a row ([c064c40](https://github.com/shonejj/Gamedeplayground-/commit/c064c401971bd45ccc3a212e338368b0bafff076))
+- Models and sounds can be added from separate files ([984aa74](https://github.com/shonejj/Gamedeplayground-/commit/984aa749fe12e918d58c23c4e45fc5f5f46c7372))
+- Skiing has its own file now ([7a24b80](https://github.com/shonejj/Gamedeplayground-/commit/7a24b805f172b265081cfb93beffa9793d6d5d87))
+- Join the boards ([4aa59d5](https://github.com/shonejj/Gamedeplayground-/commit/4aa59d55d32b5820cd0a5200412f430702d96f92))
+- Walking and climbing have their own files ([b76068c](https://github.com/shonejj/Gamedeplayground-/commit/b76068c961c1b2a7ed58320ba5ba082b1182114f))
+- Join walking and climbing with the boards ([5c8d8c8](https://github.com/shonejj/Gamedeplayground-/commit/5c8d8c8d87eb5bb36d2a081f73b80e46f16afa0f))
+- Join the great mountain and the new lifts with boards, walking and climbing ([2baa7af](https://github.com/shonejj/Gamedeplayground-/commit/2baa7afd9dc945bf3bed245d42b6c7bbc147310b))
+- A tool that counts what the browser version costs ([8d30211](https://github.com/shonejj/Gamedeplayground-/commit/8d30211bc693abe6106a9bc544d42c54022d544e))
+- Join the opening picture, the menus and the browser work ([fa63326](https://github.com/shonejj/Gamedeplayground-/commit/fa6332639ed70103d62b85bf7085da592cbdd9d3))
+- First steps ([7d41700](https://github.com/shonejj/Gamedeplayground-/commit/7d41700cc4fcb201e1b6580ada45cb008f7c5abe))
+- Bring in walking, climbing and boards ([556a5b0](https://github.com/shonejj/Gamedeplayground-/commit/556a5b06a46ba00df5f709388ec2206b36b1abc6))
+- Bring in the general list of offers ([19c70bf](https://github.com/shonejj/Gamedeplayground-/commit/19c70bf14a76e66bdbfa523300ab19176d519f6b))
+- Join the cosy things to do with walking, boarding and the new menu ([39e3610](https://github.com/shonejj/Gamedeplayground-/commit/39e361078362a59caf10ed0833873e9fed14b37a))
+- Join the newest lifts with the great mountain ([d309c8a](https://github.com/shonejj/Gamedeplayground-/commit/d309c8ab4bd0754cdb731a795a052cfb85d0fa52))
+- Join the latest shape of the great mountain ([cfcad53](https://github.com/shonejj/Gamedeplayground-/commit/cfcad5334ece1f743420c5f399788c58fc44dbe4))
+- Join the solid houses and roofs, and make the world again from the joined recipe ([511abb4](https://github.com/shonejj/Gamedeplayground-/commit/511abb43ad6c8a38d14c7db61a8ed575c6e25a91))
+- Join the tests for the cosy things ([4936155](https://github.com/shonejj/Gamedeplayground-/commit/4936155bd8a63d48698dd5696cec6c514300bda5))
+- The check stops at shader errors too ([2de7b02](https://github.com/shonejj/Gamedeplayground-/commit/2de7b028863b22cdee3cf89b661457ce2bc59a4d))
+- Join the fix for the thumb stick ([66a07fc](https://github.com/shonejj/Gamedeplayground-/commit/66a07fc4c78f854148c9c80059513c2e39ae5865))
+- The play tests are shared between five machines ([caf8f1e](https://github.com/shonejj/Gamedeplayground-/commit/caf8f1e5c922c450819e7105a9c9513bb8a1518e))
+- Quick scripts for tests and pictures ([5080dc1](https://github.com/shonejj/Gamedeplayground-/commit/5080dc14cbb3993251ef010f5b610d3f04a93c05))
+- Join the boards, climbing without sudden turns of arms and legs ([abce288](https://github.com/shonejj/Gamedeplayground-/commit/abce2886bf6724b0934249223fd9c2cee173feb4))
+- The crowd's movements worked out again ([ccd6b48](https://github.com/shonejj/Gamedeplayground-/commit/ccd6b48ba21c133cec74d6ecbbd81acabb5f136d))
+- Join walking and climbing that fit every surface ([781c8e9](https://github.com/shonejj/Gamedeplayground-/commit/781c8e935c2db6fab9a17957ab3a0b06a840c4b5))
+- A browser that keeps nothing is started with a tap ([b62c58b](https://github.com/shonejj/Gamedeplayground-/commit/b62c58bf0b68c6d14ec177899f0fa3180f6927e9))
+- Join swarm/front ([88784df](https://github.com/shonejj/Gamedeplayground-/commit/88784df75afbe262c8209728e2f8bfc8749cf606))
+- Join swarm/cosy ([861b74e](https://github.com/shonejj/Gamedeplayground-/commit/861b74ef082beec84a1b2f45fd2df0106e269a0b))
+- The long browser tests run side by side ([28d9d85](https://github.com/shonejj/Gamedeplayground-/commit/28d9d85bd611be66186f40d0021a4a076876f86d))
+
 ## [0.3.0](https://github.com/shonejj/Gamedeplayground-/releases/tag/v0.3.0) - 2026-12-25
 
 
