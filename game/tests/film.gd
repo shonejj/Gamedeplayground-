@@ -64,17 +64,12 @@ func _film_title() -> void:
 func _film_gondola() -> void:
 	_quick_start()
 	var lift := _game.lifts[0]
-	_rider.place(lift._stop_spots[0] - lift._side * 5.0, 0.0)
+	_rider.place(lift.stations[0].on_deck(6.0, 0.0), 0.0)
 	_game.camera.snap()
 	_game.hud.ride_wanted.emit(true)
 	for i in 400:
 		await _wait(0.05)
-		var next := INF
-		for car in lift._count:
-			var place := lift._place_of(car)
-			if place.y > 0.0:
-				next = minf(next, absf(lift._stops[0] - place.x))
-		if next < 22.0:
+		if lift._next_car().y < 3.0:
 			break
 	_action()
 	await _wait(3.0)
@@ -131,18 +126,18 @@ func _film_glide() -> void:
 
 func _film_landing() -> void:
 	_quick_start()
-	_put(Vector2(-108, 706), Vector2(-62, 778), 14.0, 17.0)
+	_put(_spot("village", -48.0, -94.0), _spot("village", -2.0, -22.0), 14.0, 17.0)
 	await _press("jump")
 	_action()
 	for i in 80:
-		_steer_to(Vector2(-62, 780))
+		_steer_to(_spot("village", -2.0, -20.0))
 		await _wait(0.1)
 		if _rider.state == Rider.State.WALK or _rider.state == Rider.State.SKI:
 			break
 	for i in 30:
 		if "village" in Journey.flags:
 			break
-		_steer_to(Vector2(-60, 782))
+		_steer_to(_spot("village", 0.0, -18.0))
 		await _wait(0.1)
 	_release()
 	await _wait(2.6)
@@ -150,7 +145,7 @@ func _film_landing() -> void:
 
 func _film_summit() -> void:
 	_quick_start()
-	var flag := Vector2(-170, -640)
+	var flag := _spot("crown", 0.0, 0.0)
 	_put(flag + Vector2(-14, 22), flag)
 	_action()
 	for i in 64:

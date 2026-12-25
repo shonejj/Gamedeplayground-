@@ -8,9 +8,9 @@ render_mode cull_back;
 uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform sampler2D far_tex : filter_linear_mipmap, repeat_disable; // normal x, normal z, sun, woods
 uniform sampler2D snow_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float half_size = 6144.0;
-uniform float cell = 24.0;
-uniform float hole = 1016.0;
+uniform float half_size = 12288.0;
+uniform float cell = 32.0;
+uniform float hole = 2040.0;
 
 varying vec3 world;
 varying float sun;
@@ -21,13 +21,13 @@ void vertex() {
 	open_sky = through_clouds(world.xz);
 	ivec2 spot = ivec2(round((world.xz + half_size) / cell));
 	world.y = texelFetch(height_tex, clamp(spot, ivec2(0), textureSize(height_tex, 0) - 1), 0).r;
-	world.y -= 30.0 * (1.0 - smoothstep(hole - 30.0, hole + 6.0, max(abs(world.x), abs(world.z))));
+	world.y -= 30.0 * (1.0 - smoothstep(hole - 40.0, hole + 6.0, max(abs(world.x), abs(world.z))));
 	VERTEX.y = world.y;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
-	if (max(abs(world.x), abs(world.z)) < hole - 40.0) {
+	if (max(abs(world.x), abs(world.z)) < hole - 50.0) {
 		discard;
 	}
 	vec4 far = texture(far_tex, (world.xz + half_size) / (2.0 * half_size));

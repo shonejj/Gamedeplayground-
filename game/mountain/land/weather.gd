@@ -7,6 +7,7 @@ extends Node3D
 ## light.gdshaderinc.
 
 const CLOUDS := 64
+const SKY := 5000.0  # clouds drift so far to each side
 const PUFF := preload("res://mountain/world/cloud.png")
 const SOFT := preload("res://mountain/land/air.gdshader")
 const SHADOWS := {"forward_plus": 420.0, "mobile": 260.0, "gl_compatibility": 190.0}
@@ -88,11 +89,11 @@ func _add_air() -> void:
 	# Haze: thin up high, thick in the valleys, brighter towards the sun.
 	air.fog_enabled = true
 	air.fog_light_color = HAZE
-	air.fog_density = 0.00016
+	air.fog_density = 0.00009
 	air.fog_sun_scatter = 0.10
 	air.fog_sky_affect = 0.15
-	air.fog_height = 170.0
-	air.fog_height_density = 0.0007
+	air.fog_height = 210.0
+	air.fog_height_density = 0.0004
 	air.adjustment_enabled = renderer != "gl_compatibility"
 	air.adjustment_contrast = 1.05
 	air.adjustment_saturation = 1.06
@@ -152,8 +153,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	for i in _homes.size():
 		var home := _homes[i]
-		var x := wrapf(home.x + _time * (1.5 + home.w * 0.02), -2600.0, 2600.0)
-		var fade := clampf((2600.0 - absf(x)) / 500.0, 0.0, 1.0)
+		var x := wrapf(home.x + _time * (1.5 + home.w * 0.02), -SKY, SKY)
+		var fade := clampf((SKY - absf(x)) / 900.0, 0.0, 1.0)
 		var size := Vector3(home.w, home.w * 0.55, home.w)
 		_clouds.set_instance_transform(
 			i, Transform3D(Basis.from_scale(size), Vector3(x, home.y, home.z))
@@ -185,27 +186,25 @@ func _add_clouds() -> void:
 	random.seed = 4
 	for i in CLOUDS:
 		# Some fill the valley, others hang around the peaks close by and far away.
-		var spot := Vector4(
-			random.randf_range(-2600, 2600), 0.0, random.randf_range(-2300, 2600), 0.0
-		)
+		var spot := Vector4(random.randf_range(-SKY, SKY), 0.0, random.randf_range(-4400, SKY), 0.0)
 		match i % 4:
 			0:
-				spot.y = random.randf_range(170, 260)
-				spot.w = random.randf_range(70, 150)
-				spot.z = random.randf_range(500, 2600)
+				spot.y = random.randf_range(230, 420)
+				spot.w = random.randf_range(130, 280)
+				spot.z = random.randf_range(900, SKY)
 			1, 2:
-				spot.y = random.randf_range(380, 700)
-				spot.w = random.randf_range(90, 220)
+				spot.y = random.randf_range(650, 1350)
+				spot.w = random.randf_range(170, 420)
 			3:
-				spot.y = random.randf_range(700, 1200)
-				spot.w = random.randf_range(200, 420)
-				spot.z = [-1, 1][random.randi() % 2] * random.randf_range(1500, 3200)
+				spot.y = random.randf_range(1350, 2300)
+				spot.w = random.randf_range(400, 850)
+				spot.z = [-1, 1][random.randi() % 2] * random.randf_range(2900, 6200)
 		_homes.append(spot)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _clouds
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-3200, 0, -3400), Vector3(6400, 1800, 6800))
+	node.custom_aabb = AABB(Vector3(-6000, 0, -7000), Vector3(12000, 3600, 14000))
 	add_child(node)
 
 

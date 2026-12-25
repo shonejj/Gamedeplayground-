@@ -4,12 +4,11 @@ and not a long walk through every tree.
 import gzip
 
 import numpy as np
-from scipy.ndimage import minimum_filter
+from scipy.ndimage import map_coordinates, minimum_filter
 
-HALF = 1024
 CELL = 16  # trees are looked up in squares of this size, in metres
-TILE = 256  # and drawn from far away in squares of this size
-SIDE = 160  # squares of CELL along one side of the table, around the middle of the world
+TILE = 512  # and drawn from far away in squares of this size
+SIDE = 260  # squares of CELL along one side of the table, around the middle of the world
 CHUNK = 64  # cells along one piece of ground
 
 
@@ -73,6 +72,28 @@ def ground(out, h, stand):
 
 def cover(out, rock, piste, ice):
     """What lies on the ground, for the rules of the game: rougher than the picture it is painted with."""
-    side = 512
+    side = 1024
     small = [v.reshape(side, v.shape[0] // side, side, -1).mean((1, 3)) for v in (rock, piste, ice)]
     save(out / "cover.bin", (np.clip(np.stack(small, -1), 0, 1) * 15 + 0.5).astype("u1") * 17)
+
+
+def skyline(out, h, half, far, far_half):
+    """How high the mountains stand above you, from every 64 m and in 16 directions (0 is north, then to the west), in
+    quarters of a degree. The camera uses it to show the peaks and not only the snow in front of them."""
+    side, ways = 65, 16
+    axis = np.linspace(-half, half, side)
+    x, z = np.meshgrid(axis, axis)
+
+    def height(px, pz):
+        near = map_coordinates(h, [(v + half) / (2 * half) * (h.shape[0] - 1) for v in (pz, px)], order=1, mode="nearest")
+        wide = map_coordinates(far, [(v + far_half) / (2 * far_half) * (far.shape[0] - 1) for v in (pz, px)], order=1, mode="nearest")
+        return np.where(np.maximum(np.abs(px), np.abs(pz)) < half, near, wide)
+
+    eye = height(x, z) + 10
+    top = np.zeros((side, side, ways))
+    for k in range(ways):
+        a = k * 2 * np.pi / ways
+        for d in np.geomspace(90, 9000, 70):
+            rise = np.degrees(np.arctan2(height(x - np.sin(a) * d, z - np.cos(a) * d) - eye, d))
+            top[..., k] = np.maximum(top[..., k], rise)
+    save(out / "skyline.bin", np.clip(top * 4 + 0.5, 0, 255).astype("u1"))

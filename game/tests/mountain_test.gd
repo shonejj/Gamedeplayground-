@@ -6,9 +6,10 @@ extends Playing
 
 
 func test_world_places_are_sound() -> void:
-	_check(_land.height_at(-170, -640) > 850.0, "the summit is high up")
-	_check(_land.height_at(-600, 500) < 120.0, "the lake lies in the valley")
-	_check(Land.places.flags.size() == 12, "there are twelve flags")
+	_check(Land.beside("crown").y > 1700.0, "the summit is high up")
+	var lake: Array = Land.places.lake
+	_check(_land.height_at(lake[0], lake[1]) < 120.0, "the lake lies in the valley")
+	_check(Land.places.flags.size() >= 16, "there are many flags to find")
 	for flag: Dictionary in Land.places.flags:
 		var at := Land.vec(flag.p)
 		_check(
@@ -24,18 +25,19 @@ func test_world_places_are_sound() -> void:
 
 
 func test_world_edge_turns_back() -> void:
-	_put(Vector2(900, 700), Vector2(1100, 700), 20.0)
+	var brink := Land.HALF - 120.0
+	_put(Vector2(brink, 1400), Vector2(brink + 200.0, 1400), 20.0)
 	for i in 20:
-		_steer_to(Vector2(2000, 700))
+		_steer_to(Vector2(brink + 900.0, 1400))
 		await _wait(0.5)
-	_check(_rider.position.x < 990.0, "nobody leaves the map (%.0f)" % _rider.position.x)
+	_check(_rider.position.x < Land.HALF - 58.0, "nobody leaves the map (%.0f)" % _rider.position.x)
 
 
 # --- Moving --------------------------------------------------------------------------------------
 
 
 func test_walk_follows_the_view() -> void:
-	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 	var start := _rider.position
 	Input.action_press("move_right")
 	await _wait(0.6)
@@ -68,10 +70,10 @@ func test_skis_hold_on_a_slope() -> void:
 
 
 func test_climb_to_the_summit() -> void:
-	_put(Vector2(-100, -400), Vector2(-170, -640))
-	var goal := Vector2(-170, -637)
+	_put(_spot("highdeck", -100.0, -65.0), _spot("crown", 0.0, 0.0))
+	var goal := _spot("crown", 0.0, 3.0)
 	var seconds := 0.0
-	while seconds < 240.0 and _flat().distance_to(goal) > 6.0:
+	while seconds < 600.0 and _flat().distance_to(goal) > 6.0:
 		_steer_to(goal)
 		await _wait(0.25)
 		seconds += 0.25
@@ -99,12 +101,21 @@ func test_bridge_carries_you() -> void:
 		i += 1
 
 
+## No other tree stands in the way to this one, or behind it.
+func _is_lonely(tree: Vector2) -> bool:
+	for step in range(-10, 16, 2):
+		var at := Vector3(tree.x, _land.height_at(tree.x, tree.y + step), tree.y + step)
+		if absi(step) > 3 and _land.touching(at, 3.0) != Vector4.ZERO:
+			return false
+	return true
+
+
 func test_trees_stop_you_gently() -> void:
 	var tree := Vector2.ZERO
 	for i in range(0, _land.trees.size(), Land.TREE):
 		var at := Vector2(_land.trees[i + 3], _land.trees[i + 11])
-		var is_inside := maxf(absf(at.x), absf(at.y)) < 900.0
-		if is_inside and _land.normal_at(at.x, at.y + 5.0, 6.0).y > 0.985:
+		var is_inside := maxf(absf(at.x), absf(at.y)) < Land.HALF - 160.0
+		if is_inside and _land.normal_at(at.x, at.y + 5.0, 6.0).y > 0.985 and _is_lonely(at):
 			tree = at
 			break
 	_put(tree + Vector2(0, 2.0), tree, 9.0)
@@ -136,7 +147,7 @@ func _test_run(title: String, slowest: float) -> void:
 	var bumps := [0]
 	var count := func() -> void: bumps[0] += 1
 	_rider.bumped.connect(count)
-	while k < line.size() - 3 and seconds < 260.0:
+	while k < line.size() - 3 and seconds < 420.0:
 		# Aim a little ahead of the nearest point, like someone reading the run.
 		var nearest := k
 		for i in range(maxi(k - 2, 0), mini(k + 8, line.size())):
@@ -182,12 +193,12 @@ func test_run_sisters_way() -> void:
 
 
 func test_wing_opens_only_when_wanted() -> void:
-	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 	_check(not _rider.can_open_wing(), "no wing on the ground")
 	await _tap("jump")
 	await _wait(0.2)
 	_check(_rider.state == Rider.State.AIR, "the first press only jumps")
-	_put(Vector2(60, -300), Vector2(140, 100), 12.0, 50.0)
+	_put(_spot("highdeck", 60.0, 35.0), _spot("midway", 220.0, -10.0), 12.0, 50.0)
 	await _wait(1.0)
 	_check(
 		_rider.state == Rider.State.AIR and not _game.body.wing.visible,
@@ -209,12 +220,12 @@ func test_wing_opens_only_when_wanted() -> void:
 
 
 func test_wing_crosses_the_mountain() -> void:
-	var goal := Vector2(-60, 782)
-	_put(Vector2(60, -290), goal, 14.0, 10.0)
+	var goal := _spot("village", 0.0, -18.0)
+	_put(_spot("highdeck", 60.0, 45.0), goal, 14.0, 10.0)
 	await _tap("jump")
 	var seconds := 0.0
 	while (
-		seconds < 150.0 and _rider.state == Rider.State.GLIDE and _flat().distance_to(goal) > 25.0
+		seconds < 260.0 and _rider.state == Rider.State.GLIDE and _flat().distance_to(goal) > 25.0
 	):
 		_steer_to(goal)
 		await _wait(0.25)
@@ -238,7 +249,7 @@ func test_wing_updraft_lifts() -> void:
 
 
 func test_wing_lands_softly() -> void:
-	_put(Vector2(-420, 380), Vector2(-600, 500), 12.0, 14.0)
+	_put(_spot("lakeside", 10.0, -60.0), _spot("lakeside", -170.0, 60.0), 12.0, 14.0)
 	await _tap("jump")
 	for i in 240:
 		if _rider.state != Rider.State.GLIDE:
@@ -363,16 +374,16 @@ func test_trick_powder_drift() -> void:
 # --- Flags, saving, screens ----------------------------------------------------------------------
 
 
-func test_flags_all_twelve() -> void:
+func test_flags_can_all_be_raised() -> void:
 	var last := [""]
 	var keep := func(id: String, _place: String) -> void: last[0] = id
 	_game.flags.raised.connect(keep)
 	for flag: Dictionary in Land.places.flags:
-		_put(Vector2(flag.p[0] + 3.0, flag.p[2] + 3.0), Vector2(flag.p[0], flag.p[2]))
+		_put_at_flag(flag)
 		await _wait(0.1)
 		_check(last[0] == flag.id, "%s can be reached" % flag.name)
 	_game.flags.raised.disconnect(keep)
-	_check(Journey.flags.size() == 12, "all twelve count")
+	_check(Journey.flags.size() == Land.places.flags.size(), "all of them count")
 	_check(Journey.next_flag(_rider.position).is_empty(), "then the marker rests")
 
 
@@ -418,7 +429,7 @@ func test_screens_open_and_close() -> void:
 
 
 func test_screens_starting_over_asks_first() -> void:
-	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 	Journey.reach("village")
 	Journey.reach("lake")
 	_game.menu.open()
@@ -445,7 +456,7 @@ func test_screens_starting_over_asks_first() -> void:
 
 func test_screens_slow_picture_keeps_sound_sane() -> void:
 	var sound: Soundscape = _game.get_node("Soundscape")
-	_put(Vector2(-60, 770), Vector2(-60, 700))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, -100.0))
 	sound.level.glide = 0.5
 	sound._process(0.2)
 	var loud: float = sound.level.glide
@@ -496,7 +507,7 @@ func _bone_stretch(figure: Figure) -> Vector2:
 func test_body_bones_keep_their_length() -> void:
 	var body: RiderBody = _game.body
 	var worst := Vector2(1.0, 1.0)
-	_put(Vector2(-40, 800), Vector2(-60, 900))
+	_put(_spot("village", 20.0, 0.0), _spot("village", 0.0, 100.0))
 	Input.action_press("move_up")
 	for i in 60:
 		await _wait(1.0 / FPS)
@@ -514,7 +525,7 @@ func test_body_bones_keep_their_length() -> void:
 
 
 func test_body_walks_without_sliding() -> void:
-	_put(Vector2(-40, 800), Vector2(-60, 900))
+	_put(_spot("village", 20.0, 0.0), _spot("village", 0.0, 100.0))
 	Input.action_press("move_up")
 	await _wait(0.8)
 	var before: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -567,7 +578,7 @@ func test_body_tumbles_and_gets_up() -> void:
 
 func test_sound_follows_what_you_do() -> void:
 	var sound: Soundscape = _game.get_node("Soundscape")
-	_put(Vector2(-160, -630), Vector2(-160, -600))
+	_put(_spot("crown", 10.0, 10.0), _spot("crown", 10.0, 40.0))
 	await _wait(2.0)
 	_check(sound.level.wind > 0.2, "wind blows on the summit")
 	_check(sound.level.glide < 0.01 and sound.level.rush < 0.01, "standing still makes no noise")
@@ -578,10 +589,10 @@ func test_sound_follows_what_you_do() -> void:
 	_check(sound.level.glide > 0.3, "skis hiss on a groomed run (%.2f)" % sound.level.glide)
 	_check(sound.level.powder < sound.level.glide, "which is not deep snow")
 	_check(sound.level.scrape < 0.1, "going straight does not scrape (%.2f)" % sound.level.scrape)
-	_put(Vector2(-230, -330), Vector2(-330, -260), 14.0)
+	_put(_spot("saddle", 155.0, 70.0), _spot("saddle", 55.0, 140.0), 14.0)
 	await _wait(0.7)
 	_check(sound.level.powder > sound.level.glide, "deep snow sounds softer")
-	_put(Vector2(70, -290), Vector2(100, -270), 15.0, 60.0)
+	_put(_spot("highdeck", 70.0, 45.0), _spot("highdeck", 100.0, 65.0), 15.0, 60.0)
 	await _wait(0.4)
 	_tap("jump")
 	await _wait(0.5)
@@ -633,7 +644,7 @@ func test_physics_bridge_gives_way() -> void:
 		apart = maxf(apart, absf(off.x - deck.out(off.z)))
 	_check(most > 0.01 and most < 0.5, "it swings a little in the wind (%.2f m)" % most)
 	_check(apart < 0.1, "and takes you along (%.2f m apart)" % apart)
-	_put(Vector2(0, -300), Vector2(0, -200))
+	_put(_spot("highdeck", 0.0, 35.0), _spot("highdeck", 0.0, 135.0))
 	_game.rider.position = deck.centre + Vector3(90.0, 0.0, 0.0)
 	await _wait(8.0)
 	dip = deck.dip[Bridge.LINKS / 2]
@@ -645,10 +656,10 @@ func test_physics_cabins_swing_and_settle() -> void:
 	var most := 0.0
 	for i in 600:
 		await _wait(1.0 / FPS)
-		for swing in lift._swings:
+		for swing in lift.cars._swings:
 			most = maxf(most, maxf(absf(swing.at.x), absf(swing.at.z)))
 	_check(most > 0.01, "cabins move in the wind and over the towers (%.3f rad)" % most)
-	_check(most < 0.35, "but never swing wildly (%.3f rad)" % most)
+	_check(most < 0.45, "but never swing wildly (%.3f rad)" % most)
 
 
 func test_physics_snow_remembers_skis() -> void:

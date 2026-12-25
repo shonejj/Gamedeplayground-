@@ -4,7 +4,7 @@ extends Node3D
 ## Each tree switches by its own distance, so nothing pops up in squares.
 
 const WORLD := "res://mountain/world/"
-const TILE := 256.0  # far trees are drawn in squares this big
+const TILE := 512.0  # far trees are drawn in squares this big
 const KINDS := 3
 const MOVED := 6.0  # metres the camera may move before the near trees are gathered again
 const SPARE := 8.0  # and so far it may go on until that is done
@@ -43,12 +43,12 @@ func _add_near() -> void:
 			group.transform_format = MultiMesh.TRANSFORM_3D
 			group.use_colors = true
 			group.mesh = node.mesh
-			group.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
+			group.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 			_near.append(group)
 			var shown := MultiMeshInstance3D.new()
 			shown.multimesh = group
 			shown.material_override = look
-			shown.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
+			shown.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 			add_child(shown)
 	scene.free()
 	set_ranges(near_range, full_range)

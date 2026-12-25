@@ -31,7 +31,7 @@ void vertex() {
 	up = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	sun = through_clouds(world.xz);
 	if (on_ground) {
-		sun *= textureLod(surface_tex, (world.xz + 1024.0) / 2048.0, 1.0).b;
+		sun *= textureLod(surface_tex, world.xz / (2.0 * world_half) + 0.5, 1.0).b;
 	}
 }
 

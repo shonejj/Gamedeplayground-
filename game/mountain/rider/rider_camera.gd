@@ -4,22 +4,32 @@ extends Camera3D
 ## to where the run leads, never with every single turn, and leaves the choice to the player for a
 ## while whenever they look around by themselves.
 
-const PITCH := 27.0
-const NEAR_BY := 23.0  # distance on foot
-const SKIING := 27.0
-const GLIDING := 33.0
-const RIDING := 38.0
-const CLIMBING := 28.0
-const SMALL_SCREEN := 0.82  # closer on phones, where everything is smaller
-const VIEW := 52.0
+const PITCH := 19.0  # how far above the rider the view hangs, in degrees
+const LOW := 6.0  # and how far below the middle of the picture the rider is
+const NEAR_BY := 26.0  # distance on foot
+const SKIING := 32.0
+const GLIDING := 40.0
+const RIDING := 46.0
+const CLIMBING := 32.0
+const SMALL_SCREEN := 0.80  # closer on phones, where everything is smaller
+const VIEW := 56.0
+## Peaks up to this high fit into the picture by themselves. For higher ones the view sinks and
+## looks up, until the rider stands near the lower edge.
+const FITS := 0.17
+const SINKS := 0.13
+const LOOKS_UP := 0.20
+## Whoever stands still for a while sees the whole land. x, y: seconds until that begins and ends.
+const REST := Vector2(2.0, 9.0)
+const PANORAMA := 1.15  # so much further away, where nothing stands in front
+const STEEPEST := 1.05  # radians: rather come closer than look down more than this
 const LOOK := 0.0052  # radians for each point a finger or the mouse moves
 const PAD_LOOK := 2.2  # radians per second with a stick
 const CIRCLES := Vector2(0.7, 1.5)  # on skates, only bigger changes turn the view
 const TILT := Vector2(-0.30, 0.62)  # how far the player can tilt the view, in radians
 const ZOOM := Vector2(0.5, 1.9)
-## The view behind the title, down the valley: x, metres above the ground, z.
-const TITLE_FROM := Vector3(-95.0, 45.0, -430.0)
-const TITLE_AT := Vector3(28.0, 2.0, -280.0)
+## The view behind the title, seen from Highdeck: metres east, above the ground, and south of it.
+const TITLE_FROM := Vector3(66.0, 26.0, 104.0)
+const TITLE_AT := Vector3(-60.0, 330.0, -420.0)
 
 @export var rider: Rider
 
@@ -52,12 +62,16 @@ var _slope := Chase.new()
 var _roll := Chase.new()
 var _wide := Chase.new(VIEW)
 var _near_zoom := Chase.new(1.0)
+var _peaks := Chase.new()  # how much higher the mountains ahead are than what fits
+var _panorama := Chase.new()
+var _share := Chase.new(1.0)  # comes closer where the mountain leaves no room
+var _rested := 0.0
 
 
 func _ready() -> void:
 	fov = VIEW
-	near = 1.0
-	far = 9000.0
+	near = 1.5
+	far = 21000.0
 
 
 ## From the title down to the player, wherever that is.
@@ -215,25 +229,13 @@ func _follow_direction(delta: float) -> void:
 func _place(delta: float) -> void:
 	var state := rider.state
 	var speed := rider.speed()
-	var away := SKIING
-	match state:
-		Rider.State.WALK, Rider.State.WAIT, Rider.State.SKATE:
-			away = NEAR_BY
-		Rider.State.GLIDE:
-			away = GLIDING
-		Rider.State.RIDE:
-			away = RIDING
-	if rider.climbing:
-		away = CLIMBING
-	if state != Rider.State.RIDE:
-		away += clampf(speed - 12.0, 0.0, 20.0) * 0.30
-	_distance.step(away, 1.1, delta)
+	var land := rider.land
+	var here := rider.visible_position
 	var small := SMALL_SCREEN if Keys.device == Keys.Device.TOUCH else 1.0
 	_near_zoom.step(zoom * small, 0.18, delta)
 	# The rider keeps the same place in the picture, which only drifts a little with the speed.
 	var lead := Vector2(rider.velocity.x, rider.velocity.z).limit_length(26.0)
 	lead *= 0.18 if state == Rider.State.RIDE else 0.36
-	var here := rider.visible_position
 	var focus := Vector3(
 		here.x + _ahead_x.step(lead.x, 0.55, delta),
 		0.0,
@@ -246,40 +248,38 @@ func _place(delta: float) -> void:
 
 	# Lean over more when the ground falls away in front, so the slope stays visible.
 	var into := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var land := rider.land
 	var from := focus + into * 16.0
 	var to := focus - into * 12.0
 	var fall := atan2(land.height_at(to.x, to.z) - land.height_at(from.x, from.z), 28.0)
 	var deck := land.deck_at(rider.position)
-	if deck and deck.is_bridge:
+	if deck and deck.is_bridge or state == Rider.State.GLIDE:
 		fall = 0.0
 	_slope.step(clampf(fall, -0.5, 0.6), 0.9, delta)
-	var steep := deg_to_rad(PITCH) + clampf(_slope.at * 0.55, -0.16, 0.30)
-	if state == Rider.State.GLIDE:
-		steep -= 0.06
-	_pitch.step(clampf(steep + tilt, 0.10, 1.30), 0.35, delta)
+
+	# Great walls ahead: sink and look up at them. From high in the air one sees over them.
+	var peaks := (
+		land.skyline.height(here.x, here.z, yaw) - clampf(rider.height, 0.0, 400.0) * 0.0009
+	)
+	_peaks.step(clampf((peaks - FITS) / (SINKS + LOOKS_UP), 0.0, 1.0), 1.6, delta)
+	_panorama.step(_resting(delta) * lerpf(1.0, 0.35, _peaks.at), 1.8, delta)
 
 	var close := smoothstep(0.0, 1.0, closeness)
-	var wide := lerpf(170.0, _distance.at * _near_zoom.at, close)
-	var turned := lerpf(deg_to_rad(27.0), _pitch.at, close)
-	var look_from := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -turned)
-	var spot := focus + look_from.z * wide
-	# Stay above whatever is under or just in front of the camera: up quickly, down slowly.
-	var clear := 0.0
-	for t: float in [1.12, 1.0, 0.85, 0.7, 0.5]:
-		var p := focus + look_from.z * wide * t
-		clear = maxf(clear, (land.height_at(p.x, p.z) + 4.5 * t - p.y) / t)
-	_clear.step(clear, 0.14 if clear > _clear.at else 1.0, delta)
-	spot.y += maxf(_clear.at, 0.0)
+	_distance.step(_wanted_distance(speed), 1.1, delta)
+	var wide := _distance.at * _near_zoom.at * (1.0 + PANORAMA * _panorama.at)
+	var pitch := deg_to_rad(PITCH) + clampf(_slope.at * 0.55, -0.16, 0.32)
+	pitch -= SINKS * _peaks.at * (1.0 - smoothstep(0.1, 0.5, _slope.at))
+	var wanted := pitch + tilt
+	# As low as it goes, the player can still look up from there.
+	var up := deg_to_rad(LOW) + LOOKS_UP * _peaks.at + clampf(0.08 - wanted, 0.0, 0.5)
+	_pitch.step(clampf(wanted, 0.08, 1.30), 0.35, delta)
+	var turned := lerpf(deg_to_rad(27.0), _keep_clear(focus, -into, wide, delta), close)
+	wide = lerpf(170.0, wide * _share.at, close)
+	var spot := focus + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -turned).z * wide
 	# Never inside the mountain, however fast it comes.
 	spot.y = maxf(spot.y, land.height_at(spot.x, spot.z) + 2.0)
 	position = spot
-	# Aim past the rider, along the slope: more view, less ground.
-	var past := into * wide * 0.26
-	past.y = -tan(_slope.at) * wide * 0.18
-	if state == Rider.State.GLIDE:
-		past.y += 2.0
-	look_at(focus + past * close, Vector3.UP)
+	look_at(focus, Vector3.UP)
+	rotate_object_local(Vector3.RIGHT, up * close)
 	var tips := rider.bank * (0.10 if state == Rider.State.GLIDE else 0.035)
 	rotate_object_local(Vector3.BACK, -_roll.step(tips * close, 0.35, delta))
 	fov = _wide.step(VIEW + clampf(speed - 13.0, 0.0, 18.0) * 0.40, 0.8, delta)
@@ -287,10 +287,53 @@ func _place(delta: float) -> void:
 		transform = _title_view().interpolate_with(transform, close)
 
 
+func _wanted_distance(speed: float) -> float:
+	if rider.climbing:
+		return CLIMBING
+	var away := SKIING
+	match rider.state:
+		Rider.State.WALK, Rider.State.WAIT, Rider.State.SKATE:
+			away = NEAR_BY
+		Rider.State.GLIDE:
+			away = GLIDING + clampf(rider.height, 0.0, 120.0) * 0.12
+		Rider.State.RIDE:
+			return RIDING
+	return away + clampf(speed - 12.0, 0.0, 22.0) * 0.45
+
+
+## 0 while anything happens, up to 1 for somebody who has been standing around for a while.
+func _resting(delta: float) -> float:
+	var is_still := rider.state == Rider.State.WALK and rider.speed() < 0.3 and closeness >= 1.0
+	_rested = _rested + delta if is_still else 0.0
+	return smoothstep(REST.x, REST.y, _rested)
+
+
+## The angle from which the rider can be seen past everything between the view and them. Where even
+## a steep view is blocked, close to a wall, _share says how much nearer to come.
+func _keep_clear(focus: Vector3, back: Vector3, wide: float, delta: float) -> float:
+	var angle := _pitch.at
+	var share := 1.0
+	var before := 0.25
+	for t: float in [0.3, 0.42, 0.56, 0.72, 0.86, 1.0, 1.12]:
+		var out := wide * t * cos(_pitch.at)
+		var p := focus + back * out
+		var rise := atan2(rider.land.height_at(p.x, p.z) + 1.5 + 3.0 * t - focus.y, out)
+		if rise > STEEPEST:
+			share = before
+			break
+		angle = maxf(angle, rise)
+		before = t
+	_share.step(share, 0.30 if share < _share.at else 1.2, delta)
+	var more := angle - _pitch.at
+	_clear.step(more, 0.16 if more > _clear.at else 1.0, delta)
+	return minf(_pitch.at + maxf(_clear.at, 0.0), 1.35)
+
+
 func _title_view() -> Transform3D:
 	var side := sin(_time * 0.09) * Vector3(9.0, 0.0, -9.0)
 	var from := TITLE_FROM + side
 	var at := TITLE_AT + side * 0.4
-	from.y += rider.land.height_at(TITLE_FROM.x, TITLE_FROM.z)
-	at.y += rider.land.height_at(TITLE_AT.x, TITLE_AT.z)
+	from += Land.beside("highdeck") * Vector3(1.0, 0.0, 1.0)
+	at += Land.beside("highdeck")
+	from.y += rider.land.height_at(from.x, from.z)
 	return Transform3D(Basis.IDENTITY, from).looking_at(at)

@@ -7,6 +7,8 @@
 
 global uniform vec3 air_light; // light from the sky, reaching every place
 global uniform float two_passes; // 1 when the sun is added in a second pass
+global uniform float world_half; // the playable square runs from -world_half to world_half, in metres
+global uniform float far_half; // and the mountains around it from -far_half to far_half
 
 const vec3 SNOW = vec3(0.850, 0.872, 0.908);
 

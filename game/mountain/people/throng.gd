@@ -5,8 +5,10 @@ extends Node3D
 ## Each picture starts empty: call begin(), put() for everyone, then finish(). Only people the
 ## camera can see are handed to the graphics card, so a big crowd costs no more than what shows.
 
+const WORLD := AABB(
+	Vector3(-Land.HALF, 0.0, -Land.HALF), Vector3(2.0 * Land.HALF, 2400.0, 2.0 * Land.HALF)
+)
 const FAR := 900.0
-const WORLD := AABB(Vector3(-1100, 0, -1100), Vector3(2200, 1300, 2200))
 const SHADOW := 14.0  # people this far outside the picture still throw a shadow into it
 
 static var near := 70.0  # the good model up to here

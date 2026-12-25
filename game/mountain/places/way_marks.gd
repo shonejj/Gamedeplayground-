@@ -77,10 +77,16 @@ func _add_signs() -> void:
 			var at := Land.vec(run[i])
 			var way := (Land.vec(run[i + 2]) - Land.vec(run[i - 2])) * Vector3(1, 0, 1)
 			var aside := way.normalized().cross(Vector3.UP) * (float(look[0]) + 2.4)
-			var p := at + (aside if land.is_steep_beside(at, aside) else -aside)
+			var p := at + (aside if _is_steep_beside(at, aside) else -aside)
 			p.y = land.height_at(p.x, p.z)
 			# Turned a little towards those who come down.
 			spots.append(Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + PI), p))
 			colours.append(COLOURS[int(look[1])])
 			land.add_solid(p, 0.5, p.y + 2.5)
 	Kit.scatter(self, "run_sign", spots, FAR, colours)
+
+
+## Is the ground more level on the other side? Used to put things on the better side of a run.
+func _is_steep_beside(at: Vector3, aside: Vector3) -> bool:
+	var here := absf(land.height_at(at.x + aside.x, at.z + aside.z) - at.y)
+	return here < absf(land.height_at(at.x - aside.x, at.z - aside.z) - at.y)

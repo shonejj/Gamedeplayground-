@@ -36,6 +36,7 @@ func _ready() -> void:
 		var lift := Lift.new()
 		lift.land = land
 		lift.plan = plan
+		lift.rider = rider
 		add_child(lift)
 		lifts.append(lift)
 	add_child(_veil)

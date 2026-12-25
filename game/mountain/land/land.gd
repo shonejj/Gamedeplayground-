@@ -3,23 +3,25 @@ extends Node3D
 ## The mountain: draws the ground, and answers "how high is it here?" for everything that moves.
 ## All data comes from tools/world/make_world.py.
 
-const HALF := 1024.0
-const CELL := 2.0
-const COUNT := 1025
-const FAR_HALF := 6144.0
-const FAR_CELL := 24.0
-const FAR_COUNT := 513
-const CHUNK := 128.0
+const HALF := 2048.0
+const CELL := 3.2
+const COUNT := 1281
+const FAR_HALF := 12288.0
+const FAR_CELL := 32.0
+const FAR_COUNT := 769
+const CHUNK := 204.8
 const DETAIL: Array[int] = [64, 32, 16, 8]  # squares along a chunk side, near to far
-const DETAIL_RANGE: Array[float] = [210.0, 420.0, 800.0]
-const COVER := 512  # squares along one side of what cover_at() knows
-const HOLE := 960.0  # so far from the middle, the ground close by covers the mountains around it
+const DETAIL_RANGE: Array[float] = [260.0, 700.0, 1600.0]
+const COVER := 1024  # squares along one side of what cover_at() knows
+const HOLE := 1920.0  # so far from the middle, the ground close by covers the mountains around it
 const WORLD := "res://mountain/world/"
 ## Trees come as ready pieces of a MultiMesh, 16 numbers each, sorted by where they stand. A table
 ## says where the trees of each square begin. See tools/world/pack.py.
 const TREE := 16
 const TREE_CELL := 16.0
-const TREE_SIDE := 160
+const TREE_SIDE := 260
+
+const REACH_OF_DECKS := 150.0  # nobody further from the middle of one than this stands on it
 
 static var places: Dictionary
 
@@ -29,9 +31,12 @@ var ovals: Array[Oval] = []  # swept ice on the lake
 var seats: Array[Transform3D] = []  # where people sit down
 var racks: Array[Transform3D] = []  # where the rider can take something else to ride on
 var ground: ShaderMaterial
+var skyline: Skyline  # how high the peaks around stand
 var reach := 1.0  # how far the finely drawn ground goes: less for slow devices
 var trees: PackedFloat32Array
 var tree_table: PackedInt32Array
+var solids := Solids.new()  # walls: houses, stations, railings
+var ways := Solids.new()  # stairs, doors and the like, where nothing may stand
 ## Round things to bump into: Vector4(x, z, radius, top) by 8 m square.
 var _solids := {}
 var _heights: PackedFloat32Array  # including the tops of rocks
@@ -122,8 +127,16 @@ static func vec(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
 
+## So many metres east and south of the middle of a building place ("village", "base", "crown"...).
+## Everything people built is placed this way, so it moves along when the mountain changes.
+static func beside(pad: String, east := 0.0, south := 0.0) -> Vector3:
+	return vec(places.pads[pad]) + Vector3(east, 0.0, south)
+
+
 func _enter_tree() -> void:
 	load_places()
+	RenderingServer.global_shader_parameter_set("world_half", HALF)
+	RenderingServer.global_shader_parameter_set("far_half", FAR_HALF)
 	_ground = read_floats("height.bin", COUNT * COUNT)
 	# Rocks stick out of the ground. Feet and skis go over their tops.
 	_heights = _ground.duplicate()
@@ -137,6 +150,7 @@ func _enter_tree() -> void:
 	trees = read_rows("trees.bin")
 	tree_table = read_bytes("trees_at.bin").to_int32_array()
 	_cover = read_bytes("cover.bin")
+	skyline = Skyline.new()
 	for field: String in ["rink", "hockey"]:
 		ovals.append(Oval.new(places.ice[field], places.lake[3]))
 	# Ways in: from the flag, from the far end, and between the two fields.
@@ -151,6 +165,8 @@ func _ready() -> void:
 		_meshes.append(_grid(squares, CHUNK, 14.0))
 	ground = ShaderMaterial.new()
 	ground.shader = preload("res://mountain/land/ground.gdshader")
+	ground.set_shader_parameter("half_size", HALF)
+	ground.set_shader_parameter("cell", CELL)
 	ground.set_shader_parameter("height_tex", _height_texture(_ground, COUNT))
 	ground.set_shader_parameter("surface_tex", surface)
 	ground.set_shader_parameter("cover_tex", load(WORLD + "cover.png"))
@@ -194,7 +210,7 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	for i in 32:
+	for i in 48:
 		_next = (_next + 1) % _chunks.size()
 		_refine(_chunks[_next], camera.global_position)
 
@@ -291,7 +307,7 @@ func normal_at(x: float, z: float, reach := 1.5) -> Vector3:
 func floor_at(at: Vector3) -> float:
 	var height := height_at(at.x, at.z)
 	for deck in decks:
-		if absf(deck.centre.x - at.x) + absf(deck.centre.z - at.z) > 110.0:
+		if absf(deck.centre.x - at.x) + absf(deck.centre.z - at.z) > REACH_OF_DECKS:
 			continue
 		var top := deck.height(at)
 		if top > height and at.y > top - deck.step:
@@ -301,7 +317,7 @@ func floor_at(at: Vector3) -> float:
 
 func deck_at(at: Vector3) -> Deck:
 	for deck in decks:
-		if absf(deck.centre.x - at.x) + absf(deck.centre.z - at.z) > 110.0:
+		if absf(deck.centre.x - at.x) + absf(deck.centre.z - at.z) > REACH_OF_DECKS:
 			continue
 		var top := deck.height(at)
 		if top > height_at(at.x, at.z) and at.y > top - deck.step:
@@ -329,12 +345,6 @@ func bank_at(at: Vector3) -> float:
 		if high > 0.0:
 			return high
 	return 0.0
-
-
-## Is the ground more level on the other side? Used to put things on the better side of a run.
-func is_steep_beside(at: Vector3, aside: Vector3) -> bool:
-	var here := absf(height_at(at.x + aside.x, at.z + aside.z) - at.y)
-	return here < absf(height_at(at.x - aside.x, at.z - aside.z) - at.y)
 
 
 func add_solid(at: Vector3, radius: float, top: float) -> void:
@@ -366,7 +376,18 @@ func touching(at: Vector3, radius: float) -> Vector4:
 				var overlap := solid.z + radius - Vector2(at.x - solid.x, at.z - solid.y).length()
 				if overlap > best.z:
 					best = Vector4(solid.x, solid.y, overlap, 0.0)
-	return _touching_tree(at, radius, best)
+	return _touching_tree(at, radius, solids.touching(at, radius, best))
+
+
+## Whether something can be put on this place: even ground, no run, nothing there already, and no
+## door or stairs that must stay open.
+func has_room(at: Vector3, room: float) -> bool:
+	if cover_at(at.x, at.z).r > 0.05 or normal_at(at.x, at.z, 2.0).y < 0.95:
+		return false
+	for flag: Dictionary in places.flags:
+		if Vector2(at.x - flag.p[0], at.z - flag.p[2]).length() < room + 0.8:
+			return false
+	return touching(at, room) == Vector4.ZERO and ways.is_free(at, room)
 
 
 func _touching_tree(at: Vector3, radius: float, best: Vector4) -> Vector4:
@@ -450,9 +471,9 @@ func _add_far(rock: Texture2D) -> void:
 	material.set_shader_parameter("far_tex", load(WORLD + "far.png"))
 	material.set_shader_parameter("rock_tex", rock)
 	material.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
-	var size := 1536.0
+	var size := FAR_HALF / 4.0
 	# Mountains near the horizon need fewer triangles.
-	var grid := _grid(32, size, 0.0)
+	var grid := _grid(48, size, 0.0)
 	for row in 8:
 		for col in 8:
 			var piece := MeshInstance3D.new()
@@ -461,11 +482,11 @@ func _add_far(rock: Texture2D) -> void:
 			)
 			piece.mesh = grid
 			if maxi(absi(2 * row - 7), absi(2 * col - 7)) <= 3:
-				piece.mesh = _grid(64, size, 0.0, Vector2(piece.position.x, piece.position.z))
+				piece.mesh = _grid(96, size, 0.0, Vector2(piece.position.x, piece.position.z))
 			piece.material_override = material
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			piece.custom_aabb = AABB(
-				Vector3(-size / 2.0, 0.0, -size / 2.0), Vector3(size, 2600.0, size)
+				Vector3(-size / 2.0, 0.0, -size / 2.0), Vector3(size, 5000.0, size)
 			)
 			add_child(piece)
 

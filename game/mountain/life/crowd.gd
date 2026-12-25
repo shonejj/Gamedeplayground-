@@ -15,7 +15,7 @@ const JACKETS: Array[Color] = [
 	Color("4f9d5c"),
 	Color("f2efe6"),
 ]
-const SKIERS_PER_KM := 24.0
+const SKIERS_PER_KM := 14.0
 const GREETING := 4.2
 const BODY := 0.95  # how close the middles of two people can get
 const SKATERS := Vector3i(9, 6, 3)  # round the rink, around the lake, in the middle
@@ -267,6 +267,7 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 			var spot := room.position + Vector2(random.randf(), random.randf()) * room.size
 			var p := Vector3(spot.x, 0.0, spot.y)
 			var is_free := full.all(func(thing: Rect2) -> bool: return not thing.has_point(spot))
+			is_free = is_free and _is_clear(deck.centre + p.rotated(Vector3.UP, deck.yaw))
 			if taken.size() < (16 if is_big else 9) and is_free and _has_room(p, taken, 1.3):
 				taken.append(p)
 				var at := deck.centre + p.rotated(Vector3.UP, deck.yaw)
@@ -293,8 +294,12 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 				var way := Vector3(up.z, 0.0, -up.x)
 				_idlers.add(Transform3D(Skier.facing(way, up), at), "board_sit", i * 0.37)
 	# Small groups in the village and by the flags.
-	var groups: Array[Vector3] = [Vector3(-60, 0, 800), Vector3(-75, 0, 790), Vector3(-436, 0, 446)]
-	_gather(Vector3(-60, 0, 786), 24.0, 22, random)
+	var fir := Land.vec(Land.places.square_fir)
+	var lake: Array = Land.places.pads.lakeside
+	var groups: Array[Vector3] = [
+		fir + Vector3(7, 0, 5), fir + Vector3(-13, 0, -8), Vector3(lake[0] - 6.0, 0, lake[2] + 6.0)
+	]
+	_gather(fir + Vector3(0, 0, -14), 24.0, 22, random)
 	for flag: Dictionary in Land.places.flags:
 		groups.append(Land.vec(flag.p) + Vector3(6, 0, 5))
 	for middle in groups:
@@ -304,7 +309,8 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 			var a := turn + i * TAU / many
 			var at := middle + Vector3(cos(a), 0.0, sin(a)) * (1.0 if many > 1 else 0.0)
 			at.y = land.height_at(at.x, at.z)
-			_stand(at, PI / 2.0 - a, "talk" if many > 1 else "stand", random)
+			if _is_clear(at):
+				_stand(at, PI / 2.0 - a, "talk" if many > 1 else "stand", random)
 
 
 ## Scatters people around a place, alone and in talking pairs, never two on one spot.
@@ -317,7 +323,7 @@ func _gather(middle: Vector3, reach: float, many: int, random: RandomNumberGener
 		if (
 			taken.size() >= many
 			or land.normal_at(spot.x, spot.z, 2.0).y < 0.93
-			or land.touching(spot, 1.2) != Vector4.ZERO
+			or not _is_clear(spot, 1.2)
 			or land.deck_at(spot + Vector3.UP * 4.0) != null
 			or not _has_room(spot, taken, 2.6)
 		):
@@ -332,6 +338,11 @@ func _gather(middle: Vector3, reach: float, many: int, random: RandomNumberGener
 			_stand(at, atan2(cos(a) * side, sin(a) * side), "talk", random)
 
 
+## Whether somebody can stand here: not in a wall or a tree, nor where others want to pass.
+func _is_clear(at: Vector3, room := 0.5) -> bool:
+	return land.touching(at, room) == Vector4.ZERO and land.ways.is_free(at, 0.3)
+
+
 func _has_room(at: Vector3, taken: Array[Vector3], room: float) -> bool:
 	return taken.all(func(other: Vector3) -> bool: return other.distance_to(at) > room)
 
@@ -342,14 +353,14 @@ func _stand(at: Vector3, yaw: float, move: String, random: RandomNumberGenerator
 
 func _add_flyers(random: RandomNumberGenerator) -> void:
 	var middles: Array[Vector3] = [
-		Vector3(120, 0, -160),
-		Vector3(-330, 0, -60),
-		Vector3(330, 0, 220),
-		Vector3(-60, 0, 330),
-		Vector3(-560, 0, 260),
-		Vector3(520, 0, -380),
-		Vector3(-120, 0, -330),
-		Vector3(-700, 0, -120),
+		Vector3(240, 0, -420),
+		Vector3(-660, 0, -120),
+		Vector3(660, 0, 440),
+		Vector3(-160, 0, 560),
+		Vector3(-1100, 0, 560),
+		Vector3(1040, 0, -760),
+		Vector3(-160, 0, -560),
+		Vector3(-1400, 0, -240),
 	]
 	for i in middles.size():
 		var flyer := Flyer.new()

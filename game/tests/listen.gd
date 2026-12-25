@@ -45,27 +45,27 @@ func _listen(moment: String, seconds: float) -> void:
 
 
 func _hear_stand() -> void:
-	_put(Vector2(-160, -630), Vector2(-160, -600))
+	_put(_spot("crown", 10.0, 10.0), _spot("crown", 10.0, 40.0))
 	await _wait(1.5)
 	_listen("stand", 3.0)
 	await _wait(3.0)
 
 
 func _hear_walk() -> void:
-	_put(Vector2(14, -309), Vector2(0, -340))
+	_put(_spot("highdeck", 14.0, 26.0), _spot("highdeck", 0.0, -5.0))
 	await _wait(1.0)
 	_listen("walk", 2.5)
 	for i in 25:
-		_steer_to(Vector2(0, -340))
+		_steer_to(_spot("highdeck", 0.0, -5.0))
 		await _wait(0.1)
 
 
 func _hear_run() -> void:
-	_put(Vector2(-60, 770), Vector2(-60, 820))
+	_put(_spot("village", 0.0, -30.0), _spot("village", 0.0, 20.0))
 	Input.action_press("tuck")
 	_listen("run", 2.5)
 	for i in 25:
-		_steer_to(Vector2(-60, 830))
+		_steer_to(_spot("village", 0.0, 30.0))
 		await _wait(0.1)
 
 
@@ -86,7 +86,7 @@ func _hear_fast() -> void:
 
 
 func _hear_powder() -> void:
-	_put(Vector2(-230, -330), Vector2(-330, -260), 14.0)
+	_put(_spot("saddle", 155.0, 70.0), _spot("saddle", 55.0, 140.0), 14.0)
 	await _wait(0.6)
 	_listen("powder", 2.0)
 	await _wait(2.0)
@@ -111,7 +111,7 @@ func _hear_leap() -> void:
 
 
 func _hear_wing() -> void:
-	_put(Vector2(70, -290), Vector2(100, -270), 15.0, 40.0)
+	_put(_spot("highdeck", 70.0, 45.0), _spot("highdeck", 100.0, 65.0), 15.0, 40.0)
 	await _wait(0.4)
 	_listen("wing", 2.0)
 	await _press("jump")
@@ -125,7 +125,7 @@ func _hear_glide() -> void:
 
 
 func _hear_dive() -> void:
-	_put(Vector2(70, -290), Vector2(100, -270), 15.0, 140.0)
+	_put(_spot("highdeck", 70.0, 45.0), _spot("highdeck", 100.0, 65.0), 15.0, 140.0)
 	await _wait(0.3)
 	await _press("jump")
 	Input.action_press("tuck")
@@ -136,7 +136,7 @@ func _hear_dive() -> void:
 
 func _hear_cabin() -> void:
 	var lift := _game.lifts[0]
-	_rider.place(lift._stop_spots[0] - lift._side * 5.0, 0.0)
+	_rider.place(lift.stations[0].on_deck(6.0, 0.0), 0.0)
 	_game.hud.ride_wanted.emit(true)
 	for i in 400:
 		await _wait(0.05)
@@ -149,14 +149,14 @@ func _hear_cabin() -> void:
 
 
 func _hear_village() -> void:
-	_put(Vector2(-60, 800), Vector2(-60, 830))
+	_put(_spot("village", 0.0, 0.0), _spot("village", 0.0, 30.0))
 	await _wait(1.5)
 	_listen("village", 5.0)
 	await _wait(5.0)
 
 
 func _hear_forest() -> void:
-	_put(Vector2(-812, 125), Vector2(-812, 150))
+	_put(_spot("owl", -12.0, 15.0), _spot("owl", -12.0, 40.0))
 	await _wait(3.0)
 	_listen("forest", 5.0)
 	await _wait(5.0)

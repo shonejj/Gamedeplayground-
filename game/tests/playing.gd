@@ -79,6 +79,12 @@ func _tap(action: String) -> void:
 	await _wait(0.03)
 
 
+## A place on the map: so many metres east and south of the middle of a building place.
+func _spot(pad: String, east: float, south: float) -> Vector2:
+	var at := Land.beside(pad, east, south)
+	return Vector2(at.x, at.z)
+
+
 func _point(p: Array) -> Vector2:
 	return Vector2(p[0], p[2])
 
@@ -116,6 +122,14 @@ func _put(at: Vector2, toward: Vector2, speed := 0.0, above := 0.0) -> void:
 	_game.camera.snap()
 
 
+func _put_at_flag(flag: Dictionary) -> void:
+	var at := Land.vec(flag.p)
+	_put(Vector2(at.x + 3.0, at.z + 3.0), Vector2(at.x, at.z))
+	if at.y > _rider.position.y + 5.0:  # it stands on something that people or ice have built
+		_rider.place(at + Vector3(3.0, 0.0, 3.0), _rider.heading)
+		_game.camera.snap()
+
+
 func _on_run(title: String, at: float) -> Array[Vector2]:
 	var line: Array = Land.places.runs[title]
 	var i := int(at * (line.size() - 3))
@@ -124,7 +138,7 @@ func _on_run(title: String, at: float) -> Array[Vector2]:
 
 func _ride(lift: Lift, stop: int, up: bool) -> void:
 	_let_go()
-	_rider.place(lift._stop_spots[stop], 0.0)
+	_rider.place(lift.stations[stop].on_deck(10.8, 0.0), 0.0)
 	await _wait(0.2)
 	_check(_game.lift_here() == lift, "%s offers a ride at stop %d" % [lift.plan.name, stop])
 	_game.hud.ride_wanted.emit(up)
@@ -136,10 +150,10 @@ func _ride(lift: Lift, stop: int, up: bool) -> void:
 
 func _until_off(longest: float) -> float:
 	var seconds := 0.0
-	while seconds < longest and _rider.state == Rider.State.RIDE:
+	while seconds < longest and _rider.state in [Rider.State.RIDE, Rider.State.WAIT]:
 		await _wait(0.25)
 		seconds += 0.25
-	await _wait(1.5)
+	await _wait(0.5)
 	return seconds
 
 
