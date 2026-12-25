@@ -13,7 +13,7 @@ signal wing_closed
 ## A crash hard enough to be thrown off the feet, with the speed the body is thrown at.
 signal fell(push: Vector3)
 
-enum State { WALK, SKI, AIR, GLIDE, WAIT, RIDE, FALL, SKATE }
+enum State { WALK, SKI, AIR, GLIDE, WAIT, RIDE, FALL, SKATE, PASTIME }
 
 const GRAVITY := 13.0
 const EDGE := 985.0  # the wind turns you back here
@@ -69,6 +69,7 @@ var flight := Flight.new()
 var skating := Skating.new()
 var on_skates := false  # on the ice, and in a jump from there
 var feats: Feats
+var pastime := Pastime.new()  # sitting down, petting the dog and so on
 
 ## Where everything is drawn: between two movement steps, so fast screens see even movement.
 var visible_position := Vector3.ZERO
@@ -213,8 +214,10 @@ func _physics_process(delta: float) -> void:
 			_slide_to_rest(delta)
 		State.SKATE:
 			_skate(delta)
+		State.PASTIME:
+			_enjoy(delta)
 	on_skates = state == State.SKATE or (on_skates and state == State.AIR)
-	if state != State.RIDE and state != State.WAIT:
+	if state not in [State.RIDE, State.WAIT, State.PASTIME]:
 		_turn_back_at_edge(delta)
 		_keep_out_of_stations()
 		if _squeeze <= 0.0:
@@ -782,15 +785,21 @@ func is_at_car() -> bool:
 
 func _go_to_car(delta: float) -> void:
 	var want := Vector3.ZERO
+	var pace := RUN_SPEED * 1.1 if lift else Pastime.WALK
 	if not _path.is_empty():
 		var to := (_path[0] - position) * Vector3(1, 0, 1)
 		if to.length() < (0.5 if _path.size() == 1 else 1.4):
 			_path.pop_front()
 		else:
-			want = to.normalized() * minf(RUN_SPEED * 1.1, 2.0 + to.length() * 3.0)
+			want = to.normalized() * minf(pace, (2.0 if lift else 0.9) + to.length() * 3.0)
 			heading = lerp_angle(heading, atan2(-to.x, -to.z), 1.0 - exp(-9.0 * delta))
 	else:
-		heading = lerp_angle(heading, lift.facing(), 1.0 - exp(-6.0 * delta))
+		var goal := lift.facing() if lift else pastime.facing()
+		heading = lerp_angle(heading, goal, 1.0 - exp(-6.0 * delta))
+		if lift == null and pastime.is_there(self, delta):
+			state = State.PASTIME
+			pastime.start()
+			return
 	velocity = Vector3(velocity.x, 0.0, velocity.z).lerp(want, 1.0 - exp(-9.0 * delta))
 	position += velocity * delta
 	_stand_on(land.floor_at(position + Vector3.UP * 0.5))
@@ -802,6 +811,19 @@ func _go_to_car(delta: float) -> void:
 		lift = null
 		_path.clear()
 		state = State.WALK
+
+
+## Goes there by foot. Then the pastime begins.
+func stroll(path: Array[Vector3]) -> void:
+	wait_for(null, path)
+	velocity = velocity.limit_length(Pastime.WALK)
+
+
+func _enjoy(delta: float) -> void:
+	_let_go = _let_go or _stick.length() < 0.2
+	if pastime.step(self, (_let_go and _stick.length() > 0.4) or _jump_wish > 0.0, delta):
+		state = State.WALK
+		_jump_wish = 0.0
 
 
 func board(which: Lift) -> void:
@@ -910,7 +932,7 @@ func bump(out: Vector3, theirs: float) -> void:
 
 ## Other people can only run into somebody who is there to be run into.
 func can_be_touched() -> bool:
-	return height < 3.0 and state not in [State.WAIT, State.RIDE, State.FALL]
+	return height < 3.0 and state not in [State.WAIT, State.RIDE, State.FALL, State.PASTIME]
 
 
 ## Ran into somebody. out: from them to here. theirs: how fast they came closer. deep: how far the
