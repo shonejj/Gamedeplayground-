@@ -132,6 +132,8 @@ func apply_settings() -> void:
 	_music.set_on(settings.music)
 	_quality.apply()
 	body.set_wing(["wing", "wing_b", "wing_c"][int(settings.wing)])
+	rider.is_goofy = settings.goofy
+	rider.take(Gear.of(settings.gear))
 
 
 func _input(event: InputEvent) -> void:

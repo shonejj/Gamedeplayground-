@@ -25,7 +25,6 @@ const JUMP := 7.2
 
 const SKATES_ON := 11.0  # slower than this on the ice, skis make way for skates
 const HOP := 5.5  # skating into a bank of snow faster than this takes you over it
-const TURN_NAMES := {360: "Toe Loop", 540: "Axel", 720: "Double Loop", 900: "Double Axel"}
 
 const WING_ROOM := 1.7  # height needed to open the paraglider
 const HOLD_TO_FLY := 0.32  # seconds the jump button is held for the wing to open by itself
@@ -57,7 +56,10 @@ var is_pushing := false  # with the poles, on the flat
 var height := 0.0  # above the floor
 var updraft := 0.0
 var lift: Lift
+var gear := Gear.of("skis")
+var is_goofy := false  # the right foot in front
 var skiing: Skiing
+var tricks: Tricks
 var flight := Flight.new()
 var skating := Skating.new()
 var on_skates := false  # on the ice, and in a jump from there
@@ -105,6 +107,7 @@ var _leaned := 0.0  # seconds spent pushing against a bank of snow
 func _ready() -> void:
 	combo.banked.connect(func(points: int, chain: int) -> void: Journey.bank(points, chain))
 	skiing = Skiing.new(self)
+	tricks = Tricks.new(self)
 	feats = Feats.new(self)
 
 
@@ -146,6 +149,23 @@ func _face(way: Vector3) -> void:
 	_twist = wrapf(_twist + by, -PI, PI)
 	_twist_before = wrapf(_twist_before + by, -PI, PI)
 	_heading_before = heading
+
+
+## The other end of the snowboard is its front from now on. Nothing you see changes by that.
+func turn_label() -> void:
+	heading = wrapf(heading + PI, -PI, PI)
+	_heading_before = wrapf(_heading_before + PI, -PI, PI)
+	bank = -bank
+
+
+## Ride on something else from now on.
+func take(wanted: Gear) -> void:
+	if wanted == gear:
+		return
+	gear = wanted
+	skiing.is_switch = false
+	skiing.is_leafing = false
+	skiing.press = 0
 
 
 func forward() -> Vector3:
@@ -302,7 +322,7 @@ func _ski(delta: float) -> void:
 		return
 	_ride_the_snow()
 	if _jump_wish > 0.0:
-		_jump(JUMP)
+		_jump(gear.jump)
 	elif deck == null and speed() < SKATES_ON and land.is_ice(position):
 		_start_skating()
 	elif skiing.is_over(_steer, deck):
@@ -369,6 +389,7 @@ func _leave_ground() -> void:
 	flip = 0.0
 	drifting = false
 	climbing = false
+	tricks.begin()
 
 
 # --- On the ice ----------------------------------------------------------------------------------
@@ -438,20 +459,17 @@ func _meet_banks(delta: float) -> bool:
 func _fall(delta: float) -> void:
 	_air_time += delta
 	velocity.y -= GRAVITY * delta
-	velocity -= (
-		velocity * velocity.length() * (Skiing.DRAG_TUCKED if tucked else Skiing.DRAG) * delta
-	)
+	velocity -= (velocity * velocity.length() * (gear.drag_tucked if tucked else gear.drag) * delta)
 	var trick := Input.is_action_pressed("trick")
-	grabbing = false
+	grabbing = tricks.reach(delta, _stick, trick)
 	if trick:
 		_trick_time += delta
-		_whirl = Vector2(roundf(spin / TAU), roundf(flip / TAU)) * TAU
+		var whole := tricks.whole_turn()
+		_whirl = Vector2(roundf(spin / whole) * whole, roundf(flip / TAU) * TAU)
 		if absf(_stick.x) > 0.4:
-			spin += signf(_stick.x) * (11.0 if on_skates else 7.6) * delta
+			spin += signf(_stick.x) * (11.0 if on_skates else gear.spin) * delta
 		elif absf(_stick.y) > 0.4:
 			flip += signf(_stick.y) * 6.4 * delta
-		else:
-			grabbing = true
 		combo.hold()
 	else:
 		# Let go and you finish the turn by yourself. A swipe asks for a whole one.
@@ -467,7 +485,7 @@ func _fall(delta: float) -> void:
 	_lean(Vector3.UP, 4.0, delta)
 	if _jump_wish > 0.0 and _air_time < 0.14 and not _has_jumped and not can_open_wing():
 		# Pressed just after the edge: that was meant to be a jump.
-		_jump(JUMP)
+		_jump(gear.jump)
 	elif can_open_wing() and _wing_rest <= 0.0 and (_jump_wish > 0.0 or _jump_held > HOLD_TO_FLY):
 		_open_wing()
 	elif position.y <= _snow_at(position + Vector3.UP * 0.5):
@@ -479,7 +497,7 @@ func whirl(way: Vector2) -> void:
 	if state != State.AIR:
 		return
 	if absf(way.x) > absf(way.y):
-		_whirl.x += signf(way.x) * TAU
+		_whirl.x += signf(way.x) * tricks.whole_turn()
 	else:
 		_whirl.y += signf(way.y) * TAU
 	_trick_time += 0.3
@@ -503,15 +521,7 @@ func _land() -> void:
 		flip = 0.0
 		_fall_over(velocity * 0.7)
 		return
-	if flips > 0:
-		combo.add("Backflip" if flips == 1 else "%d Backflips" % flips, 350 * flips)
-	if turns >= 360:
-		var usual := "%d Spin" % turns
-		combo.add(TURN_NAMES.get(turns, usual) if on_skates else usual, turns)
-	if grabbing or (_trick_time > 0.45 and turns < 360 and flips == 0):
-		combo.add("Grab", 160)
-	if _air_time > 1.1:
-		combo.add("Big Air", int(_air_time * 130.0))
+	tricks.count(turns, flips, flip > 0.0, _air_time)
 	spin = 0.0
 	flip = 0.0
 	grabbing = false
@@ -526,6 +536,8 @@ func _land() -> void:
 	if state == State.SKI:
 		if hit > 17.0:
 			velocity *= 0.65
+	if state == State.SKI and turns % 360 == 180 and gear.kind == Gear.Kind.BOARD:
+		skiing.is_switch = not skiing.is_switch
 	if state != State.WALK and flat.length() > 5.0 and flat.normalized().dot(forward()) < -0.2:
 		_face(flat)
 

@@ -90,6 +90,7 @@ const SITTING: Array[float] = [
 @export var rider: Rider
 
 var figure := Figure.new()
+var ride: RidePoses  # boards and sledges
 var wing: MeshInstance3D
 var wing_open := 0.0
 ## 0 to 1: how much snow sticks to the clothes.
@@ -143,6 +144,7 @@ func _ready() -> void:
 			child.custom_aabb = AABB(Vector3(-3, -2, -3), Vector3(6, 6, 6))
 	for i in 2:
 		_blades.append(Kit.put(_frame, "skate_blade", "sky"))
+	ride = RidePoses.new(self)
 	wing = Kit.put(self, "wing", "wing")
 	wing.visible = false
 	rider.landed.connect(_on_landed)
@@ -167,6 +169,8 @@ func _on_fell(push: Vector3) -> void:
 ## Where the skis touch the snow, for tracks and spray. Empty while they do not.
 func skis_on_snow() -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
+	if rider.gear.kind != Gear.Kind.SKIS:
+		return out
 	if _state == Rider.State.SKI and rider.land.deck_at(rider.position) == null:
 		for foot in figure.feet:
 			out.append(_frame.global_transform * foot)
@@ -193,6 +197,7 @@ func _process(delta: float) -> void:
 	var state := rider.state
 	if state != _state:
 		_change(state)
+	ride.begin(delta)
 	_turn(delta)
 	_feel(delta)
 	var goal := _skating_pose() if rider.on_skates else _goal_pose()
@@ -202,6 +207,7 @@ func _process(delta: float) -> void:
 	if state == Rider.State.FALL:
 		_tumble.step(delta, rider.land, Rider.GRAVITY, rider.visible_position)
 		_tumble.pose(figure, _frame.global_transform)
+		ride.fall(delta)
 		figure.solve()
 	else:
 		_take_pose(delta)
@@ -209,6 +215,7 @@ func _process(delta: float) -> void:
 		_fade = maxf(_fade - delta / _fade_time, 0.0)
 		figure.blend(_old, smoothstep(0.0, 1.0, _fade))
 	figure.show()
+	ride.show(delta)
 	for i in 2:
 		_blades[i].visible = rider.on_skates
 		_blades[i].transform = figure.sole(i)
@@ -221,20 +228,33 @@ func _change(state: Rider.State) -> void:
 	_fade = 1.0
 	_fade_time = 0.55 if _state == Rider.State.FALL else 0.26
 	_old = figure.bones.duplicate()
+	ride.change(_state, state)
 	_state = state
-	var on_foot := state == Rider.State.WALK or state == Rider.State.WAIT
 	_is_planted = [false, false]
-	var is_chair: bool = state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
-	if rider.on_skates:
-		figure.skis = Figure.Skis.HIDDEN
-	elif on_foot:
-		figure.skis = Figure.Skis.CARRIED
-	else:
-		var stands: bool = state == Rider.State.RIDE and not is_chair
-		figure.skis = Figure.Skis.CARRIED if stands else Figure.Skis.WORN
+	wear_skis()
 	if state == Rider.State.GLIDE:
 		_swing.at = Vector3(0.6, 0.0, 0.0)
 		_swing.speed = Vector3.ZERO
+
+
+## Go on from how the body is now, and take so many seconds to get where it should be.
+func fade_from_here(seconds: float) -> void:
+	_fade = 1.0
+	_fade_time = seconds
+	_old = figure.bones.duplicate()
+	ride.keep()
+
+
+## Skis on the feet, on the back or left at home.
+func wear_skis() -> void:
+	var on_foot := _state == Rider.State.WALK or _state == Rider.State.WAIT
+	var is_chair: bool = _state == Rider.State.RIDE and rider.lift.plan.kind == "chair"
+	if rider.on_skates or rider.gear.kind != Gear.Kind.SKIS:
+		figure.skis = Figure.Skis.HIDDEN
+	elif on_foot or (_state == Rider.State.RIDE and not is_chair):
+		figure.skis = Figure.Skis.CARRIED
+	else:
+		figure.skis = Figure.Skis.WORN
 
 
 ## Face where the rider is going, lie down into turns, spin and flip in the air.
@@ -253,8 +273,9 @@ func _turn(delta: float) -> void:
 	var across := -rider.bank * 0.75 if rider.drifting else 0.0
 	if rider.braking:
 		across = 1.15 if across > 0.0 or _skid > 0.0 else -1.15
-	_skid = lerpf(_skid, across, 1.0 - exp(-7.0 * delta))
-	_roll = lerpf(_roll, rider.bank * (0.85 if rider.drifting else 0.72), 1.0 - exp(-7.0 * delta))
+	_skid = lerpf(_skid, ride.yaw_for(across), 1.0 - exp(-7.0 * delta))
+	var lean := rider.gear.lean * (1.18 if rider.drifting else 1.0)
+	_roll = lerpf(_roll, rider.bank * lean, 1.0 - exp(-7.0 * delta))
 	var turned := Basis.IDENTITY
 	var middle := Vector3.ZERO
 	if _state == Rider.State.AIR:
@@ -329,6 +350,9 @@ func _skating_pose() -> Array[float]:
 
 
 func _take_pose(delta: float) -> void:
+	if ride.takes_over():
+		ride.pose(delta)
+		return
 	var sits := _state == Rider.State.RIDE and figure.skis == Figure.Skis.WORN
 	var floats := _state == Rider.State.AIR or _state == Rider.State.GLIDE or sits
 	_air = move_toward(_air, 1.0 if floats else 0.0, delta * 7.0)
@@ -336,6 +360,7 @@ func _take_pose(delta: float) -> void:
 	figure.has_poles = not (
 		_state == Rider.State.GLIDE or sits or rider.climbing or rider.on_skates
 	)
+	figure.has_poles = figure.has_poles and rider.gear.kind == Gear.Kind.SKIS
 	figure.knees = [Vector3.ZERO, Vector3.ZERO]
 	figure.elbows = [Vector3.ZERO, Vector3.ZERO]
 	var walks := _state == Rider.State.WALK or _state == Rider.State.WAIT
@@ -386,6 +411,7 @@ func _take_pose(delta: float) -> void:
 	figure.solve_trunk()
 	_hold_hands()
 	figure.solve_limbs()
+	ride.carry(delta)
 
 
 func _look_around(twist: float) -> void:
