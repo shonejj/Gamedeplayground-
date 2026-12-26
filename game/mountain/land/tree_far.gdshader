@@ -89,7 +89,8 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.38;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(tree_tex, 0));
-	ALBEDO = as_color(c.rgb * tone);
+	// As bright as the branches they stand in for (measured on the same wood).
+	ALBEDO = as_color(c.rgb * tone * vec3(1.7, 1.45, 1.27));
 	NORMAL = normalize(facing * 2.0 - 1.0 + vec3(0.0, 0.0, 0.25));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
