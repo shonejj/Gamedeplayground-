@@ -67,7 +67,7 @@ func put(kind: String, at: Vector3, yaw: float) -> bool:
 	match kind:
 		"snowman":
 			var man := Kit.put(self, "snowman")
-			man.transform = place.scaled_local(Vector3.ONE * 0.85)
+			man.transform = place.scaled_local(Vector3.ONE * 0.68)
 			man.visibility_range_end = 400.0
 			land.add_solid(at, 0.5, at.y + 1.6)
 		"picture":
