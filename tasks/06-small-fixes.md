@@ -12,7 +12,7 @@ Each one is a short job of its own. Fix one, test it, save it, take it off this 
 | Climbing from Highdeck to the Crown Summit takes more than 8 minutes even with Shift | A third lift from Highdeck to Windy Saddle: `LIFTS` in `tools/world/make_world.py`, places in `land.py` | `tools/test.sh "lift"`, `check_world.py` 0 problems |
 | On a ride with the cable car the camera jumps once by about 30 pixels | `rider/rider_camera.gd`, where it changes between walking and riding | `measure.tscn -- smooth` (README): the last number of `view` in the line `ride` is below 5 |
 | With the phone renderer a tall orange streak of light stands in the middle of the village, at the lit tree | `places/`: the string lights and the star, their glow; `core/quality.gd` | `RENDERER=mobile tools/see.sh play v village` shows no streak |
-| The horn of the highest peak is smooth close by | see [05-rock-and-runs.md](05-rock-and-runs.md) | |
+| The far sea of clouds shows faint dashes where one looks across it at a shallow angle | `land/cloud_sea.gdshader`: more steps far away, or a softer mip for `heap` | `tools/see.sh view c far gorge` |
 | One house of the village found no room and is left out | `tools/world/placing.py`; the place is at 17, 792 | `make_world.py` prints 26 houses, `check_world.py` 0 problems |
 | `docs/design/feel.md` says nothing about the camera of the great mountain | `rider/rider_camera.gd`, the constants at the top | Two sentences are enough |
 

@@ -50,7 +50,7 @@ void fragment() {
 	float longest = min(sea.y / max(abs(way.y), 0.02), 1600.0);
 	float stride = longest / float(steps);
 	// Neighbouring points begin a little deeper or higher, or the steps would show as lines.
-	float t = stride * mix(0.15, 0.85, fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))));
+	float t = stride * mix(0.38, 0.62, fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))));
 	vec2 drift = wind.xy * sea.w * 3.0;
 	float coarse = log2(max(start * 0.0011 / max(abs(way.y), 0.08), 1.0));
 	// Broad shallows and swells, so that the pattern does not show where it repeats.

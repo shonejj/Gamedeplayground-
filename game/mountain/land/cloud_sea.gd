@@ -7,7 +7,7 @@ extends MeshInstance3D
 const DEEP := 190.0  # from its highest top down to its bottom
 const RINGS := 26
 const SPOKES := 32
-const STEPS := {"forward_plus": 10, "mobile": 6, "gl_compatibility": 5}
+const STEPS := {"forward_plus": 12, "mobile": 8, "gl_compatibility": 7}
 const MIST := 0.0045  # this thick inside, so one sees about 200 m
 const PICTURE := 640  # points along one side of the heights the shader knows
 

@@ -27,6 +27,14 @@ vec3 rock_color(vec3 p, inout vec3 n, float bias, out float snow) {
 	float tone = big.b * 0.50 + small.b * 0.50;
 	vec3 color = mix(ROCK_DARK, ROCK_LIGHT, smoothstep(0.05, 0.72, tone));
 	color *= mix(vec3(0.94, 0.98, 1.05), vec3(1.05, 1.0, 0.94), smoothstep(0.42, 0.60, big.a));
+	// Layers of stone, darker and lighter, a few metres thick and never quite level. On steep walls.
+	float steep = 1.0 - smoothstep(0.35, 0.80, n.y);
+	float level = p.y + 9.0 * sin(p.x * 0.021 + p.z * 0.013) + 16.0 * (big.a - 0.5) + 6.0 * (small.b - 0.5);
+	float layers = sin(level * 0.47) * sin(level * 0.173 + 1.7) + 0.35 * sin(level * 0.097);
+	color *= 1.0 + layers * 0.32 * steep * smoothstep(0.15, 0.60, big.b);
+	// Warm grey here, bluish there: a change so slow that only far views show it.
+	float land_tone = sin(p.x * 0.0061 + sin(p.z * 0.0047) * 2.0) * sin(p.z * 0.0053 + 1.3);
+	color *= mix(vec3(0.94, 0.98, 1.06), vec3(1.08, 1.0, 0.91), 0.5 + 0.5 * land_tone);
 	vec3 bumpy = normalize(n + b1 * 0.85 + b2 * 0.65);
 	float catches = bumpy.y + (big.a - 0.5) * 0.75 + (small.a - 0.5) * 0.55;
 	snow = smoothstep(0.50, 0.62, catches + bias);

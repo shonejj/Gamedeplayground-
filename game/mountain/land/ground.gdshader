@@ -200,6 +200,10 @@ void fragment() {
 	vec3 sn = normalize(n + vec3(bump.x, 0.0, bump.y));
 	vec3 snow = SNOW * (0.80 + 0.30 * clamp(dent, 0.0, 1.0));
 	snow *= mix(vec3(1.0), vec3(0.965, 0.98, 1.0), on_run * (1.0 - loose));
+	// A run shows from far away: a bright ribbon between soft darker edges.
+	float across_run = abs(path.x);
+	float rim = smoothstep(9.0, 13.0, across_run) * (1.0 - smoothstep(14.0, 19.0, across_run));
+	snow *= 1.0 + on_run * even * distant * (0.05 * (1.0 - step(14.0, across_run)) - 0.13 * rim);
 
 	// --- Ice: grey-green and clear, with long white cracks, trapped bubbles and blown snow ---
 	vec3 color = snow;
