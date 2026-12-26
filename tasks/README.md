@@ -15,7 +15,6 @@ For the next task, use the same text with the next file name. A new chat for eac
 
 | Page | What the player gets | Already written |
 |---|---|---|
-| [03-sound.md](03-sound.md) | Every place sounds different | nothing yet |
 | [04-trees.md](04-trees.md) | Better trees that do not change colour when you come closer | nothing yet |
 | [05-rock-and-runs.md](05-rock-and-runs.md) | Rock with layers and ledges, ski runs you can see from far away | nothing yet |
 | [06-small-fixes.md](06-small-fixes.md) | Known small faults, each one a short job | list |

@@ -38,6 +38,10 @@ const HITS := {
 	"clap": [3, 60.0],
 	"titmouse": [4, 160.0],
 	"chough": [4, 420.0],
+	"raven": [2, 420.0],
+	"ice_ping": [2, 200.0],
+	"snow_slide": [2, 90.0],
+	"far_rumble": [1, 700.0],
 }
 ## Loops that stay around you, and those that have a place, with how far they carry.
 const AROUND: Array[String] = [
@@ -51,7 +55,12 @@ const AROUND: Array[String] = [
 	"wind",
 	"forest",
 	"blade",
-	"rattle"
+	"rattle",
+	"air_summit",
+	"air_forest",
+	"air_gorge",
+	"air_lake",
+	"air_cloud"
 ]
 const PLACED := {"motor": 9.0, "village": 34.0, "passing": 4.0}
 
@@ -65,6 +74,8 @@ static var _now: Soundscape
 @export var crowd: Crowd
 
 var level := {}  # loop: how loud it is now, 0 to 1
+## How much of each kind of place this is, 0 to 1: it follows the player slowly.
+var places := {"summit": 0.0, "forest": 0.0, "gorge": 0.0, "lake": 0.0, "cloud": 0.0}
 
 var _loops := {}
 var _voices: Array[AudioStreamPlayer3D] = []
@@ -79,6 +90,8 @@ var _trees := 0.0
 var _inside := 0.0  # 1 in a closed cabin
 var _filled := 1.0  # falls to 0 when the wing has just opened
 var _bird := 4.0
+var _odd := 20.0  # seconds until the next single sound of the place
+var _weather: Weather
 var _random := RandomNumberGenerator.new()
 
 
@@ -92,6 +105,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	_weather = get_node_or_null("../Weather") as Weather
 	for id in AROUND:
 		var loop := AudioStreamPlayer.new()
 		_add_loop(id, load(FOLDER + id + ".ogg"), loop)
@@ -173,6 +187,7 @@ func _process(delta: float) -> void:
 	var here := rider.visible_position + Vector3.UP * 1.6
 	_ears.global_transform = Transform3D(camera.global_basis if camera else Basis.IDENTITY, here)
 	_feel_the_ground(delta)
+	_feel_the_place(delta)
 	var goals := _mix()
 	for id: String in _loops:
 		# Quick to start, slower to fade, so short hops do not chop the sound.
@@ -181,6 +196,7 @@ func _process(delta: float) -> void:
 		_set_level(id, lerpf(level[id], goal, 1.0 - exp(-quick * delta)))
 	_follow_places()
 	_call_birds(delta)
+	_call_the_place(delta)
 
 
 func _feel_the_ground(delta: float) -> void:
@@ -195,6 +211,53 @@ func _feel_the_ground(delta: float) -> void:
 	_filled = move_toward(_filled, 1.0, delta * 0.45)
 	if _outside:
 		_outside.cutoff_hz = lerpf(18000.0, 700.0, sqrt(_inside))
+
+
+## Height, trees, a gorge, ice underfoot and cloud around: each decides how one loop sounds.
+func _feel_the_place(delta: float) -> void:
+	var at := rider.position
+	var goal := {
+		"summit": smoothstep(700.0, 1800.0, at.y),
+		"forest": _trees,
+		"gorge": 1.0 - smoothstep(30.0, 110.0, _from_gorge(at)),
+		"lake": 1.0 if rider.land.is_ice(at) else 0.0,
+		"cloud": _weather.sea.inside(at) if _weather else 0.0,
+	}
+	var smooth := 1.0 - exp(-delta / 0.8)
+	for id: String in places:
+		places[id] = lerpf(places[id], goal[id], smooth)
+
+
+## Metres along the ground to the nearest hanging bridge: they cross the gorges. Only for who is not
+## far above it.
+func _from_gorge(at: Vector3) -> float:
+	var best := INF
+	for bridge: Dictionary in Land.places.bridges:
+		var middle := Land.vec(bridge.a).lerp(Land.vec(bridge.b), 0.5)
+		if at.y < middle.y + 20.0:
+			best = minf(best, Vector2(at.x - middle.x, at.z - middle.z).length())
+	return best
+
+
+func _call_the_place(delta: float) -> void:
+	_odd -= delta
+	if _odd > 0.0:
+		return
+	_odd = _random.randf_range(15.0, 60.0)
+	var id := ""
+	if places.lake > 0.5:
+		id = "ice_ping"
+	elif places.gorge > 0.5 or places.summit > 0.8:
+		id = "far_rumble"
+	elif places.forest > 0.25:
+		id = "snow_slide"
+	elif places.summit > 0.1:
+		id = "raven"
+	if id == "":
+		return
+	var turn := _random.randf() * TAU
+	var out := Vector3(cos(turn), 0.15, sin(turn)) * _random.randf_range(20.0, 60.0)
+	_hit(id, rider.position + out, 0.4)
 
 
 ## How loud every loop should be right now.
@@ -233,6 +296,12 @@ func _mix() -> Dictionary:
 	var high := clampf((rider.position.y - 200.0) / 1500.0, 0.0, 1.0)
 	mix.wind = (0.13 + 0.30 * high) * (1.0 - _trees * 0.35) * open
 	mix.forest = _trees * 0.34 * open
+	mix.air_summit = places.summit * 0.34 * open
+	mix.air_forest = places.forest * 0.30 * open
+	mix.air_gorge = places.gorge * 0.36 * open
+	mix.air_lake = places.lake * 0.36 * open
+	mix.air_cloud = places.cloud * 0.42
+	mix.wind *= 1.0 - 0.5 * maxf(places.lake, maxf(places.gorge, places.cloud))
 	mix.rush = fast * fast * 0.75
 	if rider.state == Rider.State.RIDE:
 		mix.rush = 0.10 + 0.25 * fast  # the air around the cabin, and the cable it hangs on
@@ -245,7 +314,7 @@ func _mix() -> Dictionary:
 		mix.flutter = 0.16 + 0.30 * diving + 0.55 * (1.0 - _filled) + 0.12 * absf(rider.bank)
 		_pitch("whistle", 0.92 + 0.35 * diving)
 		_pitch("flutter", 0.90 + 0.45 * diving)
-	for id: String in ["wind", "forest"]:
+	for id: String in ["wind", "forest", "air_summit", "air_forest", "air_gorge", "air_lake"]:
 		mix[id] *= 1.0 - 0.45 * calm
 	mix.village = 0.22 * open
 	mix.motor = 0.34 * open

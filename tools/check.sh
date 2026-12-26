@@ -9,7 +9,7 @@ export GODOT="${GODOT:-.tools/godot}"
 [ -x "$GODOT" ] || GODOT="$(command -v godot)"
 BIN=""
 [ -d .venv/bin ] && BIN=".venv/bin/"
-SCENES="mountain feel ice boards legs front soft lift overlap world cosy people air"
+SCENES="mountain feel ice boards legs front soft lift overlap world cosy people air sound"
 
 "${BIN}gdformat" --check game
 "${BIN}gdlint" game
@@ -66,6 +66,7 @@ front
 world land view
 people
 air
+sound
 cosy
 soft
 play

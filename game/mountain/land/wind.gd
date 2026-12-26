@@ -1,7 +1,6 @@
 class_name Wind
-## The wind, the same for everything it moves: wind.gdshaderinc holds the same lines for trees, flags
-## and snow. Change both.
-
+## The wind, the same for everything it moves: wind.gdshaderinc holds the same lines for trees,
+## flags and snow. Change both.
 const WAY := Vector2(0.8645, 0.5026)  # downwind, east and south
 const CALM := 0.35  # how many waves of wind pass in a second, over 2 PI, when it is calm
 const STRONG := 0.9
