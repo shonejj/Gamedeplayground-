@@ -121,3 +121,7 @@ Phones close a page that takes too much memory, so this is where most of the wor
 - **Music comes from the page.** The engine would unpack the whole piece into 45 MB first.
 - **It comes back by itself.** When the browser takes the graphics away or closes the page, the game starts again in the same place with a lighter picture. After the third time in a row it waits for a tap.
 - **Always the newest version.** Up to 0.3.0 a helper in the browser could go on showing the old game after a release. That helper is gone.
+
+## The camera on the great mountain
+
+It hangs behind and above the player, closer on foot than while skiing or gliding, and it sinks and looks up when the peaks ahead are high. Whoever stands still for a few seconds sees the whole land.

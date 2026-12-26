@@ -49,6 +49,6 @@ func _draw() -> void:
 	var far := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	var at := Vector2((size.x - far) / 2.0, DISC + 34.0)
 	draw_string_outline(
-		font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, Color(0.1, 0.17, 0.33, 0.35)
+		font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, Color(0.07, 0.12, 0.25, 0.8)
 	)
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
