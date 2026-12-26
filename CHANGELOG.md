@@ -3,6 +3,32 @@
 All notable changes to this game. Versions follow [Semantic Versioning](https://semver.org).
 This file is written by `tools/release.sh` from the commit messages.
 
+## [0.5.0](https://github.com/shonejj/Gamedeplayground-/releases/tag/v0.5.0) - 2026-12-26
+
+
+### New
+
+- A high five that really meets, and people with little stories ([9d08680](https://github.com/shonejj/Gamedeplayground-/commit/9d08680b35b33d833a8a911fdac9987ed84ae310))
+- Slowly changing weather, clouds in the far valleys and wind you can see ([51f9081](https://github.com/shonejj/Gamedeplayground-/commit/51f9081e6e4151981efedec4741850f93e8b0ac6))
+- Every place on the mountain has its own sound ([021c9fc](https://github.com/shonejj/Gamedeplayground-/commit/021c9fc1cae2672d83cee1e4d75f36ac3eab5cdc))
+- Rock with layers, and runs you can see from afar ([425ec78](https://github.com/shonejj/Gamedeplayground-/commit/425ec78e25c0e4a08301673c036086d2caacd450))
+
+### Fixed
+
+- Trees keep their colour when you come closer ([c708799](https://github.com/shonejj/Gamedeplayground-/commit/c708799dfeb070b25eceb6d4be0da905c1d95b3e))
+- The names under the menu buttons can be read on snow ([c0f6f22](https://github.com/shonejj/Gamedeplayground-/commit/c0f6f223dd8f5c50d584a780cc1f733d6760614c))
+- Nobody stands inside the snowman they are building ([e04effe](https://github.com/shonejj/Gamedeplayground-/commit/e04effea85d5d2ab18382e0498c514b6ee4a5b18))
+
+### Documentation
+
+- What others found out about weather and sound, corrected names in the work list ([19aee91](https://github.com/shonejj/Gamedeplayground-/commit/19aee913e8947e1cbb07207bf424a6e0d4acdd41))
+- A streak of light in the village on phones goes on the list ([7db91af](https://github.com/shonejj/Gamedeplayground-/commit/7db91afcbfdc5b3ad4422f4f6fd77673b42122d2))
+- The work list says what is still to do ([5b660bb](https://github.com/shonejj/Gamedeplayground-/commit/5b660bbcfb2eaf1037b650950f0c2980a0e0f012))
+
+### Behind the scenes
+
+- Take in the release 0.4.0 ([b946282](https://github.com/shonejj/Gamedeplayground-/commit/b94628298117bbcc2c41aa97ead18c3c8fac8107))
+
 ## [0.4.0](https://github.com/shonejj/Gamedeplayground-/releases/tag/v0.4.0) - 2026-12-25
 
 
