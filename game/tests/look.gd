@@ -3,7 +3,8 @@ extends Node
 ##   tests/look.tscn -- <folder> [view...]
 ## PARTS=1 also says how many triangles and draws each part of the game takes. LEVEL=0..3 sets the
 ## quality. NEAR=300 builds all trees up to there from branches, NEAR=0 shows only pictures of them.
-## MOVIE=40 takes so many pictures while the camera moves slowly.
+## MOOD=dusk sets the weather, see land/mood.gd. MOVIE=40 takes so many pictures while the camera
+## moves slowly.
 
 ## name: x, z and height above the ground of the camera, then of the point it looks at.
 const VIEWS := {
@@ -43,6 +44,8 @@ func _ready() -> void:
 	_game._veil.visible = false
 	_game._flight.set_process(false)
 	_game.camera.make_current()
+	if OS.has_environment("MOOD"):
+		(_game.get_node("Weather") as Weather).set_mood(OS.get_environment("MOOD"))
 	if OS.has_environment("NEAR"):
 		var near := float(OS.get_environment("NEAR"))
 		_game.forest.set_ranges(near, near * 0.5)

@@ -590,3 +590,31 @@ far_half={
 "type": "float",
 "value": 12288.0
 }
+wind={
+"type": "vec4",
+"value": Vector4(0.86, 0.5, 0, 0.4)
+}
+sea={
+"type": "vec4",
+"value": Vector4(550, 190, 0, 0)
+}
+high_sun={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1000)
+}
+haze={
+"type": "vec4",
+"value": Vector4(0.5, 0.6, 0.8, 0.0001)
+}
+haze_low={
+"type": "vec4",
+"value": Vector4(210, 0.0004, 0, 0)
+}
+daylight={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0.6)
+}
+evening={
+"type": "float",
+"value": 1.0
+}

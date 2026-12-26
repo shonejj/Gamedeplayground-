@@ -2,24 +2,26 @@ class_name Weather
 extends Node3D
 ## Sun, sky, haze, drifting clouds, mist in the gorge and falling snow.
 ##
-## Each renderer gets its own mix. Computers use Godot's full renderer, with light you can see
-## in the air. Phones use its mobile renderer. Browsers only have the simple one: see
-## light.gdshaderinc.
+## The mood changes slowly while you play: colours and strengths are in mood.gd. Each renderer gets
+## its own mix. Computers use Godot's full renderer, with light you can see in the air. Phones use
+## its mobile renderer. Browsers only have the simple one: see light.gdshaderinc.
 
 const CLOUDS := 64
 const SKY := 5000.0  # clouds drift so far to each side
 const PUFF := preload("res://mountain/world/cloud.png")
 const SOFT := preload("res://mountain/land/air.gdshader")
 const SHADOWS := {"forward_plus": 420.0, "mobile": 260.0, "gl_compatibility": 190.0}
-const SUN := 1.08
-const AIR := Color(0.70, 0.815, 1.0)  # colour of the light from the sky
-const AIR_ENERGY := 0.40
-const HAZE := Color(0.72, 0.815, 0.925)
+const STAY := 75.0  # seconds a mood lasts before the next one begins to show
+const CHANGE := 90.0  # seconds until the next one is all there
+const STEP := 0.2  # colours move so little that this is often enough
+const FLAKES := 620
 
 @export var land: Land
 
 var environment := Environment.new()
 var renderer := RenderingServer.get_current_rendering_method()
+var mood := Mood.of(Mood.ORDER[0])  # what it is like just now
+var sea := CloudSea.new()
 
 var _sun := DirectionalLight3D.new()
 var _clouds: MultiMesh
@@ -28,6 +30,15 @@ var _snow: GPUParticles3D
 var _mist: Array[FogVolume] = []
 var _haze := Haze.new()
 var _time := 0.0
+var _plumes := Plumes.new()
+var _paint := ShaderMaterial.new()  # of the sky
+var _look := ShaderMaterial.new()  # of the clouds near the mountains
+var _mood := 0  # which one of Mood.ORDER is there or on its way
+var _from := mood
+var _to := _from
+var _since := 0.0
+var _due := 0.0
+var _is_held := false
 
 
 func _ready() -> void:
@@ -39,12 +50,105 @@ func _ready() -> void:
 	_add_snow()
 	if renderer == "forward_plus":
 		_add_mist()
+	sea.land = land
+	add_child(sea)
+	_plumes.land = land
+	add_child(_plumes)
+	_apply()
+
+
+## Changes the weather at once and keeps it, for pictures and tests. "" lets it go on by itself.
+func set_mood(id: String) -> void:
+	_is_held = id != ""
+	if _is_held:
+		_mood = Mood.ORDER.find(id)
+		_from = Mood.of(id)
+		_to = _from
+		_since = 0.0
+		mood = _from
+		_apply()
+
+
+## The mood that is there or on its way.
+func mood_name() -> String:
+	return Mood.ORDER[_mood]
+
+
+func _go_on(delta: float) -> void:
+	if not _is_held:
+		_since += delta
+		if _since > CHANGE + STAY:
+			_mood = (_mood + 1) % Mood.ORDER.size()
+			_from = _to
+			_to = Mood.of(Mood.ORDER[_mood])
+			_since = 0.0
+	_due -= delta
+	if _due <= 0.0:
+		_due = STEP
+		if _since < CHANGE + 1.0 and _from != _to:
+			mood = Mood.mix(_from, _to, smoothstep(0.0, CHANGE, _since))
+			_apply()
+
+
+## Hands the mood to everything that draws.
+func _apply() -> void:
+	var sun: Color = mood.sun
+	var air: Color = mood.air
+	_sun.light_color = sun
+	_sun.light_energy = mood.sun_much
+	# The film curve of the other renderers makes shade lighter.
+	var energy: float = mood.air_much * (1.12 if renderer == "gl_compatibility" else 1.0)
+	environment.ambient_light_color = air
+	environment.ambient_light_energy = energy
+	_tell("air_light", _light(air, energy))
+	environment.fog_light_color = mood.haze
+	environment.fog_height_density = mood.low
+	environment.fog_sun_scatter = mood.scatter
+	for part: String in ["zenith", "middle", "horizon", "warm", "heaps", "night"]:
+		_paint.set_shader_parameter(part, mood[part])
+	_paint.set_shader_parameter("cloud_bright", mood.cloud)
+	_paint.set_shader_parameter("cloud_dim", mood.cloud_dim)
+	_look.set_shader_parameter("bright", mood.cloud)
+	_look.set_shader_parameter("dim", mood.cloud_dim)
+	sea.much = mood.sea
+	sea.paint(mood.cloud.srgb_to_linear(), mood.cloud_dim.srgb_to_linear())
+	var high: Color = mood.high
+	_tell("high_sun", Vector4(high.r, high.g, high.b, Land.places.pads.crown[1] * 0.45))
+	var bright: Color = mood.cloud.srgb_to_linear()
+	_tell("daylight", Vector4(bright.r, bright.g, bright.b, mood.shade))
+	_tell("evening", mood.evening)
+	Wind.strength = mood.wind
+	_snow.amount_ratio = clampf(mood.snow, 0.05, 1.0)
+	_snow.emitting = mood.snow > 0.03
+	_plumes.visible = mood.wind > 0.4
+	_mist_around(Vector3.INF)
+
+
+## The haze gets thick when the camera is inside the clouds.
+func _mist_around(eye: Vector3) -> void:
+	var deep := 0.0 if eye == Vector3.INF else sea.inside(eye)
+	var thick: float = mood.thick + CloudSea.MIST * deep * deep
+	if absf(environment.fog_density - thick) < 0.000001 and eye != Vector3.INF:
+		return
+	environment.fog_density = thick
+	environment.fog_sky_affect = lerpf(0.12, 1.0, deep)
+	environment.fog_light_color = mood.haze.lerp(mood.cloud, deep * 0.8)
+	var haze := _light(environment.fog_light_color, 1.0)
+	_tell("haze", Vector4(haze.x, haze.y, haze.z, thick))
+	_tell("haze_low", Vector4(environment.fog_height, mood.low, 0.0, 0.0))
+
+
+func _tell(id: String, value: Variant) -> void:
+	RenderingServer.global_shader_parameter_set(id, value)
+
+
+func _light(color: Color, energy: float) -> Vector3:
+	var light := color.srgb_to_linear() * energy
+	return Vector3(light.r, light.g, light.b)
 
 
 func _add_sun() -> void:
 	_sun.look_at_from_position(Land.vec(Land.places.to_sun), Vector3.ZERO)
-	_sun.light_color = Color(1.0, 0.915, 0.795)  # a low afternoon sun
-	_sun.light_energy = SUN
 	_sun.layers |= WarmUp.LAYER
 	_sun.light_angular_distance = 0.6 if renderer == "forward_plus" else 0.0
 	_sun.directional_shadow_mode = (
@@ -68,32 +172,21 @@ func _add_sun() -> void:
 
 
 func _add_air() -> void:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://mountain/land/sky.gdshader")
-	paint.set_shader_parameter("puff", PUFF)
+	_paint.shader = preload("res://mountain/land/sky.gdshader")
+	_paint.set_shader_parameter("clouds", load("res://mountain/world/clouds.png"))
 	var sky := Sky.new()
-	sky.sky_material = paint
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY  # drawn once: the light does not change
+	sky.sky_material = _paint
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	# Only drawn again when the mood changes, a small part in each picture.
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	var air := environment
 	air.background_mode = Environment.BG_SKY
 	air.sky = sky
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	air.ambient_light_color = AIR
-	# The film curve of the other renderers makes shade lighter.
-	var energy := AIR_ENERGY * (1.12 if renderer == "gl_compatibility" else 1.0)
-	air.ambient_light_energy = energy
 	air.ambient_light_sky_contribution = 0.0
-	var light := AIR.srgb_to_linear() * energy
-	RenderingServer.global_shader_parameter_set("air_light", Vector3(light.r, light.g, light.b))
 	# Haze: thin up high, thick in the valleys, brighter towards the sun.
 	air.fog_enabled = true
-	air.fog_light_color = HAZE
-	air.fog_density = 0.00009
-	air.fog_sun_scatter = 0.10
-	air.fog_sky_affect = 0.15
 	air.fog_height = 210.0
-	air.fog_height_density = 0.0004
 	air.adjustment_enabled = renderer != "gl_compatibility"
 	air.adjustment_contrast = 1.05
 	air.adjustment_saturation = 1.06
@@ -151,6 +244,9 @@ func set_rich(on: bool) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	Wind.blow(delta)
+	_go_on(delta)
+	_tell("sea", Vector4(sea.top, CloudSea.DEEP, sea.much, _time))
 	for i in _homes.size():
 		var home := _homes[i]
 		var x := wrapf(home.x + _time * (1.5 + home.w * 0.02), -SKY, SKY)
@@ -162,6 +258,7 @@ func _process(delta: float) -> void:
 		_clouds.set_instance_color(i, Color(1, 1, 1, fade))
 	var camera := get_viewport().get_camera_3d()
 	if camera:
+		_mist_around(camera.global_position)
 		_snow.global_position = (
 			camera.global_position - camera.global_basis.z * 34.0 + Vector3.UP * 12.0
 		)
@@ -170,12 +267,11 @@ func _process(delta: float) -> void:
 func _add_clouds() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
-	var material := ShaderMaterial.new()
+	var material := _look
 	material.shader = SOFT
 	material.set_shader_parameter("kind", 3)
 	material.set_shader_parameter("puff", PUFF)
 	material.set_shader_parameter("to_sun", Land.vec(Land.places.to_sun).normalized())
-	material.set_shader_parameter("dim", Color(0.855, 0.905, 0.955))
 	material.set_shader_parameter("tint", Color(1, 1, 1, 0.62))
 	_clouds = MultiMesh.new()
 	_clouds.transform_format = MultiMesh.TRANSFORM_3D
@@ -261,7 +357,7 @@ func _add_snow() -> void:
 	flake.material = look
 	move.color = Color(1, 1, 1, 0.75)
 	_snow = GPUParticles3D.new()
-	_snow.amount = 420
+	_snow.amount = FLAKES
 	_snow.lifetime = 9.0
 	_snow.preprocess = 9.0
 	_snow.process_material = move

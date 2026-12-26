@@ -21,5 +21,5 @@ vec3 cloth_light(vec3 albedo, vec3 normal, vec3 light, vec3 view, vec3 sun, floa
 	float facing = clamp((dot(normal, light) + 0.12) / 1.12, 0.0, 1.0);
 	// Cloth has a soft shine at its edges when the sun is behind it.
 	float rim = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 4.0) * clamp(dot(-view, light) + 0.5, 0.0, 1.0);
-	return sunlight(albedo, facing * mix(0.6, 1.0, shade) * sun / PI, shade) + sun * rim * 0.05;
+	return sun_in_haze(albedo, facing * mix(0.6, 1.0, shade) * sun / PI, shade, vec4(0.0)) + sun * rim * 0.05;
 }

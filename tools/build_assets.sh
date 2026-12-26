@@ -16,7 +16,7 @@ sheet() { # model output [options]
 make() { "$PY" "tools/world/make_$1.py" "${@:2}" > /dev/null; }
 PEOPLE="${MPFB:-$HOME/makehumancommunity/mpfb2}"
 make world & jobs=($!)
-(make surfaces && make materials && make cliffs && make kit && make trees) & jobs+=($!)
+(make surfaces && make sky && make materials && make cliffs && make kit && make trees) & jobs+=($!)
 for job in "${jobs[@]}"; do wait "$job"; done
 if [ -d "$PEOPLE" ]; then
   make people "$PEOPLE"

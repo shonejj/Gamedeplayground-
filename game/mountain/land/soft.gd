@@ -2,7 +2,7 @@ class_name Soft
 ## Soft things you can see through that stay where they are: smoke, mist, shafts of light and the
 ## shine of lamps. One shader draws them all, see air.gdshader.
 
-enum { PLAIN, RING, PUFF, CLOUD, SHAFT, SMOKE, GLOW }
+enum { PLAIN, RING, PUFF, CLOUD, SHAFT, SMOKE, GLOW, PLUME }
 
 
 static func look(kind: int, tint: Color) -> ShaderMaterial:

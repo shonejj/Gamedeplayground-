@@ -5,6 +5,7 @@ render_mode cull_disabled;
 
 uniform bool on_ground = true; // stand in the shade of the mountain
 uniform bool see_through = false; // fade when between the camera and the player
+global uniform float evening; // lamps and windows shine brighter when it gets dark
 uniform float glow = 0.0; // how brightly warm windows shine
 uniform float snowy = 1.0;
 uniform vec3 focus = vec3(0.0, -9999.0, 0.0);
@@ -71,7 +72,7 @@ void fragment() {
 	AO = shade;
 	AO_LIGHT_AFFECT = 0.0;
 	if (stuff == WINDOW) {
-		EMISSION = as_color(c.rgb * glow * (1.0 - lies));
+		EMISSION = as_color(c.rgb * glow * evening * (1.0 - lies));
 	}
 }
 

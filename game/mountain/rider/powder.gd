@@ -178,14 +178,14 @@ func _blow() -> void:
 	var high := smoothstep(60.0, 260.0, at.y)
 	var is_low := rider.height < 25.0
 	_drift.emitting = high > 0.1 and is_low
-	_drift.amount_ratio = maxf(high, 0.1)
+	_drift.amount_ratio = maxf(high * minf(Wind.gust(at) * 1.6, 1.0), 0.05)
 	var floor_at := rider.land.height_at(at.x, at.z)
 	var up := rider.land.normal_at(at.x, at.z, 14.0)
 	_drift.transform = Transform3D(
 		Basis(Quaternion(Vector3.UP, up)), Vector3(at.x, floor_at + 0.9, at.z)
 	)
 	var move: ParticleProcessMaterial = _drift.process_material
-	move.direction = Vector3(0.86, 0.02, 0.5)
+	move.direction = Vector3(Wind.WAY.x, 0.02, Wind.WAY.y)
 
 
 func _place_shade() -> void:

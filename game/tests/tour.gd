@@ -25,6 +25,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 	_game.get_node("Quality").set_process(false)
 	_game._veil.visible = false
+	if OS.has_environment("MOOD"):
+		(_game.get_node("Weather") as Weather).set_mood(OS.get_environment("MOOD"))
 	var scenes := args.slice(1)
 	if scenes.is_empty():
 		scenes = [

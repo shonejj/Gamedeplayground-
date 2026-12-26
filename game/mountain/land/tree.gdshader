@@ -3,6 +3,7 @@ render_mode cull_disabled, depth_draw_opaque;
 // A fir made of branch pictures, for trees near the camera.
 
 #include "tree.gdshaderinc"
+#include "wind.gdshaderinc"
 
 uniform sampler2D branch_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D facing_tex : filter_linear_mipmap, repeat_disable;
@@ -27,11 +28,14 @@ void vertex() {
 	}
 	height = VERTEX.y;
 	// The trunk sways slowly, branch tips tremble.
-	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + base.x * 0.05 + base.z * 0.03);
+	float push = gust(base.xz);
 	float lift = VERTEX.y * VERTEX.y * 0.0012;
-	VERTEX.x += sin(TIME * 1.1 + base.x * 0.3) * lift * gust;
-	VERTEX.z += cos(TIME * 0.9 + base.z * 0.3) * lift * gust;
-	VERTEX.y += sin(TIME * 2.6 + VERTEX.x * 3.0 + VERTEX.z * 2.0 + base.x) * 0.018 * COLOR.r * gust;
+	float swing = 0.35 + 1.3 * push;
+	VERTEX.x += sin(TIME * 1.1 + base.x * 0.3) * lift * swing;
+	VERTEX.z += cos(TIME * 0.9 + base.z * 0.3) * lift * swing;
+	VERTEX.y += sin(TIME * 2.6 + VERTEX.x * 3.0 + VERTEX.z * 2.0 + base.x) * 0.018 * COLOR.r * (0.4 + 2.2 * push);
+	// It leans away from a gust. The model is turned, so the wind is turned back.
+	VERTEX += (vec4(wind.x, 0.0, wind.y, 0.0) * MODEL_MATRIX).xyz * lift * push * 5.0;
 	// Someone ran into it: it shakes off its snow.
 	if (distance(base.xz, shaken.xy) < 0.3) {
 		VERTEX.xz += shaken.zw * lift * 9.0;

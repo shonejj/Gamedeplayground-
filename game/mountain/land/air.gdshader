@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // takes a browser long.
 
 #include "res://mountain/core/color.gdshaderinc"
+#include "wind.gdshaderinc"
 
 global uniform float world_half; // the playable square runs from -world_half to world_half, in metres
 
@@ -14,7 +15,12 @@ const int PUFF = 2; // particles: round enough to have a sunny and a shady side
 const int CLOUD = 3; // always faces you, melts into the slopes it touches, fades when you are near
 const int SMOKE = 5; // nine puffs for each chimney, rising by themselves
 const int GLOW = 6; // the shine around a lamp
+const int PLUME = 7; // snow streaming off a crest, a long quad around its own x axis
 const int SHAFT = 4; // sunlight made visible: a long quad that turns about its own y axis
+
+global uniform vec4 sea;
+global uniform vec4 daylight; // how bright things in the air are, 1 by day
+global uniform float evening; // lamps shine further when it gets dark
 
 uniform int kind = 0;
 uniform sampler2D puff : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -86,6 +92,24 @@ void vertex() {
 		// Brightest when you look towards the sun, and gone when you stand in it.
 		ink.a *= 0.35 + 0.65 * max(dot(normalize(there), to_sun), 0.0);
 		ink.a *= smoothstep(size * 0.7, size * 2.5, length(there));
+	} else if (kind == PLUME) {
+		vec3 along = MODEL_MATRIX[0].xyz;
+		vec3 there = at - CAMERA_POSITION_WORLD;
+		size = length(along);
+		vec3 side = normalize(cross(along, there)) * length(MODEL_MATRIX[1].xyz);
+		// It leaves the crest thin and spreads on its way, and sinks a little.
+		float t = VERTEX.x * 0.5 + 0.5;
+		vec3 world = at + along * VERTEX.x + side * VERTEX.y * mix(0.12, 1.0, sqrt(t)) - vec3(0.0, t * t * size * 0.16, 0.0);
+		MODELVIEW_MATRIX = VIEW_MATRIX;
+		VERTEX = world;
+		float push = gust(at.xz - along.xz);
+		ink.a *= smoothstep(0.28, 0.75, push) * smoothstep(20.0, 120.0, length(there));
+		// From in front and behind one looks along it.
+		ink.a *= 1.0 - 0.7 * pow(abs(dot(normalize(there), along / size)), 4.0);
+	}
+	// A sea of clouds hides what lies below it. These are drawn after it, so they have to do that themselves.
+	if (kind >= CLOUD && kind != PLUME && CAMERA_POSITION_WORLD.y > sea.x) {
+		ink.a *= 1.0 - sea.z * smoothstep(0.0, sea.y * 0.7, sea.x - at.y);
 	}
 }
 
@@ -140,11 +164,17 @@ void fragment() {
 #endif
 	} else if (kind == GLOW) {
 		float fall = max(1.0 - r, 0.0);
-		solid *= fall * fall * fall + 0.35 * exp(-r * r * 60.0);
+		solid *= (fall * fall * fall + 0.35 * exp(-r * r * 60.0)) * min(evening * 0.8, 1.3);
 	} else if (kind == CLOUD) {
 		color *= mix(to_light(dim), to_light(bright), clamp((picture.r - 0.7) / 0.3 + behind, 0.0, 1.0));
 		solid *= picture.a;
 		solid *= smoothstep(0.0, size * softness, gap_behind(SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX.z));
+	} else if (kind == PLUME) {
+		vec2 flow = vec2(UV.x * 1.1 - TIME * 0.16 + seed * 7.0, UV.y * 0.30 + seed);
+		float thick = texture(puff, flow).b * 0.6 + texture(puff, flow * vec2(2.3, 1.9) - vec2(TIME * 0.12, 0.0)).b * 0.4;
+		float rim = 1.0 - q.y * q.y;
+		solid *= smoothstep(0.22, 0.85, thick) * rim * rim * smoothstep(0.0, 0.03, UV.x) * pow(1.0 - UV.x, 1.4);
+		color *= mix(to_light(dim), to_light(bright), clamp(0.55 + thick * 0.5 + behind, 0.0, 1.0));
 	} else if (kind == SHAFT) {
 		float dust = textureLod(puff, vec2(UV.x * 0.8 + seed, UV.y * 0.6 - TIME * 0.006), 2.0).a;
 		float across = 1.0 - q.x * q.x;
@@ -154,6 +184,9 @@ void fragment() {
 		solid *= smoothstep(0.0, size, gap) * (1.0 - smoothstep(60.0, 160.0, gap));
 	} else {
 		solid *= picture.a;
+	}
+	if (kind != GLOW) {
+		color *= daylight.rgb;
 	}
 	ALBEDO = as_color(color);
 	ALPHA = solid;

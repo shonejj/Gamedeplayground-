@@ -1,6 +1,6 @@
 # What others found out about weather, light, wind and sound
 
-For [02-weather-and-clouds.md](../02-weather-and-clouds.md) and [03-sound.md](../03-sound.md). The right column is what to build, not what is there.
+For [03-sound.md](../03-sound.md) and the weather. The right column is what to build, not what is there.
 
 What people who made good outdoor games and people who study mountains say. Read through a search only, in December 2026: most of these pages could not be opened from the machine this was written on.
 
