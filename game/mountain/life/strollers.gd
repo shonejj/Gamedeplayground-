@@ -6,7 +6,7 @@ extends Node3D
 const POINTS := 72  # that make up a loop
 const WIDER: Array[float] = [1.0, 0.93, 1.07, 0.86, 1.14, 0.79, 1.21, 0.72, 1.28, 1.36]
 const ASIDE := 1.1  # nobody walks exactly in the middle of the way
-const CYCLE := 1.55  # metres for one step with each foot
+const PACE := 1.25  # metres a second that their walk is made for, see Stride
 const SEEN := 380.0
 const ROOM := 2.6  # nobody comes closer to the player than this
 const ROPE := 2.4  # from the walker to the middle of the sledge
@@ -23,7 +23,6 @@ var rider: Rider
 
 var _people: Array[Stroller] = []
 var _throng := Throng.new()
-var _time := 0.0
 
 
 class Stroller:
@@ -33,6 +32,8 @@ class Stroller:
 	var pace: float  # metres a second, negative the other way around
 	var aside: float
 	var sled: Node3D
+	var before := Vector3.ZERO
+	var walked := 0.0  # pairs of steps
 
 
 func setup(random: RandomNumberGenerator) -> void:
@@ -56,7 +57,6 @@ func setup(random: RandomNumberGenerator) -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
 	_throng.begin()
 	for i in _people.size():
 		var one := _people[i]
@@ -79,8 +79,13 @@ func _walk(i: int, one: Stroller, delta: float) -> void:
 		at += off.normalized() * (ROOM - off.length())
 		at.y = land.height_at(at.x, at.z)
 	var turn := Basis(Vector3.UP, atan2(-way.x, -way.z))
-	var phase := _time * absf(one.pace) / CYCLE + i * 0.37
-	_throng.put(i, Transform3D(turn, at), People.moment("walk", phase, _throng.style(i)))
+	# The steps follow the way really gone, so no foot slides.
+	var gone := Vector2(at.x - one.before.x, at.z - one.before.z).length()
+	one.before = at
+	if gone < 1.0:
+		one.walked += gone * Stride.rate(PACE) / PACE
+	var place := Transform3D(People.leaning(land, turn, at), at)
+	_throng.put(i, place, People.moment("walk", one.walked + i * 0.37, _throng.style(i)))
 	if one.sled:
 		var behind := _spot(one, one.at - signf(one.pace) * ROPE)
 		one.sled.position = behind

@@ -9,6 +9,9 @@ const ON_BOARD: Array[String] = [
 	"board_carve", "board_wave", "board_wobble", "board_fall", "board_rise"
 ]
 
+## Beginners in a ski school.
+const IN_PLOUGH: Array[String] = ["plough", "wave", "wobble", "tumble", "rise"]
+
 const WIGGLE := 0.085  # radians of a turn for each metre downhill
 const HARD := 6.5  # hit faster than this, people fall
 const SOFT := 1.6
@@ -33,6 +36,10 @@ var size := 1.0
 ## How fast it really moves.
 var velocity := Vector3.ZERO
 var is_seen := false
+var five: HighFive  # while clapping hands with the player
+var tall := 1.0  # children are smaller
+var leader: Skier  # of a ski school
+var behind := 0.0  # metres behind the leader
 var clock := 0.0  # when it was last moved
 
 var _time := 0.0  # since this act began
@@ -46,6 +53,8 @@ var _from := Color()  # the pose before this act
 
 
 func pose() -> Color:
+	if five:
+		return five.pose()
 	var now := _pose_of(act, _time)
 	if _time < FADE and _from.a >= 0.0 and act != Act.RISE:
 		return People.between(_from, now, _time / FADE)
@@ -55,7 +64,7 @@ func pose() -> Color:
 func _pose_of(what: Act, time: float) -> Color:
 	var move := moves[what]
 	if what == Act.SKI:
-		return People.moment(move, _rhythm(), style)
+		return People.moment(move, rhythm(), style)
 	var long: float = People.MOVES[move][1]
 	if what == Act.WAVE:
 		return People.moment(move, time / long, style)
@@ -63,12 +72,12 @@ func _pose_of(what: Act, time: float) -> Color:
 
 
 ## Where in its pair of turns it is, 0 to 1 for each pair.
-func _rhythm() -> float:
+func rhythm() -> float:
 	return (along * WIGGLE + phase) / TAU
 
 
 func start(what: Act) -> void:
-	_from = _pose_of(act, _time)
+	_from = five.pose() if five else _pose_of(act, _time)
 	act = what
 	_time = 0.0
 
@@ -149,18 +158,27 @@ func greet() -> void:
 		start(Act.WAVE)
 
 
+func after_five(is_happy: bool) -> void:
+	greeted = 40.0 if is_happy else 12.0
+	if is_up():
+		start(Act.WAVE)
+	five = null
+
+
 func is_up() -> bool:
 	return act != Act.TUMBLE and act != Act.RISE
 
 
 func _go(delta: float) -> void:
-	along += pace * _quick * delta
+	var late := leader.along - behind - along if leader else 0.0
+	var hurry := clampf(1.0 + late * 0.15, 0.3, 1.7) if absf(late) < 40.0 else 1.0
+	along += pace * _quick * hurry * delta
 	if along > line.length - 4.0:
 		along = 0.0
 		_aside = 0.0
 		_drift = Vector3.ZERO
 	# People ski in and out of view at the ends of a run instead of popping up.
-	size = clampf(minf(along, line.length - 4.0 - along) / 10.0, 0.001, 1.0)
+	size = clampf(minf(along, line.length - 4.0 - along) / 10.0, 0.001, 1.0) * tall
 
 
 func _path() -> Array[Vector3]:
@@ -182,20 +200,23 @@ func _give_way(delta: float, rider: Rider) -> void:
 	if to.length() < 22.0 and absf(rider.position.y - place.origin.y) < 4.0:
 		var when := clampf(-to.dot(coming) / maxf(coming.length_squared(), 0.1), 0.0, 1.8)
 		var closest := to + coming * when
-		if closest.length() < ROOM:
+		var room := HighFive.APART if five else ROOM
+		if closest.length() < room or five:
 			var right := _turn.x
 			var side := closest.dot(right)
-			goal = _aside - (signf(side) if absf(side) > 0.05 else 1.0) * (ROOM - absf(side))
+			goal = _aside - (signf(side) if absf(side) > 0.05 else 1.0) * (room - absf(side))
 			goal = clampf(goal, -6.0, 6.0)
 	# Nobody has eyes in the back of their head: they notice late who comes from behind.
 	var sees := to.dot(-_turn.z) > -0.3 * to.length()
-	var quick := 0.8 if goal == 0.0 else (2.4 if sees else 0.7)
+	var quick := 0.8 if goal == 0.0 else (2.4 if sees or five else 0.7)
 	_aside = move_toward(_aside, goal, quick * delta)
 
 
 func _wanted_pace(rider: Rider) -> float:
 	var to := rider.position - place.origin
 	var ahead := to.dot(-_turn.z)
+	if five:
+		return clampf(rider.velocity.dot(-_turn.z) / pace, 0.6, 1.0) if ahead < 1.0 else 1.0
 	var is_blocked := ahead > 0.0 and ahead < 9.0 and absf(to.dot(_turn.x)) < 1.4
 	if is_blocked and rider.velocity.dot(-_turn.z) < pace * _quick:
 		return 0.35

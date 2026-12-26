@@ -21,7 +21,7 @@ func _init() -> void:
 
 
 func pose() -> Color:
-	if _twirl > 0.0 and act == Act.SKI:
+	if five == null and _twirl > 0.0 and act == Act.SKI:
 		return People.moment("twirl", 0.0, style)
 	return super()
 
@@ -68,5 +68,5 @@ func _wanted_pace(rider: Rider) -> float:
 	return 0.0 if _twirl > 0.0 else super(rider)
 
 
-func _rhythm() -> float:
+func rhythm() -> float:
 	return clock * beat + phase

@@ -90,11 +90,12 @@ body = NodePath("../Body")
 hud = NodePath("../Hud")
 marks = NodePath("../SnowMarks")
 
-[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider", "marks")]
+[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("land", "rider", "marks", "body")]
 script = ExtResource("12")
 land = NodePath("../Land")
 rider = NodePath("../Rider")
 marks = NodePath("../SnowMarks")
+body = NodePath("../Body")
 
 [node name="Soundscape" type="Node3D" parent="." node_paths=PackedStringArray("rider", "body", "forest", "crowd")]
 script = ExtResource("23")
@@ -199,4 +200,5 @@ anchor_bottom = 1.0
 mouse_filter = 2
 theme = ExtResource("17")
 
+[connection signal="clapped" from="Crowd" to="Powder" method="dust"]
 [connection signal="knocked" from="Crowd" to="Powder" method="puff"]

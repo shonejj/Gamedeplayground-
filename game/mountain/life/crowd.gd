@@ -4,6 +4,8 @@ extends Node3D
 
 ## Somebody went down here, moving like this.
 signal knocked(at: Vector3, push: Vector3)
+## Two palms have met here.
+signal clapped(at: Vector3)
 
 const JACKETS: Array[Color] = [
 	Color("d9573f"),
@@ -27,19 +29,25 @@ const TERRACE_BIG := Rect2(3.6, -11.0, 9.2, 22.0)
 const TERRACE_SMALL := Rect2(5.2, -7.2, 3.6, 14.4)
 const FURNITURE_BIG: Array[Rect2] = [Rect2(4.2, -11.2, 9.4, 7.0), Rect2(8.6, 3.2, 3.4, 8.3)]
 const FURNITURE_SMALL: Array[Rect2] = [Rect2(5.7, -7.2, 3.5, 3.0)]
+const PUPILS := 5
+const BIG_JUMP := 1.15  # seconds in the air that people cheer for
 const LANES := 14  # how many skiers can leave tracks at the same time
 
 @export var land: Land
 @export var rider: Rider
 @export var marks: SnowMarks
+@export var body: RiderBody
 
 var nearest := Vector3.INF  # the skier closest to the player
+var five: HighFive
 
 var _skiers: Array[Skier] = []
 var _idlers := Idlers.new()
 var _flyers: Array[Flyer] = []
 var _throng := Throng.new()
 var _sledges: MultiMesh
+var _scenes: Scenes
+var _air := 0.0  # seconds since the player took off
 var _time := 0.0
 var _turn := 0  # which group of people out of sight moves now
 var _free_lanes: Array[int] = []
@@ -58,6 +66,15 @@ func _ready() -> void:
 	random.seed = 11
 	_add_skiers(random)
 	_add_skaters(random)
+	five = HighFive.new(land, rider, body)
+	five.clapped.connect(_on_clapped)
+	rider.landed.connect(_on_landed)
+	_scenes = Scenes.new()
+	_scenes.land = land
+	_scenes.rider = rider
+	_scenes.idlers = _idlers
+	add_child(_scenes)
+	_idlers.five = five
 	_idlers.land = land
 	_idlers.rider = rider
 	_add_idlers(random)
@@ -95,6 +112,10 @@ func count() -> int:
 
 func _process(delta: float) -> void:
 	_time += delta
+	People.clock = _time
+	var head := rider.visible_position + Vector3.UP * 2.0
+	People.material(true).set_shader_parameter("player", head)
+	_air = _air + delta if rider.state == Rider.State.AIR else 0.0
 	_turn = (_turn + 1) % GROUPS
 	_throng.begin()
 	nearest = Vector3.INF
@@ -131,6 +152,31 @@ func _process(delta: float) -> void:
 		_fly(n, flyer)
 		n += 1
 	_throng.finish()
+	five.advance(delta)
+
+
+## People close to a place clap and cheer. much: 0 to 1. Returns how many.
+func cheer(at: Vector3, much: float) -> int:
+	for skier in _skiers:
+		if skier.greeted <= 0.0 and skier.place.origin.distance_squared_to(at) < 900.0:
+			skier.greet()
+	return _idlers.cheer(at, much)
+
+
+## Somebody who can clap hands or help, not further away than this, or null.
+func nearest_friendly(at: Vector3, reach: float) -> Idlers.Person:
+	return _idlers.nearest_friendly(at, reach)
+
+
+func _on_landed(_hard: float) -> void:
+	if _air > BIG_JUMP:
+		cheer(rider.position, clampf(_air - 0.8, 0.0, 1.0))
+
+
+func _on_clapped(at: Vector3) -> void:
+	rider.combo.add("High Five", 150)
+	Soundscape.hit("clap", at, 0.8)
+	clapped.emit(at)
 
 
 func _fly(n: int, flyer: Flyer) -> void:
@@ -158,7 +204,11 @@ func _meet(skier: Skier, delta: float) -> void:
 	# Between two pictures fast people move further than they are wide.
 	var when := clampf(out.dot(coming) / maxf(coming.length_squared(), 0.01), 0.0, delta)
 	var nearly := out - coming * when
-	if nearly.length() < BODY and skier.is_up() and rider.can_be_touched():
+	if (
+		nearly.length() < BODY * (0.8 if skier.five else 1.0)
+		and skier.is_up()
+		and rider.can_be_touched()
+	):
 		var away := nearly.normalized() if nearly.length() > 0.01 else skier.place.basis.x
 		var hard := -coming.dot(away)
 		var theirs := skier.velocity.dot(away)
@@ -166,11 +216,14 @@ func _meet(skier: Skier, delta: float) -> void:
 		if skier.hit(away, maxf(hard, 0.0)):
 			knocked.emit(skier.place.origin, skier.velocity)
 		rider.meet(away, theirs, maxf(BODY - out.length(), 0.0))
-	elif skier.greeted <= 0.0 and out.length() < GREETING and skier.act == Skier.Act.SKI:
-		skier.greet()
-		if rider.speed() > 7.0:
-			rider.combo.add("High Five", 150)
-			Sfx.play("chime")
+	elif skier.greeted <= 0.0 and skier.act == Skier.Act.SKI and not five.is_with(skier):
+		var at := skier.place.origin
+		var is_friendly := skier is not Sledger and skier.moves[0] not in ["board_carve", "plough"]
+		if is_friendly and five.can_begin(false) and five.suits(at, skier.velocity, 0.7):
+			five.offer(skier, skier.moves[0], skier.rhythm())
+			skier.five = five
+		elif out.length() < GREETING:
+			skier.greet()
 
 
 ## Only close to the rider: nobody sees the others.
@@ -228,8 +281,39 @@ func _add_skiers(random: RandomNumberGenerator) -> void:
 				skier.sway *= 0.5
 				skier.number = sledges.size()
 				sledges.append(Transform3D())
+	_add_school(random)
 	_sledges = Kit.many(self, "sledge", sledges, "sky").multimesh
 	(get_child(-1) as MultiMeshInstance3D).custom_aabb = Throng.WORLD
+
+
+## Small children in a snake behind their teacher, on the flattest of the runs.
+func _add_school(random: RandomNumberGenerator) -> void:
+	var line: SkiLine
+	var least := INF
+	for skier in _skiers:
+		if skier.line == line:
+			continue
+		var top := skier.line.at(0.0, 0.0, 0.0, 0.0)[0]
+		var end := skier.line.at(skier.line.length, 0.0, 0.0, 0.0)[0]
+		var drop := land.height_at(top.x, top.z) - land.height_at(end.x, end.z)
+		if drop / skier.line.length < least:
+			least = drop / skier.line.length
+			line = skier.line
+	var teacher := Skier.new()
+	var phase := random.randf() * TAU
+	for i in PUPILS + 1:
+		var one := teacher if i == 0 else Skier.new()
+		one.line = line
+		one.phase = phase
+		one.along = line.length * 0.3 - i * 3.4
+		one.pace = 4.2
+		one.sway = 5.0
+		if i > 0:
+			one.moves = Skier.IN_PLOUGH
+			one.tall = 0.62 + 0.05 * (i % 3)
+			one.leader = teacher
+			one.behind = i * 3.4
+		_skiers.append(one)
 
 
 ## Most go round the rink, all the same way. Others do the whole lake, and a few practise figures.
@@ -281,7 +365,8 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 		var door := (
 			deck.centre + Vector3(deck.half.x + 13.0, 0.0, 0.0).rotated(Vector3.UP, deck.yaw)
 		)
-		_gather(door, 9.0, 22, random)
+		_scenes.put_some(door, 14.0, 2, random)
+		_gather(door, 10.0, 7, random)
 	# Somebody on most benches, and at the tables.
 	for seat in land.seats:
 		if random.randf() < 0.8:
@@ -304,7 +389,8 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 	var groups: Array[Vector3] = [
 		fir + Vector3(7, 0, 5), fir + Vector3(-13, 0, -8), Vector3(lake[0] - 6.0, 0, lake[2] + 6.0)
 	]
-	_gather(fir + Vector3(0, 0, -14), 24.0, 22, random)
+	_scenes.put_some(fir + Vector3(0, 0, -14), 30.0, 5, random)
+	_gather(fir + Vector3(0, 0, -14), 24.0, 7, random)
 	for flag: Dictionary in Land.places.flags:
 		groups.append(Land.vec(flag.p) + Vector3(6, 0, 5))
 	for middle in groups:
@@ -314,7 +400,7 @@ func _add_idlers(random: RandomNumberGenerator) -> void:
 			var a := turn + i * TAU / many
 			var at := middle + Vector3(cos(a), 0.0, sin(a)) * (1.0 if many > 1 else 0.0)
 			at.y = land.height_at(at.x, at.z)
-			if _is_clear(at):
+			if _is_clear(at) and _idlers.is_empty_at(at, 0.9):
 				_stand(at, PI / 2.0 - a, "talk" if many > 1 else "stand", random)
 
 
@@ -331,6 +417,7 @@ func _gather(middle: Vector3, reach: float, many: int, random: RandomNumberGener
 			or not _is_clear(spot, 1.2)
 			or land.deck_at(spot + Vector3.UP * 4.0) != null
 			or not _has_room(spot, taken, 2.6)
+			or not _idlers.is_empty_at(spot, 2.2)
 		):
 			continue
 		taken.append(spot)

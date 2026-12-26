@@ -5,7 +5,6 @@ here. **One task at a time.** Each task has its own page with exact steps, comma
 
 ## How to start (copy this to the AI)
 
-> Read `tasks/README.md` completely. Then do `tasks/01-high-five.md`, step by step, and nothing else. Run every
 > command exactly as written and show me its last lines. If a check fails, use the table "When something goes wrong".
 > If it still fails after three tries, stop, undo your last step with `git restore .`, and tell me what failed.
 > Do not start other agents. Do not publish anything until I say so.
@@ -16,7 +15,6 @@ For the next task, use the same text with the next file name. A new chat for eac
 
 | Page | What the player gets | Already written |
 |---|---|---|
-| [01-high-five.md](01-high-five.md) | Hands that really meet, people who notice you, six little scenes | about 90 %, needs joining and testing |
 | [02-weather-and-clouds.md](02-weather-and-clouds.md) | Weather that changes slowly, a sea of clouds in the valleys, wind you can see | about 80 %, needs joining and testing |
 | [03-sound.md](03-sound.md) | Every place sounds different | nothing yet |
 | [04-trees.md](04-trees.md) | Better trees that do not change colour when you come closer | nothing yet |

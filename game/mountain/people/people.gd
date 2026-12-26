@@ -37,8 +37,30 @@ const MOVES := {
 	"sledge_ride": [20, 0.0],
 	"sledge_cheer": [14, 0.7],
 	"sledge_spin": [20, 1.1],
+	"trip": [48, 1.5],
+	"to_feet": [36, 1.4],
+	"stagger": [32, 1.1],
+	"hello": [24, 0.8],
+	"applaud": [12, 0.4],
+	"dodge": [20, 0.8],
+	"plough": [36, 0.0],
+	"chat": [72, 0.0],
+	"shoot": [48, 0.0],
+	"pose": [48, 0.0],
+	"build": [48, 0.0],
+	"snowball": [72, 0.0],
+	"helped": [72, 0.0],
+	"helper": [72, 0.0],
 }
+const PLAY := 8.0  # seconds that every small scene takes, see Scenes
 
+## The time of the crowd in seconds. Everything it does by itself follows this clock.
+static var clock := 0.0:
+	set(now):
+		clock = now
+		material(true).set_shader_parameter("clock", now)
+
+static var _live: ImageTexture
 static var _materials: Array[ShaderMaterial] = [null, null]
 static var _meshes: Array[Mesh] = []
 static var _first := {}
@@ -55,6 +77,10 @@ static func material(is_crowd: bool) -> ShaderMaterial:
 		made.set_shader_parameter("surface_tex", load(WORLD + "surface.png"))
 		if is_crowd:
 			made.set_shader_parameter("pose_tex", _read_moves())
+			_live = ImageTexture.create_from_image(
+				Image.create_empty(Figure.COUNT * 3, 1, false, Image.FORMAT_RGBAF)
+			)
+			made.set_shader_parameter("live_tex", _live)
 		else:
 			made.set_shader_parameter("snow_tex", load(WORLD + "snow.png"))
 		_materials[i] = made
@@ -109,6 +135,32 @@ static func loop(move: String, phase: float, style: int) -> Color:
 	return Color(first(move), MOVES[move][0], fposmod(phase, 1.0), -1.0 - style)
 
 
+## The same for somebody's part in a small scene: all who play in it keep the same time.
+static func play(move: String, phase: float, style: int) -> Color:
+	return Color(first(move), MOVES[move][0], 2.0 + fposmod(phase, 1.0), -1.0 - style)
+
+
+## Where such a movement is right now, 0 to 1. The shader counts in the same way.
+static func loop_now(phase: float, style: int, is_play: bool) -> float:
+	if is_play:
+		return fposmod(phase + clock / PLAY, 1.0)
+	return fposmod(phase + clock * (0.12 + 0.12 * fposmod(style * 0.618, 1.0)), 1.0)
+
+
+## A pose that is worked out for this very moment. There is room for one, see HighFive.
+static func live(style: int) -> Color:
+	return Color(-1.0, -1.0, 0.0, style)
+
+
+static func show_live(figure: Figure) -> void:
+	var data := PackedFloat32Array()
+	figure.write_row(data)
+	material(true)
+	_live.update(
+		Image.create_from_data(Figure.COUNT * 3, 1, false, Image.FORMAT_RGBAF, data.to_byte_array())
+	)
+
+
 static func _read_moves() -> ImageTexture:
 	var packed := FileAccess.get_file_as_bytes(WORLD + "moves.bin")
 	var rows := 0
@@ -119,3 +171,15 @@ static func _read_moves() -> ImageTexture:
 	return ImageTexture.create_from_image(
 		Image.create_from_data(width, rows, false, Image.FORMAT_RGBAH, data)
 	)
+
+
+## Axes for somebody who stands here: feet along the ground, the rest upright (see crowd.gdshader).
+static func leaning(land: Land, turn: Basis, at: Vector3) -> Basis:
+	if land.deck_at(at + Vector3.UP * 0.3):
+		return turn
+	var up := land.normal_at(at.x, at.z, 0.6)
+	var x := turn.x
+	var z := turn.z
+	x.y = clampf(-(x.x * up.x + x.z * up.z) / up.y, -0.5, 0.5)
+	z.y = clampf(-(z.x * up.x + z.z * up.z) / up.y, -0.5, 0.5)
+	return Basis(x, turn.y, z)

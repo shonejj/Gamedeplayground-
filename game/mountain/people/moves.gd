@@ -7,8 +7,11 @@ const TUMBLE_SPEED := 5.0  # metres per second the body starts with, for the fig
 const STEPS := 120.0
 ## The same movements on skates.
 const ON_ICE := {"slip": "tumble", "get_up": "rise", "sway": "wobble", "hail": "wave"}
+## The same movements in boots, without skis and poles.
+const ON_FOOT := {"trip": "tumble", "to_feet": "rise", "stagger": "wobble", "hello": "wave"}
 
 static var _is_skating := false
+static var _in_boots := false
 static var _lying: Array[Transform3D] = []  # how the body came to rest after the fall
 
 
@@ -27,7 +30,8 @@ static func all_rows() -> PackedFloat32Array:
 	for move: String in People.MOVES:
 		var count: int = People.MOVES[move][0]
 		_is_skating = move in ON_ICE or move in ["skate", "twirl"]
-		move = ON_ICE.get(move, move)
+		_in_boots = move in ON_FOOT
+		move = ON_ICE.get(move, ON_FOOT.get(move, move))
 		if move == "tumble":
 			_tumble(figure, count, data)
 			continue
@@ -35,7 +39,17 @@ static func all_rows() -> PackedFloat32Array:
 			_neutral(figure)
 			_do(move, figure, float(i) / count)
 			figure.write_row(data)
+	_in_boots = false
 	return data
+
+
+## The same pose as in the picture, worked out now. Not for falls.
+static func pose(move: String, f: Figure, t: float) -> void:
+	_is_skating = move in ["skate", "twirl", "hail"]
+	_in_boots = move in ON_FOOT
+	_neutral(f)
+	_do(ON_ICE.get(move, ON_FOOT.get(move, move)), f, t)
+	_in_boots = false
 
 
 ## Knocked off the skis: a real fall, watched from a point that slides along and comes to rest.
@@ -46,6 +60,8 @@ static func _tumble(f: Figure, count: int, data: PackedFloat32Array) -> void:
 	var fall := Tumble.new()
 	var time: float = People.MOVES.tumble[1]
 	var shoes := Figure.Skis.BLADES if _is_skating else Figure.Skis.WORN
+	if _in_boots:
+		shoes = Figure.Skis.HIDDEN
 	fall.start(f, Transform3D.IDENTITY, Vector3(0.6, 2.6, -TUMBLE_SPEED), Vector3(-4.6, 1.4, 0.9))
 	var steps := int(time * STEPS)
 	var row := 0
@@ -55,7 +71,7 @@ static func _tumble(f: Figure, count: int, data: PackedFloat32Array) -> void:
 		while row < count and row * steps <= i * (count - 1):
 			fall.pose(f, Transform3D(Basis.IDENTITY, root))
 			f.skis = shoes
-			f.has_poles = not _is_skating
+			f.has_poles = not (_is_skating or _in_boots)
 			f.solve()
 			f.write_row(data)
 			row += 1
@@ -84,6 +100,9 @@ static func _hands(f: Figure, left: Vector3, right: Vector3, poles := Vector3.DO
 		f.hips.origin.y += Figure.BLADE_HIGH
 		for i in 2:
 			f.feet[i].origin.y += Figure.BLADE_HIGH
+	if _in_boots:
+		f.skis = Figure.Skis.HIDDEN
+		f.has_poles = false
 	f.solve_trunk()
 	var from := f.shoulders()
 	f.hands = [from * left, from * right]
@@ -92,7 +111,7 @@ static func _hands(f: Figure, left: Vector3, right: Vector3, poles := Vector3.DO
 
 
 static func _do(move: String, f: Figure, t: float) -> void:
-	if MovesBoards.pose(move, f, t):
+	if MovesBoards.pose(move, f, t) or MovesScenes.pose(move, f, t):
 		return
 	var a := t * TAU
 	match move:
@@ -132,7 +151,7 @@ static func _do(move: String, f: Figure, t: float) -> void:
 				Vector3(0.10, -1.0, 0.12)
 			)
 		"walk":
-			_walk(f, t)
+			Stride.pose(f, t, Strollers.PACE)
 		"skate":
 			_skate(f, a)
 		"twirl":
@@ -203,30 +222,6 @@ static func _carve(f: Figure, a: float) -> void:
 		Vector3(0.40, -0.30 - 0.10 * lies, -0.34 - 0.14 * maxf(-plant, 0.0)),
 		Vector3(0.16, -0.60, 0.72)
 	)
-
-
-static func _walk(f: Figure, t: float) -> void:
-	const STEP := 0.62
-	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		var phase := fposmod(t + 0.5 * i, 1.0)
-		var foot := Vector3(side * 0.09, 0.0, 0.0)
-		var pitch := 0.0
-		if phase < 0.6:
-			foot.z = (phase / 0.6 - 0.5) * STEP * 1.2
-			pitch = -smoothstep(0.35, 0.6, phase) * 0.5
-		else:
-			var k := (phase - 0.6) / 0.4
-			foot.z = (0.5 - smoothstep(0.0, 1.0, k)) * STEP * 1.2
-			foot.y = sin(k * PI) * 0.10
-			pitch = lerpf(-0.6, 0.3, k)
-		f.feet[i] = Transform3D(Basis(Vector3.RIGHT, pitch), foot)
-	var beat := t * TAU
-	f.hips.origin.y = 0.885 + cos(beat * 2.0) * 0.015
-	f.hips.basis = Basis(Vector3.UP, sin(beat) * 0.08)
-	f.bend = Vector3(0.07, -sin(beat) * 0.18, 0.0)
-	var swing := cos(beat) * 0.22
-	_hands(f, Vector3(-0.24, -0.45, -0.10 + swing), Vector3(0.24, -0.45, -0.10 - swing))
 
 
 static func _skate(f: Figure, a: float) -> void:

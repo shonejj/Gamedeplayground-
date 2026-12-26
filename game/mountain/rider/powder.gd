@@ -156,6 +156,13 @@ func puff(at: Vector3, push: Vector3) -> void:
 		snow.restart()
 
 
+## A little snow falls off two gloves that clap together.
+func dust(at: Vector3) -> void:
+	_aim(_burst, at, Vector3.UP * 0.8)
+	_burst.amount_ratio = 0.12
+	_burst.restart()
+
+
 func _throw(hard: float) -> void:
 	var on := rider.velocity * 0.28
 	for snow: GPUParticles3D in [_burst, _chunks]:
